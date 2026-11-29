@@ -23,6 +23,9 @@ go test ./...
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
+| `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
+| `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
+| `sias drive <id> [-steps N] [-fast] [-hide]` | Test-Sitzung einer Persona in ihrem Profil (S2) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
 
@@ -36,6 +39,18 @@ Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
 2. In **deinem** Brave `https://tls.peet.ws/api/all` öffnen, mit `Strg+S` z. B. als `~/echt.json` speichern.
 3. `sias probe compare ~/echt.json ~/.local/state/sias/probe/test-….json`
 
+## Erweiterung (Stufe S2)
+
+Die Erweiterung in `extension/` läuft **nur in den Rausch-Profilen** und tut nichts ohne den sias-Daemon.
+Bricht die Verbindung ab (Kill-Switch, Absturz), schließt sie sofort alle Fenster, die sie geöffnet hat.
+
+Einmalig pro Rausch-Profil:
+1. `sias bridge install`
+2. In Brave ins Profil wechseln (z. B. „Freizeit“) → `brave://extensions` → Entwicklermodus an →
+   „Entpackte Erweiterung laden“ → Ordner `extension/` wählen. Erwartete ID: `encejepfeoefekmmfcnpcaejjlhemdnb`.
+
+Test: `sias enable && sias drive jonas -fast -steps 5 -hide`
+
 ## Aufbau
 
 ```
@@ -45,5 +60,10 @@ internal/persona/    Laden und Prüfen der Personas
 internal/brave/      Brave-Binary, Version, Profile (nur lesend)
 internal/calibrate/  Verlaufsauswertung (nur Verteilungen)
 internal/probe/      S1-Testaufbau (chromedp) und Fingerprint-Vergleich
+internal/bridge/     Native Messaging ⇄ Unix-Socket ⇄ Daemon
+internal/drive/      Test-Sitzung einer Persona (Link-Folgen, Scrollen, Verweilen)
+internal/wm/         i3: Rausch-Fenster ins Scratchpad
+internal/xvfb/       unsichtbares X-Display
+extension/           Erweiterung für die Rausch-Profile (Manifest V3)
 personas/            Persona-Dateien (TOML)
 ```

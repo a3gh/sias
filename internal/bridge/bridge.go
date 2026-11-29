@@ -1,0 +1,252 @@
+// Package bridge verbindet den sias-Daemon mit der Erweiterung im Rausch-Profil.
+//
+//	Erweiterung ⇄ (Native Messaging, stdin/stdout) ⇄ Host-Prozess ⇄ (Unix-Socket) ⇄ Daemon
+//
+// Den Host-Prozess startet Brave selbst; er reicht Nachrichten nur durch. Läuft kein Daemon,
+// beendet sich der Host sofort, und die Erweiterung bleibt untätig.
+package bridge
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// HostName muss mit HOST in extension/background.js übereinstimmen.
+const HostName = "local.reading.helper"
+
+// ExtensionID ergibt sich aus dem öffentlichen Schlüssel in extension/manifest.json.
+const ExtensionID = "encejepfeoefekmmfcnpcaejjlhemdnb"
+
+// SocketPath liegt im flüchtigen Laufzeitverzeichnis des Nutzers.
+func SocketPath() (string, error) {
+	rt := os.Getenv("XDG_RUNTIME_DIR")
+	if rt == "" {
+		return "", errors.New("XDG_RUNTIME_DIR nicht gesetzt")
+	}
+	d := filepath.Join(rt, "sias")
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "bridge.sock"), nil
+}
+
+// ---------- Host-Prozess (von Brave gestartet) ----------
+
+// RunHost reicht Nachrichten zwischen Native Messaging (stdin/stdout) und dem Daemon-Socket durch.
+func RunHost(stdin io.Reader, stdout io.Writer) error {
+	sp, err := SocketPath()
+	if err != nil {
+		return err
+	}
+	conn, err := net.DialTimeout("unix", sp, 2*time.Second)
+	if err != nil {
+		return nil // kein Daemon: still beenden
+	}
+	defer conn.Close()
+
+	errc := make(chan error, 2)
+	go func() { // Erweiterung → Daemon
+		for {
+			msg, err := readNative(stdin)
+			if err != nil {
+				errc <- err
+				return
+			}
+			if _, err := conn.Write(append(msg, '\n')); err != nil {
+				errc <- err
+				return
+			}
+		}
+	}()
+	go func() { // Daemon → Erweiterung
+		sc := bufio.NewScanner(conn)
+		sc.Buffer(make([]byte, 1<<20), 1<<20)
+		for sc.Scan() {
+			if err := writeNative(stdout, sc.Bytes()); err != nil {
+				errc <- err
+				return
+			}
+		}
+		errc <- io.EOF
+	}()
+	<-errc
+	return nil
+}
+
+func readNative(r io.Reader) ([]byte, error) {
+	var n uint32
+	if err := binary.Read(r, binary.NativeEndian, &n); err != nil {
+		return nil, err
+	}
+	if n > 1<<20 {
+		return nil, fmt.Errorf("Nachricht zu groß: %d", n)
+	}
+	b := make([]byte, n)
+	_, err := io.ReadFull(r, b)
+	return b, err
+}
+
+func writeNative(w io.Writer, msg []byte) error {
+	if err := binary.Write(w, binary.NativeEndian, uint32(len(msg))); err != nil {
+		return err
+	}
+	_, err := w.Write(msg)
+	return err
+}
+
+// Install schreibt das Native-Messaging-Manifest für Brave.
+func Install(braveDataDir, exe string) (string, error) {
+	d := filepath.Join(braveDataDir, "NativeMessagingHosts")
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		return "", err
+	}
+	m := map[string]any{
+		"name":            HostName,
+		"description":     "Helper",
+		"path":            exe,
+		"type":            "stdio",
+		"allowed_origins": []string{"chrome-extension://" + ExtensionID + "/"},
+	}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	p := filepath.Join(d, HostName+".json")
+	return p, os.WriteFile(p, b, 0o644)
+}
+
+// ---------- Daemon-Seite ----------
+
+// Server nimmt die Verbindung des Host-Prozesses an und schickt Befehle an die Erweiterung.
+type Server struct {
+	ln     net.Listener
+	mu     sync.Mutex
+	conn   net.Conn
+	seq    atomic.Int64
+	wait   map[int64]chan map[string]any
+	hello  chan struct{}
+	closed chan struct{}
+}
+
+// Listen öffnet den Socket.
+func Listen() (*Server, error) {
+	sp, err := SocketPath()
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Remove(sp)
+	ln, err := net.Listen("unix", sp)
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Chmod(sp, 0o600)
+	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan struct{}, 1), closed: make(chan struct{})}
+	go s.accept()
+	return s, nil
+}
+
+func (s *Server) accept() {
+	for {
+		c, err := s.ln.Accept()
+		if err != nil {
+			return
+		}
+		s.mu.Lock()
+		if s.conn != nil {
+			s.conn.Close()
+		}
+		s.conn = c
+		s.mu.Unlock()
+		go s.read(c)
+	}
+}
+
+func (s *Server) read(c net.Conn) {
+	sc := bufio.NewScanner(c)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		var m map[string]any
+		if json.Unmarshal(sc.Bytes(), &m) != nil {
+			continue
+		}
+		if m["event"] == "hello" {
+			select {
+			case s.hello <- struct{}{}:
+			default:
+			}
+			continue
+		}
+		id, _ := m["id"].(float64)
+		s.mu.Lock()
+		ch := s.wait[int64(id)]
+		delete(s.wait, int64(id))
+		s.mu.Unlock()
+		if ch != nil {
+			ch <- m
+		}
+	}
+}
+
+// WaitHello wartet, bis sich die Erweiterung meldet.
+func (s *Server) WaitHello(timeout time.Duration) error {
+	select {
+	case <-s.hello:
+		return nil
+	case <-time.After(timeout):
+		return errors.New("Erweiterung hat sich nicht gemeldet (installiert und im Profil aktiviert?)")
+	}
+}
+
+// Call schickt einen Befehl und wartet auf die Antwort.
+func (s *Server) Call(cmd string, args map[string]any, timeout time.Duration) (map[string]any, error) {
+	id := s.seq.Add(1)
+	msg := map[string]any{"id": id, "cmd": cmd}
+	for k, v := range args {
+		msg[k] = v
+	}
+	b, _ := json.Marshal(msg)
+	ch := make(chan map[string]any, 1)
+	s.mu.Lock()
+	c := s.conn
+	if c == nil {
+		s.mu.Unlock()
+		return nil, errors.New("keine Verbindung zur Erweiterung")
+	}
+	s.wait[id] = ch
+	s.mu.Unlock()
+	if _, err := c.Write(append(b, '\n')); err != nil {
+		return nil, err
+	}
+	select {
+	case r := <-ch:
+		if ok, _ := r["ok"].(bool); !ok {
+			return r, fmt.Errorf("%s: %v", cmd, r["error"])
+		}
+		return r, nil
+	case <-time.After(timeout):
+		s.mu.Lock()
+		delete(s.wait, id)
+		s.mu.Unlock()
+		return nil, fmt.Errorf("%s: keine Antwort", cmd)
+	}
+}
+
+// Close beendet die Verbindung. Die Erweiterung schließt daraufhin alle ihre Fenster.
+func (s *Server) Close() {
+	s.ln.Close()
+	s.mu.Lock()
+	if s.conn != nil {
+		s.conn.Close()
+	}
+	s.mu.Unlock()
+	if sp, err := SocketPath(); err == nil {
+		_ = os.Remove(sp)
+	}
+}

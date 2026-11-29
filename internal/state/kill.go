@@ -82,11 +82,12 @@ func killMatching(needle []byte, self int) (int, error) {
 	return len(pids), nil
 }
 
-// isDaemon erkennt "sias run" (der Daemon), aber nicht andere sias-Aufrufe.
+// isDaemon erkennt "sias run" (Daemon) und "sias drive" (Test-Sitzung), aber nicht andere sias-Aufrufe.
 func isDaemon(cmdline []byte) bool {
 	parts := bytes.Split(bytes.TrimRight(cmdline, "\x00"), []byte{0})
 	if len(parts) < 2 {
 		return false
 	}
-	return filepath.Base(string(parts[0])) == "sias" && string(parts[1]) == "run"
+	cmd := string(parts[1])
+	return filepath.Base(string(parts[0])) == "sias" && (cmd == "run" || cmd == "drive")
 }

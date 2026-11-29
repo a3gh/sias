@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sias/internal/bridge"
+	"sias/internal/drive"
 	"strings"
 	"syscall"
 	"time"
@@ -38,12 +40,22 @@ Personas & Brave:
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
 
+Phase P0 (Stufe S2, echtes Brave):
+  sias bridge install         Native-Messaging-Host für die Erweiterung registrieren
+  sias drive <id> [-steps N] [-fast] [-hide]
+                              Test-Sitzung einer Persona in ihrem Brave-Profil (sias muss AN sein)
+
 Phase P0 (Testaufbau S1):
   sias probe fingerprint [-display xvfb|current] [-url URL]
   sias probe compare <echt.json> <test.json>
 `
 
 func main() {
+	// Von Brave als Native-Messaging-Host gestartet: Argument ist die Herkunft der Erweiterung.
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "chrome-extension://") {
+		_ = bridge.RunHost(os.Stdin, os.Stdout)
+		return
+	}
 	if len(os.Args) < 2 {
 		fmt.Print(usage)
 		os.Exit(2)
@@ -72,6 +84,10 @@ func main() {
 		err = cmdCalibrate(args)
 	case "probe":
 		err = cmdProbe(args)
+	case "bridge":
+		err = cmdBridge(args)
+	case "drive":
+		err = cmdDrive(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -434,4 +450,89 @@ func cmdProfile(args []string) error {
 	}
 	fmt.Printf("Profil %q angelegt (%s) für Persona %s.\nBeim nächsten Start öffnet Brave wie gewohnt dein Profil.\n", name, dir, args[1])
 	return nil
+}
+
+func cmdBridge(args []string) error {
+	if len(args) != 1 || args[0] != "install" {
+		return fmt.Errorf("Aufruf: sias bridge install")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, _ = filepath.EvalSymlinks(exe)
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return err
+	}
+	p, err := bridge.Install(dd, exe)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Native-Messaging-Host registriert:", p)
+	fmt.Println("Erweiterungs-ID:", bridge.ExtensionID)
+	return nil
+}
+
+func cmdDrive(args []string) error {
+	fs := flag.NewFlagSet("drive", flag.ExitOnError)
+	steps := fs.Int("steps", 8, "Anzahl Navigationen")
+	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
+	hide := fs.Bool("hide", false, "Fenster ins i3-Scratchpad verschieben")
+	if len(args) == 0 {
+		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast] [-hide]")
+	}
+	id := args[0]
+	_ = fs.Parse(args[1:])
+
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	if !st.Active(time.Now()) {
+		return fmt.Errorf("sias ist %s — erst 'sias enable'", st.Describe(time.Now()))
+	}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	var p *persona.Persona
+	for _, x := range ps {
+		if x.Persona.ID == id {
+			p = x
+		}
+	}
+	if p == nil {
+		return fmt.Errorf("Persona %q nicht gefunden", id)
+	}
+	bin, err := brave.Binary()
+	if err != nil {
+		return err
+	}
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return err
+	}
+	profs, _, err := brave.Profiles(dd)
+	if err != nil {
+		return err
+	}
+	byDir := map[string]string{}
+	for _, pr := range profs {
+		byDir[pr.Dir] = pr.Name
+	}
+	dir, err := drive.ProfileDirFor(byDir, p.Persona.Profil)
+	if err != nil {
+		return err
+	}
+	scale := 1.0
+	if *fast {
+		scale = 0.15
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return drive.Run(ctx, p, drive.Options{
+		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Hide: *hide,
+		Log: func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) },
+	})
 }

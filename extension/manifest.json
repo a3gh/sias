@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Reading Helper",
+  "version": "0.1.0",
+  "description": "Helper",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmUNwSWtGz1owXeMD02jnHJC47iCzjWavOpPfE668RUiJ/Je29bgOV5FijGCvQ2eYKY/kTyvz2GnuVAaDHenMPHiOcZEpK/hfDVe418TE3Fd8RCBKSnhXFK34QCpfm2JnkmmPfTgcqvbfGVFpJBRTzSWEyGBBWdsPXMeVw64S8ymBbo0kU8qiLISYJULma6vUoKd1qSJBhnPlHlyeP5kCdcmWfCDt3gPEP47wcT24Im8quVaD6wXWNug1725oUQmkixQKVZJiL/2Z0NPTNllGBr40rrmId/eIU1t8EuJ2K+meZt6+tb1KbTbsiNYvSBGCC2GZL+Txwtn99b0vhyWkNQIDAQAB",
+  "minimum_chrome_version": "120",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["tabs", "scripting", "nativeMessaging"],
+  "host_permissions": ["<all_urls>"]
+}
