@@ -1,0 +1,89 @@
+[persona]
+id = "rana"
+profil = "Dokumente"
+avatar = "ordner"
+beschreibung = "34, Pflegefachkraft, deutsch-syrisch, Nachrichten auf Arabisch, umfassend Behörden und Regierungsseiten"
+sprachen = { ar = 0.65, de = 0.3, en = 0.05 }
+accept_language = "ar,de-DE;q=0.9,de;q=0.8,en;q=0.7"
+suchmaschinen = { "www.google.com" = 0.75, "search.brave.com" = 0.25 }
+erwachsen = 0.0
+
+[entdeckung]
+stammseiten = 0.6
+neu_im_thema = 0.3
+abdriften = 0.1
+max_tiefe = 12
+pdf = true              # Merkblätter, Formulare (nur ansehen, nie ausfüllen)
+
+[[bereich]]
+name = "arabische-nachrichten"
+art = "fokus"
+gewicht = 0.25
+seiten = [
+  "www.aljazeera.net", "www.bbc.com/arabic", "www.skynewsarabia.com", "aawsat.com",
+  "www.alarabiya.net", "www.dw.com/ar", "www.enabbaladi.net", "arabic.cnn.com",
+  "www.france24.com/ar", "www.independentarabia.com", "www.youtube.com",
+]
+suchen.ar = ["أخبار سوريا اليوم", "أخبار ألمانيا بالعربي", "سعر الدولار في سوريا", "أخبار الطقس"]
+suchen.de = ["nachrichten syrien aktuell"]
+themen = ["أخبار", "سوريا", "ألمانيا", "عاجل", "syrien", "nahost"]
+
+[[bereich]]
+name = "behoerden-deutschland"
+art = "fokus"
+gewicht = 0.25
+seiten = [
+  "www.bamf.de", "www.arbeitsagentur.de", "www.arbeitsagentur.de/familie-und-kinder",
+  "www.make-it-in-germany.com/ar", "handbookgermany.de/ar", "www.anerkennung-in-deutschland.de",
+  "www.auswaertiges-amt.de", "www.bundesregierung.de", "www.integrationsbeauftragte.de",
+  "www.berlin.de/einwanderung", "www.hamburg.de/behoerdenfinder", "www.stadt-koeln.de",
+  "www.muenchen.de", "service.bund.de", "www.deutsche-rentenversicherung.de",
+  "www.einbuergerung.de", "www.bmi.bund.de", "www.mein-weg-nach-deutschland.de",
+]
+suchen.ar = ["تجديد الإقامة في ألمانيا", "التجنيس في ألمانيا الشروط", "لم الشمل ألمانيا", "معادلة الشهادة في ألمانيا", "كيندرغيلد"]
+suchen.de = ["aufenthaltstitel verlängern termin", "einbürgerung voraussetzungen 2026", "ausländerbehörde termin online", "anerkennung pflegeausbildung ausland"]
+themen = ["aufenthalt", "einbürgerung", "ausländerbehörde", "bamf", "إقامة", "تجنيس", "لم الشمل", "anerkennung"]
+
+[[bereich]]
+name = "regierungen-arabisch"
+art = "fokus"
+gewicht = 0.1
+seiten = [
+  "u.ae", "www.my.gov.sa", "www.jordan.gov.jo", "www.egypt.gov.eg", "www.sana.sy",
+  "www.mofa.gov.sa", "www.mofaic.gov.ae", "www.gov.lb",
+]
+suchen.ar = ["تأشيرة زيارة الإمارات", "تجديد جواز السفر السوري في ألمانيا", "السفارة السورية برلين"]
+themen = ["حكومة", "وزارة", "سفارة", "جواز", "تأشيرة"]
+
+[[bereich]]
+name = "pflege-arbeit"
+art = "arbeit"
+gewicht = 0.15
+seiten = [
+  "www.pflege.de", "www.bibliomed-pflege.de", "www.pflegenetzwerk-deutschland.de",
+  "www.dbfk.de", "www.thieme.de", "www.amboss.com/de", "www.gesund.bund.de",
+]
+suchen.de = ["pflegefachkraft weiterbildung intensivpflege", "dienstplan rechte pflege", "expertenstandard dekubitus"]
+suchen.ar = ["التمريض في ألمانيا", "امتحان المعادلة للتمريض"]
+themen = ["pflege", "patient", "station", "tarif", "تمريض"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.2
+seiten = [
+  "www.islamicfinder.org", "www.sayidaty.net", "cookpad.com/eg", "www.skyscanner.de",
+  "wise.com", "www.westernunion.com", "www.tagesschau.de", "www.wetter.com", "www.sparkasse.de",
+  "www.youtube.com",
+]
+suchen.ar = ["مواقيت الصلاة", "طريقة عمل الكبة", "رحلات رخيصة إلى بيروت", "وصفات رمضان"]
+suchen.de = ["flug nach beirut günstig", "geld überweisen syrien"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.05
+seiten = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية", "de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
+suchen.ar = ["تاريخ دمشق", "فوائد الشاي الأخضر"]
+themen = []

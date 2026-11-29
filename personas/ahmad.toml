@@ -1,0 +1,83 @@
+[persona]
+id = "ahmad"
+profil = "Lesen"
+avatar = "buch"
+beschreibung = "41, Lehrer, liest und recherchiert klassische islamische Literatur: Tafsir, Hadith, Fiqh, Geschichte, Biografien"
+sprachen = { ar = 0.7, en = 0.2, de = 0.1 }
+accept_language = "ar,en-US;q=0.9,en;q=0.8,de;q=0.7"
+suchmaschinen = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
+erwachsen = 0.0
+
+[entdeckung]
+stammseiten = 0.65
+neu_im_thema = 0.25
+abdriften = 0.1
+max_tiefe = 30          # Bücher werden seitenweise durchgeblättert
+pdf = true              # Buch-PDFs
+# Kein Themen- oder Stichwortfilter innerhalb der Bibliotheken (Pflichtenheft F-X1d).
+themenfilter = false
+
+[[bereich]]
+name = "klassische-bibliotheken"
+art = "fokus"
+gewicht = 0.45
+seiten = [
+  "shamela.ws", "al-maktaba.org", "waqfeya.net", "archive.org", "ketabonline.com",
+  "www.noor-book.com", "www.alukah.net", "www.almeshkat.net", "lib.efatwa.ir", "www.islamweb.net/ar/library",
+]
+# Verhalten: Werk aufrufen -> Inhaltsverzeichnis -> Kapitel -> mehrere Seiten blättern;
+# Volltextsuche innerhalb der Bibliothek mit wechselnden Themen.
+suchen.ar = [
+  "تفسير ابن كثير", "صحيح البخاري", "إحياء علوم الدين", "مقدمة ابن خلدون", "الرسالة للشافعي",
+  "سير أعلام النبلاء", "فتح الباري", "المغني لابن قدامة", "لسان العرب", "تاريخ الطبري",
+  "أصول الفقه", "علم الحديث", "مصطلح الحديث", "التصوف", "علم الكلام",
+]
+themen = ["كتاب", "باب", "فصل", "تفسير", "حديث", "فقه", "تاريخ", "سيرة", "مخطوط"]
+
+[[bereich]]
+name = "hadith-koran-portale"
+art = "fokus"
+gewicht = 0.25
+seiten = [
+  "dorar.net", "sunnah.com", "quran.com", "tafsir.app", "www.altafsir.com", "hadithportal.com",
+  "islamqa.info/ar", "www.islamweb.net", "corpus.quran.com",
+]
+suchen.ar = ["شرح حديث", "أسباب النزول", "تخريج حديث", "معنى آية"]
+suchen.en = ["hadith authenticity grading", "tafsir surah al-baqarah", "quran word by word"]
+themen = ["حديث", "آية", "سورة", "hadith", "tafsir", "quran"]
+
+[[bereich]]
+name = "islamwissenschaft-en-de"
+art = "fokus"
+gewicht = 0.1
+seiten = [
+  "yaqeeninstitute.org", "www.britannica.com", "plato.stanford.edu", "brill.com",
+  "www.jstor.org", "en.wikipedia.org", "de.wikipedia.org", "www.deutschlandfunk.de",
+  "www.uni-muenster.de/ZIT", "www.islamic-studies.info", "www.islam.de",
+]
+suchen.en = ["history of hadith criticism", "classical islamic jurisprudence schools", "al-ghazali philosophy"]
+suchen.de = ["islamische theologie studium", "geschichte des korans", "rechtsschulen im islam"]
+themen = ["islam", "theology", "theologie", "jurisprudence", "history"]
+
+[[bereich]]
+name = "schule-arbeit"
+art = "arbeit"
+gewicht = 0.1
+seiten = ["www.lehrer-online.de", "www.4teachers.de", "www.schulministerium.nrw", "www.bildungsserver.de"]
+suchen.de = ["unterrichtsmaterial religion sek 1", "elternabend vorbereiten"]
+themen = ["unterricht", "schule", "lehrer"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.07
+seiten = ["www.aljazeera.net", "www.islamicfinder.org", "www.tagesschau.de", "www.wetter.com", "www.sparkasse.de"]
+suchen.ar = ["مواقيت الصلاة", "أخبار"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.03
+seiten = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
+themen = []

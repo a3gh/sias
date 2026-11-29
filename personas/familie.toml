@@ -1,0 +1,86 @@
+[persona]
+id = "familie"
+profil = "Familie"
+avatar = "haus"
+beschreibung = "Lea & Tim, 38, zwei Kinder (3 und 8), geteilter Familienrechner; umfassend Familieninformationen"
+sprachen = { de = 0.85, en = 0.15 }
+accept_language = "de-DE,de;q=0.9,en;q=0.7"
+suchmaschinen = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
+erwachsen = 0.0
+
+[entdeckung]
+stammseiten = 0.55
+neu_im_thema = 0.35
+abdriften = 0.1
+max_tiefe = 10
+pdf = true              # Merkblätter, Anträge (nur ansehen)
+
+[[bereich]]
+name = "familienleistungen-behoerden"
+art = "fokus"
+gewicht = 0.25
+seiten = [
+  "familienportal.de", "www.elterngeld-digital.de", "www.arbeitsagentur.de/familie-und-kinder",
+  "www.bmfsfj.de", "www.kinderzuschlag.de", "www.bundesregierung.de", "www.verbraucherzentrale.de",
+  "www.steuertipps.de", "www.deutsche-rentenversicherung.de",
+]
+suchen.de = ["elterngeld rechner", "kindergeld erhöhung 2026", "elternzeit beantragen frist", "kinderzuschlag voraussetzungen", "mutterschutz arbeitgeber"]
+themen = ["elterngeld", "kindergeld", "elternzeit", "mutterschutz", "familie", "antrag"]
+
+[[bereich]]
+name = "kita-schule"
+art = "fokus"
+gewicht = 0.2
+seiten = [
+  "www.kita.de", "www.kmk.org", "www.schulministerium.nrw", "www.km.bayern.de", "www.bildungsserver.de",
+  "www.schlaukopf.de", "www.anton.app", "www.scoyo.de",
+]
+suchen.de = ["kita platz einklagen", "einschulung was braucht man", "gymnasialempfehlung bundesland", "nachhilfe mathe grundschule"]
+themen = ["kita", "schule", "grundschule", "einschulung", "hausaufgaben"]
+
+[[bereich]]
+name = "gesundheit-entwicklung"
+art = "fokus"
+gewicht = 0.2
+seiten = [
+  "www.kindergesundheit-info.de", "www.kinderaerzte-im-netz.de", "www.rki.de", "www.doctolib.de",
+  "www.familienplanung.de", "www.eltern.de", "www.familie.de", "www.urbia.de", "www.babycenter.de",
+]
+suchen.de = ["impfkalender stiko kinder", "fieber kind wann zum arzt", "trotzphase tipps", "u-untersuchung u9"]
+themen = ["kind", "kinderarzt", "impfung", "entwicklung", "erziehung", "fieber"]
+
+[[bereich]]
+name = "recht-geld"
+art = "fokus"
+gewicht = 0.1
+seiten = [
+  "www.anwalt.de/rechtstipps", "www.finanztip.de", "www.test.de", "www.familienrecht-ratgeber.de",
+]
+suchen.de = ["unterhalt düsseldorfer tabelle", "sorgerecht unverheiratet", "kinderunfallversicherung test"]
+themen = ["unterhalt", "sorgerecht", "versicherung"]
+
+[[bereich]]
+name = "arbeit"
+art = "arbeit"
+gewicht = 0.1
+seiten = ["www.handwerk.de", "www.hwk-muenchen.de", "www.office-hilfe.com", "www.teilzeit.de"]
+suchen.de = ["teilzeit nach elternzeit anspruch", "meisterbafög"]
+themen = []
+
+[[bereich]]
+name = "alltag-freizeit"
+art = "alltag"
+gewicht = 0.12
+seiten = [
+  "www.chefkoch.de", "www.mamilade.de", "www.komoot.com", "www.jako-o.com", "www.tchibo.de",
+  "www.hm.com/de_de", "www.netflix.com", "www.disneyplus.com", "www.sparkasse.de", "www.wetter.com",
+]
+suchen.de = ["ausflugsziele mit kindern regen", "schnelle rezepte kinder", "kinderfahrrad 20 zoll test"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.03
+seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
+themen = []

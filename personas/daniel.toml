@@ -1,0 +1,61 @@
+[persona]
+id = "daniel"
+profil = "Finanzen"
+avatar = "diagramm"
+beschreibung = "33, Vertrieb B2B, Finanz-Hobby: Aktien, ETFs, Krypto; viele kurze Kursabfragen über den Tag"
+sprachen = { de = 0.5, en = 0.5 }
+accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
+suchmaschinen = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
+erwachsen = 0.03
+
+[entdeckung]
+stammseiten = 0.7       # sehr routiniert: immer wieder dieselben Kursseiten
+neu_im_thema = 0.2
+abdriften = 0.1
+max_tiefe = 10
+pdf = true              # Geschäftsberichte, Factsheets
+
+[[bereich]]
+name = "boerse-krypto"
+art = "fokus"
+gewicht = 0.5
+seiten = [
+  "www.finanzen.net", "www.onvista.de", "www.ariva.de", "www.boerse-frankfurt.de", "www.justetf.com",
+  "www.tradingview.com", "coinmarketcap.com", "www.coingecko.com", "www.wallstreet-online.de",
+  "www.finanzfluss.de", "www.reddit.com/r/Finanzen", "www.reddit.com/r/wallstreetbets",
+  "www.handelsblatt.com", "www.reuters.com/markets", "www.cnbc.com", "www.bloomberg.com",
+  "traderepublic.com", "www.comdirect.de", "www.youtube.com",
+]
+suchen.de = ["msci world etf vergleich", "dividendenaktien 2026", "bitcoin kurs prognose", "vorabpauschale berechnen"]
+suchen.en = ["nvidia earnings", "fed rate decision", "ethereum staking yield", "s&p 500 futures"]
+themen = ["aktie", "etf", "dividende", "kurs", "bitcoin", "earnings", "stock", "krypto"]
+
+[[bereich]]
+name = "vertrieb"
+art = "arbeit"
+gewicht = 0.2
+seiten = [
+  "www.linkedin.com", "www.salesforce.com/de", "www.hubspot.de", "www.gruenderszene.de",
+  "www.wiwo.de", "www.xing.com",
+]
+suchen.de = ["kaltakquise tipps b2b", "einwandbehandlung beispiele", "dienstwagen 1 prozent regel"]
+suchen.en = ["sales pipeline metrics", "b2b negotiation tactics"]
+themen = ["vertrieb", "sales", "kunde", "crm", "akquise"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.25
+seiten = [
+  "www.mobile.de", "www.autoscout24.de", "www.check24.de", "www.booking.com", "www.menshealth.de",
+  "www.tagesschau.de", "www.spiegel.de", "www.amazon.de", "www.wetter.com",
+]
+suchen.de = ["leasing angebote bmw", "hotel mallorca all inclusive", "trainingsplan muskelaufbau"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.05
+seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
+themen = []

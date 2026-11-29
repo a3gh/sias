@@ -1,0 +1,75 @@
+[persona]
+id = "nico"
+profil = "Persönlich"
+avatar = "stern"
+beschreibung = "35, Grafikdesigner; Fetisch-Profil mit mehreren Schwerpunkten, Communities und Shops; Design-Arbeit"
+sprachen = { en = 0.5, de = 0.35, ar = 0.15 }
+accept_language = "en-US,en;q=0.9,de;q=0.8,ar;q=0.6"
+suchmaschinen = { "search.brave.com" = 0.5, "www.google.com" = 0.4, "duckduckgo.com" = 0.1 }
+erwachsen = 0.55
+
+[entdeckung]
+stammseiten = 0.6
+neu_im_thema = 0.3
+abdriften = 0.1
+max_tiefe = 15
+pdf = false
+
+# Erwachseneninhalte mit Fetisch-Schwerpunkt. Nur Positivliste (F-X1a), Titel-/Tag-Filter F-X1b
+# in allen drei Sprachen, Alters- und Bezahlschranken werden nicht umgangen (F-X1c).
+# Schwerpunkte werden pro Sitzung gewählt und über Wochen stabil gehalten.
+[[bereich]]
+name = "fetisch"
+art = "fokus"
+gewicht = 0.55
+schwerpunkte = ["bdsm", "latex-leder", "rollenspiel", "fuss"]
+seiten = [
+  "xhamster.com", "de.pornhub.com", "www.xvideos.com", "www.kink.com", "www.clips4sale.com",
+  "fetlife.com",            # nur öffentliche Seiten, kein Konto
+  "www.joyclub.de",         # nur öffentliche Seiten, kein Konto
+  "www.reddit.com",         # nur als NSFW gekennzeichnete Fetisch-Subreddits der Positivliste
+]
+suchen_quelle = "plattform-kategorien"
+sprachversionen = ["en", "de", "ar"]
+themen = []
+
+[[bereich]]
+name = "community-wissen"
+art = "fokus"
+gewicht = 0.1
+seiten = ["de.wikipedia.org", "en.wikipedia.org", "www.reddit.com/r/BDSMcommunity"]
+suchen.de = ["bdsm sicherheit safeword", "fetisch stammtisch berlin"]
+suchen.en = ["bdsm safety basics", "latex care guide"]
+themen = ["bdsm", "fetisch", "fetish", "latex", "consent"]
+
+[[bereich]]
+name = "design-arbeit"
+art = "arbeit"
+gewicht = 0.2
+seiten = [
+  "www.behance.net", "dribbble.com", "fonts.google.com", "unsplash.com", "helpx.adobe.com",
+  "www.creativebloq.com", "page-online.de", "www.awwwards.com", "www.figma.com/community",
+]
+suchen.en = ["poster typography inspiration", "figma auto layout tips", "brand identity case study"]
+suchen.de = ["freelancer stundensatz grafikdesign", "corporate design beispiele"]
+themen = ["design", "typografie", "typography", "branding", "illustrator", "figma"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.12
+seiten = [
+  "ra.co", "www.zalando.de", "www.spotify.com", "www.tagesschau.de", "www.dw.com/ar",
+  "www.wetter.com", "www.dkb.de",
+]
+suchen.en = ["techno events this weekend"]
+suchen.de = ["clubs berlin wochenende"]
+suchen.ar = ["أخبار اليوم"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.03
+seiten = ["en.wikipedia.org/wiki/Special:Random"]
+themen = []

@@ -1,0 +1,391 @@
+// sias – Browser-Traffic-Simulator. Siehe PFLICHTENHEFT.md.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"sias/internal/brave"
+	"sias/internal/calibrate"
+	"sias/internal/persona"
+	"sias/internal/probe"
+	"sias/internal/state"
+)
+
+const usage = `sias – Browser-Traffic-Simulator
+
+Steuerung:
+  sias status                 Zustand anzeigen (AN / PAUSIERT / AUS)
+  sias enable                 einschalten
+  sias kill                   sofort alles beenden und dauerhaft ausschalten
+  sias pause <dauer>          pausieren, z. B. 30m, 2h
+  sias resume                 Pause aufheben
+  sias mode <parallel|autonom|gemischt>
+
+Personas & Brave:
+  sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
+  sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
+  sias calibrate [-days N] [-profile Default]
+                              Verlauf auswerten (nur Verteilungen, keine URLs)
+
+Phase P0 (Testaufbau S1):
+  sias probe fingerprint [-display xvfb|current] [-url URL]
+  sias probe compare <echt.json> <test.json>
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Print(usage)
+		os.Exit(2)
+	}
+	var err error
+	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	case "status":
+		err = cmdStatus()
+	case "enable":
+		err = setEnabled(true)
+	case "kill", "disable", "stop":
+		err = cmdKill()
+	case "pause":
+		err = cmdPause(args)
+	case "resume":
+		err = cmdResume()
+	case "mode":
+		err = cmdMode(args)
+	case "personas":
+		err = cmdPersonas(args)
+	case "profiles":
+		err = cmdProfiles()
+	case "calibrate":
+		err = cmdCalibrate(args)
+	case "probe":
+		err = cmdProbe(args)
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+	default:
+		err = fmt.Errorf("unbekannter Befehl %q\n\n%s", cmd, usage)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Fehler:", err)
+		os.Exit(1)
+	}
+}
+
+func cmdStatus() error {
+	s, err := state.Load()
+	if err != nil {
+		return err
+	}
+	fmt.Println("sias:", s.Describe(time.Now()))
+	return nil
+}
+
+func setEnabled(on bool) error {
+	s, err := state.Load()
+	if err != nil {
+		return err
+	}
+	s.Enabled = on
+	if err := state.Save(s); err != nil {
+		return err
+	}
+	return cmdStatus()
+}
+
+func cmdKill() error {
+	n, err := state.Kill()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("sias: AUS. %d Prozess(e) beendet. Einschalten erst wieder mit 'sias enable'.\n", n)
+	return nil
+}
+
+func cmdPause(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("Aufruf: sias pause <dauer>, z. B. 2h")
+	}
+	d, err := time.ParseDuration(args[0])
+	if err != nil || d <= 0 {
+		return fmt.Errorf("ungültige Dauer %q", args[0])
+	}
+	s, err := state.Load()
+	if err != nil {
+		return err
+	}
+	s.PausedUntil = time.Now().Add(d)
+	if err := state.Save(s); err != nil {
+		return err
+	}
+	return cmdStatus()
+}
+
+func cmdResume() error {
+	s, err := state.Load()
+	if err != nil {
+		return err
+	}
+	s.PausedUntil = time.Time{}
+	if err := state.Save(s); err != nil {
+		return err
+	}
+	return cmdStatus()
+}
+
+func cmdMode(args []string) error {
+	if len(args) != 1 || !map[string]bool{"parallel": true, "autonom": true, "gemischt": true}[args[0]] {
+		return fmt.Errorf("Aufruf: sias mode <parallel|autonom|gemischt>")
+	}
+	s, err := state.Load()
+	if err != nil {
+		return err
+	}
+	s.Mode = args[0]
+	if err := state.Save(s); err != nil {
+		return err
+	}
+	return cmdStatus()
+}
+
+func cmdPersonas(args []string) error {
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	check := len(args) > 0 && args[0] == "check"
+	fehler := 0
+	for _, e := range persona.ValidateSet(ps) {
+		fmt.Println("  ✗", e)
+		fehler++
+	}
+	for _, p := range ps {
+		errs := p.Validate()
+		mark := "✓"
+		if len(errs) > 0 {
+			mark = "✗"
+		}
+		fmt.Printf("%s %-8s Profil %-11q Bereiche %d  Startseiten %3d  Sprachen %s  Erwachsen %.0f%%\n",
+			mark, p.Persona.ID, p.Persona.Profil, len(p.Bereiche), p.AnzahlSeiten(),
+			langs(p.Persona.Sprachen), p.Persona.Erwachsen*100)
+		for _, e := range errs {
+			fmt.Println("    ✗", e)
+		}
+		fehler += len(errs)
+	}
+	if fehler > 0 {
+		return fmt.Errorf("%d Fehler in den Persona-Dateien", fehler)
+	}
+	if check {
+		fmt.Println("Alle Personas gültig.")
+	}
+	return nil
+}
+
+func langs(m map[string]float64) string {
+	var parts []string
+	for _, l := range []string{"de", "en", "ar"} {
+		if v, ok := m[l]; ok {
+			parts = append(parts, fmt.Sprintf("%s %.0f", l, v*100))
+		}
+	}
+	return strings.Join(parts, "/")
+}
+
+func cmdProfiles() error {
+	bin, err := brave.Binary()
+	if err != nil {
+		return err
+	}
+	ver, _ := brave.Version(bin)
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Brave: %s (%s)\nDaten: %s\n\n", ver, bin, dd)
+	profs, last, err := brave.Profiles(dd)
+	if err != nil {
+		return err
+	}
+	byName := map[string]string{}
+	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
+		for _, p := range ps {
+			byName[p.Persona.Profil] = p.Persona.ID
+		}
+	}
+	fmt.Println("Vorhandene Brave-Profile:")
+	for _, p := range profs {
+		who := "dein Profil"
+		if id, ok := byName[p.Name]; ok {
+			who = "Persona " + id
+		}
+		mark := ""
+		if p.Dir == last {
+			mark = "  (zuletzt genutzt)"
+		}
+		fmt.Printf("  %-12s %-16q %s%s\n", p.Dir, p.Name, who, mark)
+	}
+	fmt.Println("\nGeplante Rausch-Profile (noch nicht angelegt, falls oben nicht aufgeführt):")
+	existing := map[string]bool{}
+	for _, p := range profs {
+		existing[p.Name] = true
+	}
+	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
+		for _, p := range ps {
+			st := "fehlt"
+			if existing[p.Persona.Profil] {
+				st = "vorhanden"
+			}
+			fmt.Printf("  %-12q → %-8s %s\n", p.Persona.Profil, p.Persona.ID, st)
+		}
+	}
+	return nil
+}
+
+func cmdCalibrate(args []string) error {
+	fs := flag.NewFlagSet("calibrate", flag.ExitOnError)
+	days := fs.Int("days", 90, "Zeitraum in Tagen")
+	prof := fs.String("profile", "Default", "Brave-Profilordner (dein echtes Profil)")
+	_ = fs.Parse(args)
+
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return err
+	}
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, *prof), time.Now().AddDate(0, 0, -*days))
+	if err != nil {
+		return err
+	}
+	st := calibrate.Compute(vs)
+	d, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	out := filepath.Join(d, "calibration.json")
+	b, _ := json.MarshalIndent(st, "", "  ")
+	if err := os.WriteFile(out, b, 0o600); err != nil {
+		return err
+	}
+	printCalibration(st)
+	fmt.Println("\nGespeichert (nur Verteilungen):", out)
+	return nil
+}
+
+func printCalibration(st calibrate.Stats) {
+	fmt.Printf("Zeitraum %s bis %s (%d Tage): %d Navigationen in %d Sitzungen\n",
+		st.Zeitraum[0], st.Zeitraum[1], st.Tage, st.Besuche, st.Sitzungen)
+	q := func(name string, x calibrate.Quantile, unit string) {
+		fmt.Printf("  %-26s Median %7.1f %s   (10%%: %.1f · 90%%: %.1f · Mittel %.1f)\n", name, x.P50, unit, x.P10, x.P90, x.Mittel)
+	}
+	q("Sitzungen pro Tag", st.SitzungenProTag, "")
+	q("Sitzungsdauer", st.SitzungsdauerMin, "min")
+	q("Seiten pro Sitzung", st.SeitenProSitzung, "")
+	q("Verweildauer pro Seite", st.VerweildauerSek, "s")
+	q("Abstand zw. Seiten", st.AbstandInSitzungSek, "s")
+	fmt.Print("  Übergänge:")
+	for _, k := range []string{"link", "getippt", "lesezeichen", "suche_adressleiste", "neu_laden", "formular", "automatisch", "sonstige"} {
+		if v, ok := st.Uebergaenge[k]; ok {
+			fmt.Printf(" %s %.0f%%", k, v*100)
+		}
+	}
+	fmt.Println()
+	fmt.Println("  Aktivität nach Stunde (alle Wochentage):")
+	var hours [24]float64
+	maxv := 0.0
+	for d := 0; d < 7; d++ {
+		for h := 0; h < 24; h++ {
+			hours[h] += st.Wochenprofil[d][h]
+		}
+	}
+	for _, v := range hours {
+		if v > maxv {
+			maxv = v
+		}
+	}
+	for h, v := range hours {
+		bar := 0
+		if maxv > 0 {
+			bar = int(v / maxv * 40)
+		}
+		fmt.Printf("   %02d h %-40s %4.1f%%\n", h, strings.Repeat("█", bar), v*100)
+	}
+}
+
+func cmdProbe(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("Aufruf: sias probe fingerprint | sias probe compare <a> <b>")
+	}
+	switch args[0] {
+	case "fingerprint":
+		fs := flag.NewFlagSet("probe fingerprint", flag.ExitOnError)
+		disp := fs.String("display", "xvfb", "xvfb oder current")
+		url := fs.String("url", probe.DefaultURL, "Fingerprint-Dienst")
+		keep := fs.Bool("keep", false, "Brave-Datenverzeichnis behalten")
+		_ = fs.Parse(args[1:])
+
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		raw, err := probe.Run(ctx, probe.Options{URL: *url, Display: *disp, Timeout: 60 * time.Second, Keep: *keep})
+		if err != nil {
+			return err
+		}
+		p, err := probe.SaveRaw(raw, "test-"+time.Now().Format("20060102-150405")+".json")
+		if err != nil {
+			return err
+		}
+		fp, err := probe.Parse(raw)
+		if err != nil {
+			return err
+		}
+		for k, v := range fp {
+			fmt.Printf("  %-20s %s\n", k, v)
+		}
+		fmt.Println("\nGespeichert:", p)
+		return nil
+	case "compare":
+		if len(args) != 3 {
+			return fmt.Errorf("Aufruf: sias probe compare <echt.json> <test.json>")
+		}
+		a, err := loadFP(args[1])
+		if err != nil {
+			return err
+		}
+		b, err := loadFP(args[2])
+		if err != nil {
+			return err
+		}
+		gleich, diffs := probe.Compare(a, b)
+		for _, g := range gleich {
+			fmt.Println("  ✓", g)
+		}
+		for _, d := range diffs {
+			fmt.Printf("  ✗ %s\n      echt: %s\n      test: %s\n", d.Feld, d.A, d.B)
+		}
+		if len(diffs) > 0 {
+			return fmt.Errorf("%d Abweichung(en)", len(diffs))
+		}
+		fmt.Println("Fingerprints identisch.")
+		return nil
+	default:
+		return fmt.Errorf("unbekannt: probe %s", args[0])
+	}
+}
+
+func loadFP(path string) (probe.Fingerprint, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := probe.ExtractJSON(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return probe.Parse(raw)
+}

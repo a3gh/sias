@@ -1,0 +1,75 @@
+[persona]
+id = "jonas"
+profil = "Freizeit"
+avatar = "gamepad"
+beschreibung = "26, Fachinformatiker Anwendungsentwicklung, Browser-Games und PC-Gaming, abends lange Sitzungen"
+sprachen = { de = 0.6, en = 0.4 }
+accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
+suchmaschinen = { "search.brave.com" = 0.6, "www.google.com" = 0.35, "duckduckgo.com" = 0.05 }
+erwachsen = 0.03
+
+[entdeckung]
+stammseiten = 0.6
+neu_im_thema = 0.3
+abdriften = 0.1
+max_tiefe = 15
+pdf = false
+
+[[bereich]]
+name = "browsergames"
+art = "fokus"
+gewicht = 0.35
+seiten = [
+  "www.crazygames.com", "poki.com", "krunker.io", "itch.io", "www.coolmathgames.com",
+  "slither.io", "diep.io", "www.geoguessr.com", "lichess.org", "www.kongregate.com",
+  "www.reddit.com/r/WebGames", "www.reddit.com/r/incremental_games",
+]
+suchen.de = ["beste browsergames ohne download", "multiplayer browserspiel kostenlos", "idle game browser"]
+suchen.en = ["best io games 2026", "browser strategy games", "incremental games reddit", "krunker settings"]
+themen = ["browsergame", "io game", "multiplayer", "idle", "incremental", "html5 game", "browserspiel"]
+
+[[bereich]]
+name = "pc-gaming"
+art = "fokus"
+gewicht = 0.25
+seiten = [
+  "store.steampowered.com", "steamdb.info", "www.protondb.com", "www.gamestar.de",
+  "www.pcgameshardware.de", "mein-mmo.de", "www.ign.com", "www.pcgamer.com",
+  "www.fandom.com", "www.reddit.com/r/pcgaming", "www.mydealz.de/gruppe/gaming",
+  "www.youtube.com", "isthereanydeal.com",
+]
+suchen.de = ["steam sale angebote", "patch notes", "beste koop spiele pc", "grafikkarte 1440p empfehlung"]
+suchen.en = ["patch notes", "tier list", "best builds", "proton compatibility", "steam deck verified"]
+themen = ["gaming", "steam", "patch", "build", "dlc", "release", "spiel", "game", "fps"]
+
+[[bereich]]
+name = "it-arbeit"
+art = "arbeit"
+gewicht = 0.2
+seiten = [
+  "stackoverflow.com", "github.com", "www.heise.de", "www.golem.de", "developer.mozilla.org",
+  "learn.microsoft.com", "docs.python.org", "www.baeldung.com", "t3n.de", "www.it-treff.de",
+]
+suchen.de = ["java spring boot fehler", "sql join erklärung", "fachinformatiker gehalt 2026"]
+suchen.en = ["nullpointerexception spring", "docker compose networking", "git rebase vs merge"]
+themen = ["java", "spring", "sql", "docker", "git", "api", "programmierung", "entwickler"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.12
+seiten = [
+  "www.kicker.de", "www.tagesschau.de", "www.lieferando.de", "www.wetter.com",
+  "www.amazon.de", "www.ebay.de", "www.kleinanzeigen.de", "www.dkb.de", "www.netflix.com",
+]
+suchen.de = ["bundesliga ergebnisse", "pizza lieferservice in der nähe", "wetter morgen"]
+themen = ["bundesliga", "wetter", "lieferung", "nachrichten"]
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.08
+seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "en.wikipedia.org/wiki/Special:Random", "www.reddit.com/r/todayilearned"]
+suchen.de = ["warum ist der himmel blau", "geschichte des internets"]
+suchen.en = ["how do airplanes fly", "history of video games"]
+themen = []

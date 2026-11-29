@@ -1,0 +1,102 @@
+// Package state verwaltet den Ein/Aus-Zustand (Kill-Switch) und die Ablageorte von sias.
+package state
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// State ist der persistente Betriebszustand.
+type State struct {
+	Enabled     bool      `json:"enabled"`
+	PausedUntil time.Time `json:"paused_until,omitempty"`
+	Mode        string    `json:"mode"` // parallel | autonom | gemischt
+	ChangedAt   time.Time `json:"changed_at"`
+}
+
+// Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/sias bzw. ~/.local/state/sias).
+func Dir() (string, error) {
+	base := os.Getenv("XDG_STATE_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	d := filepath.Join(base, "sias")
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		return "", err
+	}
+	return d, nil
+}
+
+func file() (string, error) {
+	d, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "state.json"), nil
+}
+
+// Load liest den Zustand. Fehlt die Datei, gilt sias als AUS (sicherer Standard).
+func Load() (State, error) {
+	f, err := file()
+	if err != nil {
+		return State{}, err
+	}
+	b, err := os.ReadFile(f)
+	if errors.Is(err, os.ErrNotExist) {
+		return State{Enabled: false, Mode: "gemischt"}, nil
+	}
+	if err != nil {
+		return State{}, err
+	}
+	var s State
+	if err := json.Unmarshal(b, &s); err != nil {
+		return State{}, fmt.Errorf("state.json defekt: %w", err)
+	}
+	if s.Mode == "" {
+		s.Mode = "gemischt"
+	}
+	return s, nil
+}
+
+// Save schreibt den Zustand atomar.
+func Save(s State) error {
+	f, err := file()
+	if err != nil {
+		return err
+	}
+	s.ChangedAt = time.Now()
+	b, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := f + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, f)
+}
+
+// Active meldet, ob sias gerade Traffic erzeugen darf.
+func (s State) Active(now time.Time) bool {
+	return s.Enabled && !now.Before(s.PausedUntil)
+}
+
+// Describe liefert eine eindeutige Statuszeile: an / pausiert / aus.
+func (s State) Describe(now time.Time) string {
+	switch {
+	case !s.Enabled:
+		return "AUS"
+	case now.Before(s.PausedUntil):
+		return fmt.Sprintf("PAUSIERT bis %s", s.PausedUntil.Format("02.01. 15:04"))
+	default:
+		return "AN (Modus: " + s.Mode + ")"
+	}
+}

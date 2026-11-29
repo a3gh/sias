@@ -1,0 +1,71 @@
+[persona]
+id = "karim"
+profil = "Privat"
+avatar = "mond"
+beschreibung = "29, Schichtarbeiter Logistik, Single; Erwachseneninhalte intensiv, Fußball, Jobs, Nachrichten ar/de"
+sprachen = { de = 0.45, ar = 0.35, en = 0.2 }
+accept_language = "de-DE,de;q=0.9,ar;q=0.8,en;q=0.7"
+suchmaschinen = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
+erwachsen = 0.45
+
+[entdeckung]
+stammseiten = 0.7
+neu_im_thema = 0.2
+abdriften = 0.1
+max_tiefe = 12
+pdf = false
+
+# Erwachseneninhalte: nur Positivliste (Pflichtenheft F-X1a–c). Innerhalb der Plattformen frei
+# navigieren; Suchbegriffe stammen aus den Kategorien der Plattform selbst, in der jeweiligen
+# Sprachversion (de/en/ar), und durchlaufen den Titel-/Tag-Filter F-X1b.
+[[bereich]]
+name = "erwachsen"
+art = "fokus"
+gewicht = 0.45
+seiten = [
+  "de.pornhub.com", "xhamster.com", "www.xvideos.com", "www.youporn.com", "www.redtube.com",
+  "www.xnxx.com", "www.eporner.com", "spankbang.com",
+]
+suchen_quelle = "plattform-kategorien"
+sprachversionen = ["de", "en", "ar"]
+themen = []
+
+[[bereich]]
+name = "fussball"
+art = "alltag"
+gewicht = 0.2
+seiten = [
+  "www.kicker.de", "www.transfermarkt.de", "www.sport1.de", "www.kooora.com", "www.yallakora.com",
+  "www.filgoal.com", "www.oddsportal.com", "www.flashscore.de", "www.youtube.com",
+]
+suchen.de = ["bundesliga tabelle", "champions league highlights", "transfer gerüchte"]
+suchen.ar = ["نتائج مباريات اليوم", "أهداف مباراة", "ترتيب الدوري الألماني"]
+suchen.en = ["premier league highlights", "betting odds champions league"]
+themen = ["fußball", "bundesliga", "tor", "كرة القدم", "مباراة", "football"]
+
+[[bereich]]
+name = "arbeit"
+art = "arbeit"
+gewicht = 0.1
+seiten = ["www.stepstone.de", "de.indeed.com", "www.arbeitsagentur.de/jobsuche", "www.zeitarbeit.de", "www.gehalt.de"]
+suchen.de = ["staplerfahrer job nachtschicht", "lagerlogistik gehalt", "schichtzulage steuerfrei"]
+themen = ["lager", "logistik", "schicht", "job"]
+
+[[bereich]]
+name = "nachrichten-gaming"
+art = "alltag"
+gewicht = 0.2
+seiten = [
+  "www.aljazeera.net", "www.bild.de", "www.tagesschau.de", "www.youtube.com",
+  "www.reddit.com/r/de", "store.steampowered.com", "www.amazon.de",
+]
+suchen.ar = ["أخبار اليوم", "أفضل ألعاب البلايستيشن"]
+suchen.de = ["nachrichten heute", "fifa ultimate team tipps"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.05
+seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
+themen = []

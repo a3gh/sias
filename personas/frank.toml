@@ -1,0 +1,109 @@
+[persona]
+id = "frank"
+profil = "Projekte"
+avatar = "werkzeug"
+beschreibung = "47, Kfz-Mechatroniker, Maker und Bastler: Drohnen, Elektronik, Low-Level, 3D-Druck, eigene Platinen"
+sprachen = { de = 0.5, en = 0.5 }
+accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
+suchmaschinen = { "www.google.com" = 0.5, "search.brave.com" = 0.4, "duckduckgo.com" = 0.1 }
+erwachsen = 0.0
+
+[entdeckung]
+stammseiten = 0.45      # bewusst niedrig: Frank landet ständig auf neuen Nischenseiten
+neu_im_thema = 0.45
+abdriften = 0.10
+max_tiefe = 20          # lange Recherche-Ketten
+pdf = true              # Datenblätter, Schaltpläne
+
+[[bereich]]
+name = "drohnen-fpv"
+art = "fokus"
+gewicht = 0.15
+seiten = [
+  "oscarliang.com", "betaflight.com", "ardupilot.org", "www.rcgroups.com", "www.fpv24.com",
+  "www.reddit.com/r/fpv", "www.reddit.com/r/Multicopter", "github.com/betaflight/betaflight",
+  "www.dji.com", "www.lba.de", "www.dfs.de",
+]
+suchen.de = ["fpv drohne selber bauen", "drohnenführerschein a1 a3", "elrs empfänger binden"]
+suchen.en = ["betaflight pid tuning", "5 inch fpv build 2026", "expresslrs setup", "blackbox log analysis"]
+themen = ["fpv", "drohne", "drone", "betaflight", "ardupilot", "elrs", "quadcopter", "flight controller"]
+
+[[bereich]]
+name = "elektronik-diy"
+art = "fokus"
+gewicht = 0.15
+seiten = [
+  "www.mikrocontroller.net", "hackaday.com", "hackaday.io", "www.hackster.io", "www.instructables.com",
+  "www.eevblog.com/forum", "randomnerdtutorials.com", "docs.espressif.com", "www.arduino.cc",
+  "www.reichelt.de", "www.berrybase.de", "www.mouser.de", "www.digikey.de", "www.alldatasheet.com",
+  "www.reddit.com/r/electronics", "www.reddit.com/r/AskElectronics",
+]
+suchen.de = ["esp32 deep sleep stromverbrauch", "mosfet als schalter berechnen", "lötstation empfehlung"]
+suchen.en = ["esp32 i2c not working", "buck converter design", "oscilloscope for beginners", "datasheet"]
+themen = ["esp32", "arduino", "mikrocontroller", "schaltung", "circuit", "datasheet", "löten", "mosfet"]
+
+[[bereich]]
+name = "low-level-os"
+art = "fokus"
+gewicht = 0.15
+seiten = [
+  "wiki.osdev.org", "forum.osdev.org", "www.ventoy.net", "rufus.ie", "wiki.archlinux.org",
+  "www.kernel.org", "www.felixcloutier.com/x86", "godbolt.org", "www.nasm.us", "www.coreboot.org",
+  "www.reddit.com/r/osdev", "www.reddit.com/r/asm", "lwn.net",
+]
+suchen.de = ["bootfähigen usb stick erstellen linux", "eigenes betriebssystem programmieren", "uefi vs bios"]
+suchen.en = ["write a bootloader x86", "uefi application tutorial", "linux from scratch", "x86 assembly interrupts", "dd iso to usb"]
+themen = ["bootloader", "kernel", "assembly", "assembler", "uefi", "x86", "osdev", "iso", "usb stick"]
+
+[[bereich]]
+name = "3d-druck-pcb"
+art = "fokus"
+gewicht = 0.15
+seiten = [
+  "www.printables.com", "www.thingiverse.com", "help.prusa3d.com", "www.kicad.org", "forum.kicad.info",
+  "jlcpcb.com", "www.pcbway.com", "www.reddit.com/r/3Dprinting", "www.reddit.com/r/PrintedCircuitBoard",
+  "ellis3dp.com", "www.klipper3d.org", "www.drucktipps3d.de",
+]
+suchen.de = ["3d drucker kalibrieren", "platine selber designen kicad", "pla vs petg"]
+suchen.en = ["kicad 4 layer stackup", "custom pcb motherboard", "klipper input shaping", "jlcpcb assembly"]
+themen = ["3d druck", "3d print", "filament", "kicad", "pcb", "platine", "gerber", "klipper"]
+
+[[bereich]]
+name = "funk-retro"
+art = "fokus"
+gewicht = 0.05
+seiten = ["www.rtl-sdr.com", "www.sigidwiki.com", "www.darc.de", "www.vogons.org", "www.reddit.com/r/RTLSDR"]
+suchen.en = ["rtl-sdr adsb", "retro pc build dos"]
+suchen.de = ["amateurfunk lizenz klasse n"]
+themen = ["sdr", "funk", "radio", "retro", "dos"]
+
+[[bereich]]
+name = "kfz-arbeit"
+art = "arbeit"
+gewicht = 0.15
+seiten = [
+  "www.motor-talk.de", "www.kfzteile24.de", "www.daparto.de", "www.autodoc.de", "www.krafthand.de",
+  "www.youtube.com", "www.kfz-betrieb.vogel.de",
+]
+suchen.de = ["fehlercode p0420", "steuerkette wechseln anleitung", "obd2 adapter test"]
+suchen.en = ["can bus sniffing car", "obd2 pid list"]
+themen = ["kfz", "motor", "fehlercode", "obd", "steuergerät", "werkstatt"]
+
+[[bereich]]
+name = "alltag"
+art = "alltag"
+gewicht = 0.15
+seiten = [
+  "www.kleinanzeigen.de", "www.wetter.com", "www.tagesschau.de", "www.heise.de",
+  "www.sparkasse.de", "www.amazon.de", "www.idealo.de", "www.youtube.com",
+]
+suchen.de = ["wetter wochenende", "werkzeug gebraucht", "preisvergleich multimeter"]
+themen = []
+
+[[bereich]]
+name = "abschweifung"
+art = "abschweifung"
+gewicht = 0.05
+seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "en.wikipedia.org/wiki/Special:Random"]
+suchen.en = ["how does a jet engine work", "history of the transistor"]
+themen = []
