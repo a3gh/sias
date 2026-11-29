@@ -26,7 +26,7 @@ const HostName = "local.reading.helper"
 
 // ExtensionBuild muss mit BUILD in extension/background.js übereinstimmen. Meldet sich eine
 // ältere Erweiterung, lädt sias sie neu.
-const ExtensionBuild = 2
+const ExtensionBuild = 3
 
 // ParkTitle ist der Fenstertitel der Startseite der Erweiterung (park.html); die i3-Regel
 // legt Fenster mit diesem Titel sofort ins Scratchpad.
@@ -140,6 +140,7 @@ type Server struct {
 	seq    atomic.Int64
 	wait   map[int64]chan map[string]any
 	hello  chan map[string]any
+	events chan map[string]any
 	closed chan struct{}
 }
 
@@ -155,7 +156,7 @@ func Listen() (*Server, error) {
 		return nil, err
 	}
 	_ = os.Chmod(sp, 0o600)
-	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan map[string]any, 1), closed: make(chan struct{})}
+	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan map[string]any, 1), events: make(chan map[string]any, 16), closed: make(chan struct{})}
 	go s.accept()
 	return s, nil
 }
@@ -191,6 +192,13 @@ func (s *Server) read(c net.Conn) {
 			}
 			continue
 		}
+		if ev, ok := m["event"].(string); ok && ev != "" {
+			select {
+			case s.events <- m:
+			default:
+			}
+			continue
+		}
 		id, _ := m["id"].(float64)
 		s.mu.Lock()
 		ch := s.wait[int64(id)]
@@ -201,6 +209,9 @@ func (s *Server) read(c net.Conn) {
 		}
 	}
 }
+
+// Events liefert Meldungen der Erweiterung, z. B. {"event":"foreign"}.
+func (s *Server) Events() <-chan map[string]any { return s.events }
 
 // WaitHello wartet, bis sich die Erweiterung meldet, und liefert deren Build-Nummer.
 func (s *Server) WaitHello(timeout time.Duration) (int, error) {

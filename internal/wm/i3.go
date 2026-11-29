@@ -3,8 +3,10 @@ package wm
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 )
 
 type node struct {
@@ -49,39 +51,44 @@ func Windows() (map[int64]string, error) {
 	return res, nil
 }
 
-// Placement legt fest, wohin neue Rausch-Fenster kommen.
-type Placement string
+// RuleInstalled prüft, ob die i3-Regel für Rausch-Fenster in der Konfiguration steht.
+func RuleInstalled(configPath, title string) bool {
+	b, err := os.ReadFile(configPath)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(b), `title="^`+title+`"] move scratchpad`) &&
+		strings.Contains(string(b), `no_focus [class="Brave-browser" title="^`+title+`"]`)
+}
 
-const (
-	Scratchpad Placement = "scratchpad" // unsichtbar, aber von X11 "unmapped" → Brave drosselt
-	Offscreen  Placement = "offscreen"  // schwebend, auf allen Workspaces, außerhalb des Bildschirms
-)
+// NewIDs liefert die Fenster aus now, die in before fehlen und die Klasse haben.
+func NewIDs(before, now map[int64]string, class string) []int64 {
+	var ids []int64
+	for id, cl := range now {
+		if _, old := before[id]; !old && cl == class {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
 
-// HideNew verschiebt alle Fenster, die nicht in before enthalten sind und deren Klasse passt,
-// in das i3-Scratchpad. Rückgabe: Anzahl versteckter Fenster.
-func HideNew(before map[int64]string, class string, how Placement) (int, error) {
+// Show holt Fenster aus dem Scratchpad auf den aktuellen Workspace (gekachelt).
+func Show(ids []int64) int {
 	now, err := Windows()
 	if err != nil {
-		return 0, err
+		return 0
 	}
 	n := 0
-	for id, cl := range now {
-		if _, old := before[id]; old || cl != class {
+	for _, id := range ids {
+		if _, ok := now[id]; !ok {
 			continue
 		}
 		sel := "[id=" + strconv.FormatInt(id, 10) + "]"
-		var err error
-		switch how {
-		case Offscreen:
-			err = exec.Command("i3-msg", sel, "floating enable, sticky enable, resize set 1366 px 768 px, move position 20000 px 20000 px").Run()
-		default:
-			err = exec.Command("i3-msg", sel, "move", "scratchpad").Run()
-		}
-		if err == nil {
+		if exec.Command("i3-msg", sel, "scratchpad show, floating disable").Run() == nil {
 			n++
 		}
 	}
-	return n, nil
+	return n
 }
 
 // FocusBack gibt den Fokus an das zuvor fokussierte Fenster zurück.

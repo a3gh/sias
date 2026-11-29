@@ -5,10 +5,25 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 2; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 3; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+
+const PARK = chrome.runtime.getURL("park.html");
 
 let port = null;
 const owned = new Set(); // Fenster-IDs, die diese Erweiterung geöffnet hat
+const ownedTab = new Map(); // Fenster-ID → der eine Tab, den die Erweiterung darin steuert
+
+const isPark = (u) => !!u && u.startsWith(PARK);
+// sias startet das Profil mit park.html?t=<Zeitstempel>. Ältere Park-Seiten stammen aus einer
+// wiederhergestellten Sitzung und gehören dem Nutzer.
+function freshLaunch(u) {
+  try {
+    const t = Number(new URL(u).searchParams.get("t"));
+    return t > 0 && Math.abs(Date.now() - t) < 60000;
+  } catch (_) {
+    return false;
+  }
+}
 
 function connect() {
   if (port) return;
@@ -34,14 +49,44 @@ async function closeOwned() {
   for (const id of [...owned]) {
     try { await chrome.windows.remove(id); } catch (_) {}
     owned.delete(id);
+    ownedTab.delete(id);
   }
 }
 
+// Schutz 1: Wiederhergestellte Park-Fenster (versteckt durch die i3-Regel) durch ein normales,
+// sichtbares Fenster ersetzen — der Nutzer wollte das Profil öffnen.
+async function fixStrayParks() {
+  const ws = await chrome.windows.getAll({ populate: true });
+  for (const w of ws) {
+    if (owned.has(w.id) || !w.tabs || w.tabs.length === 0) continue;
+    const urls = w.tabs.map((t) => t.pendingUrl || t.url || "");
+    if (urls.every(isPark) && !urls.some(freshLaunch)) {
+      await chrome.windows.create({ url: "chrome://newtab/", focused: true });
+      try { await chrome.windows.remove(w.id); } catch (_) {}
+    }
+  }
+}
+
+// Schutz 2: Öffnet sich in einem Rausch-Fenster ein Tab, den die Erweiterung nicht angelegt hat
+// (z. B. ein externer Link), gehört das Fenster ab sofort dem Nutzer: eigenen Tab schließen,
+// Fenster freigeben und sias melden, damit es das Fenster sichtbar macht.
+chrome.tabs.onCreated.addListener(async (tab) => {
+  const wid = tab.windowId;
+  if (!owned.has(wid) || ownedTab.get(wid) === tab.id) return;
+  const ours = ownedTab.get(wid);
+  owned.delete(wid);
+  ownedTab.delete(wid);
+  if (ours !== undefined) {
+    try { await chrome.tabs.remove(ours); } catch (_) {}
+  }
+  send({ event: "foreign", windowId: wid });
+});
+
 // Aufwachen: beim Start des Profils und wenn ein Fenster geöffnet wird (sias öffnet das Profil).
-chrome.runtime.onStartup.addListener(connect);
+chrome.runtime.onStartup.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
 chrome.runtime.onInstalled.addListener(connect);
-chrome.windows.onCreated.addListener(connect);
-chrome.windows.onRemoved.addListener((id) => owned.delete(id));
+chrome.windows.onCreated.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
+chrome.windows.onRemoved.addListener((id) => { owned.delete(id); ownedTab.delete(id); });
 
 function waitComplete(tabId, timeoutMs) {
   return new Promise((resolve) => {
@@ -120,6 +165,7 @@ async function onCommand(msg) {
         const w = await chrome.windows.create({ url: chrome.runtime.getURL("park.html"), focused: false, state: "normal", width: 1366, height: 768 });
         owned.add(w.id);
         const tab = w.tabs[0];
+        ownedTab.set(w.id, tab.id);
         await chrome.tabs.update(tab.id, { muted: true });
         await new Promise((r) => setTimeout(r, 400));
         await chrome.tabs.update(tab.id, { url: msg.url });
@@ -143,22 +189,28 @@ async function onCommand(msg) {
       case "back":
         await chrome.tabs.goBack(msg.tabId);
         return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+      case "closeOthers": {
+        // Schließt nur Startfenster, die sias selbst geöffnet hat (frische Park-Seite).
+        // Fenster des Nutzers bleiben unangetastet.
+        const ws = await chrome.windows.getAll({ populate: true });
+        let n = 0;
+        for (const w of ws) {
+          if (owned.has(w.id)) continue;
+          const urls = (w.tabs || []).map((t) => t.pendingUrl || t.url || "");
+          if (urls.length > 0 && urls.every(isPark) && urls.some(freshLaunch)) {
+            await chrome.windows.remove(w.id);
+            n++;
+          }
+        }
+        return reply({ closed: n });
+      }
       case "close":
         if (owned.has(msg.windowId)) {
           await chrome.windows.remove(msg.windowId);
           owned.delete(msg.windowId);
+          ownedTab.delete(msg.windowId);
         }
         return reply({});
-      case "closeOthers": {
-        // Schließt Fenster dieses Profils, die nicht von der Erweiterung stammen (z. B. das
-        // Startfenster, das beim Öffnen des Profils entsteht).
-        const ws = await chrome.windows.getAll();
-        let n = 0;
-        for (const w of ws) {
-          if (!owned.has(w.id)) { await chrome.windows.remove(w.id); n++; }
-        }
-        return reply({ closed: n });
-      }
       case "reload":
         // Neuen Code der Erweiterung von der Platte laden (nach Updates).
         reply({});

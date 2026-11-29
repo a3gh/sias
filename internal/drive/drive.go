@@ -25,8 +25,7 @@ type Options struct {
 	ProfileDir string // z. B. "Profile 1"
 	Steps      int
 	DwellScale float64 // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
-	Hide       bool
-	Placement  wm.Placement
+	I3Config   string  // Pfad der i3-Konfiguration (Regel für Rausch-Fenster)
 	Log        func(format string, a ...any)
 }
 
@@ -48,17 +47,19 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		srv.Close()
 	}()
 
-	focus := wm.Focused()
-	var before map[int64]string
-	if o.Hide && wm.Available() {
-		before, _ = wm.Windows()
+	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
+		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
 	}
-
+	before, err := wm.Windows()
+	if err != nil {
+		return fmt.Errorf("i3: %w", err)
+	}
+	focus := wm.Focused()
+	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
-	// Prozess; die Erweiterung wacht dabei auf und verbindet sich.
-	// Als Startseite die Park-Seite der Erweiterung: Ihr Titel lässt die i3-Regel das Fenster
-	// sofort ins Scratchpad legen, statt dass die Startseite des Profils aufblitzt.
-	park := "chrome-extension://" + bridge.ExtensionID + "/park.html"
+	// Prozess; die Erweiterung wacht dabei auf und verbindet sich. Die Park-Seite (fester Titel)
+	// lässt i3 das Fenster sofort verstecken und nicht fokussieren.
+	park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, time.Now().UnixMilli())
 	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, park).Start(); err != nil {
 		return err
 	}
@@ -88,11 +89,24 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if c, err := srv.Call("closeOthers", nil, 10*time.Second); err == nil {
 		logf("Startfenster geschlossen: %v", c["closed"])
 	}
-	if o.Hide && before != nil {
-		time.Sleep(500 * time.Millisecond)
-		n, _ := wm.HideNew(before, "Brave-browser", o.Placement)
+	if now, err := wm.Windows(); err == nil {
+		hidden = wm.NewIDs(before, now, "Brave-browser")
+	}
+	if f := wm.Focused(); f != focus {
+		logf("Fokus hatte sich verschoben — zurückgegeben")
 		wm.FocusBack(focus)
-		logf("versteckt: %d Fenster", n)
+	}
+	foreign := func() bool {
+		select {
+		case ev := <-srv.Events():
+			if ev["event"] == "foreign" {
+				n := wm.Show(hidden)
+				logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
+				return true
+			}
+		default:
+		}
+		return false
 	}
 	logf("Start: %s (geladen: %v)", start, r["loaded"])
 
@@ -100,12 +114,18 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if err := checkStop(ctx); err != nil {
 			return err
 		}
+		if foreign() {
+			return nil
+		}
 		// Lesen: scrollen und verweilen
 		dwell := dwellTime(o.DwellScale)
 		steps := 2 + rand.IntN(6)
 		_, _ = srv.Call("scroll", map[string]any{"tabId": tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		if err := sleep(ctx, dwell); err != nil {
 			return err
+		}
+		if foreign() {
+			return nil
 		}
 
 		lr, err := srv.Call("links", map[string]any{"tabId": tab}, 20*time.Second)

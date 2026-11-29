@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"sias/internal/bridge"
 	"sias/internal/drive"
-	"sias/internal/wm"
 	"strings"
 	"syscall"
 	"time"
@@ -43,7 +42,7 @@ Personas & Brave:
 
 Phase P0 (Stufe S2, echtes Brave):
   sias bridge install         Native-Messaging-Host für die Erweiterung registrieren
-  sias drive <id> [-steps N] [-fast] [-hide]
+  sias drive <id> [-steps N] [-fast]
                               Test-Sitzung einer Persona in ihrem Brave-Profil (sias muss AN sein)
 
 Phase P0 (Testaufbau S1):
@@ -479,10 +478,8 @@ func cmdDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ExitOnError)
 	steps := fs.Int("steps", 8, "Anzahl Navigationen")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
-	hide := fs.Bool("hide", false, "Fenster verstecken (i3)")
-	place := fs.String("place", "scratchpad", "Versteck: scratchpad | offscreen (offscreen holt i3 zurück auf den Bildschirm)")
 	if len(args) == 0 {
-		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast] [-hide]")
+		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast]")
 	}
 	id := args[0]
 	_ = fs.Parse(args[1:])
@@ -534,7 +531,12 @@ func cmdDrive(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
-		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Hide: *hide, Placement: wm.Placement(*place),
+		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, I3Config: i3Config(),
 		Log: func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) },
 	})
+}
+
+func i3Config() string {
+	cfg, _ := os.UserConfigDir()
+	return filepath.Join(cfg, "i3", "config")
 }
