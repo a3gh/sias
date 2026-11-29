@@ -25,7 +25,7 @@ func TestRelay(t *testing.T) {
 	if err := writeNative(inW, []byte(`{"event":"hello","version":"0.1.0"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.WaitHello(3 * time.Second); err != nil {
+	if _, err := srv.WaitHello(3 * time.Second); err != nil {
 		t.Fatal(err)
 	}
 

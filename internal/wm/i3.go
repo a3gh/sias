@@ -49,9 +49,17 @@ func Windows() (map[int64]string, error) {
 	return res, nil
 }
 
+// Placement legt fest, wohin neue Rausch-Fenster kommen.
+type Placement string
+
+const (
+	Scratchpad Placement = "scratchpad" // unsichtbar, aber von X11 "unmapped" → Brave drosselt
+	Offscreen  Placement = "offscreen"  // schwebend, auf allen Workspaces, außerhalb des Bildschirms
+)
+
 // HideNew verschiebt alle Fenster, die nicht in before enthalten sind und deren Klasse passt,
 // in das i3-Scratchpad. Rückgabe: Anzahl versteckter Fenster.
-func HideNew(before map[int64]string, class string) (int, error) {
+func HideNew(before map[int64]string, class string, how Placement) (int, error) {
 	now, err := Windows()
 	if err != nil {
 		return 0, err
@@ -62,7 +70,14 @@ func HideNew(before map[int64]string, class string) (int, error) {
 			continue
 		}
 		sel := "[id=" + strconv.FormatInt(id, 10) + "]"
-		if exec.Command("i3-msg", sel, "move", "scratchpad").Run() == nil {
+		var err error
+		switch how {
+		case Offscreen:
+			err = exec.Command("i3-msg", sel, "floating enable, sticky enable, resize set 1366 px 768 px, move position 20000 px 20000 px").Run()
+		default:
+			err = exec.Command("i3-msg", sel, "move", "scratchpad").Run()
+		}
+		if err == nil {
 			n++
 		}
 	}

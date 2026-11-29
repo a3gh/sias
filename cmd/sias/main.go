@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sias/internal/bridge"
 	"sias/internal/drive"
+	"sias/internal/wm"
 	"strings"
 	"syscall"
 	"time"
@@ -478,7 +479,8 @@ func cmdDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ExitOnError)
 	steps := fs.Int("steps", 8, "Anzahl Navigationen")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
-	hide := fs.Bool("hide", false, "Fenster ins i3-Scratchpad verschieben")
+	hide := fs.Bool("hide", false, "Fenster verstecken (i3)")
+	place := fs.String("place", "offscreen", "Versteck: scratchpad | offscreen")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast] [-hide]")
 	}
@@ -532,7 +534,7 @@ func cmdDrive(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
-		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Hide: *hide,
+		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Hide: *hide, Placement: wm.Placement(*place),
 		Log: func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) },
 	})
 }

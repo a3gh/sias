@@ -26,6 +26,7 @@ type Options struct {
 	Steps      int
 	DwellScale float64 // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
 	Hide       bool
+	Placement  wm.Placement
 	Log        func(format string, a ...any)
 }
 
@@ -55,13 +56,27 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 
 	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
 	// Prozess; die Erweiterung wacht dabei auf und verbindet sich.
-	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir).Start(); err != nil {
+	// Als Startseite die Park-Seite der Erweiterung: Ihr Titel lässt die i3-Regel das Fenster
+	// sofort ins Scratchpad legen, statt dass die Startseite des Profils aufblitzt.
+	park := "chrome-extension://" + bridge.ExtensionID + "/park.html"
+	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, park).Start(); err != nil {
 		return err
 	}
-	if err := srv.WaitHello(30 * time.Second); err != nil {
+	build, err := srv.WaitHello(30 * time.Second)
+	if err != nil {
 		return err
 	}
-	logf("Erweiterung verbunden")
+	if build != bridge.ExtensionBuild {
+		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", build, bridge.ExtensionBuild)
+		_, _ = srv.Call("reload", nil, 5*time.Second)
+		if build, err = srv.WaitHello(30 * time.Second); err != nil {
+			return fmt.Errorf("nach Neuladen: %w", err)
+		}
+		if build != bridge.ExtensionBuild {
+			return fmt.Errorf("Erweiterung meldet Build %d statt %d — in brave://extensions neu laden", build, bridge.ExtensionBuild)
+		}
+	}
+	logf("Erweiterung verbunden (Build %d)", build)
 
 	start := pickSeed(p)
 	r, err := srv.Call("open", map[string]any{"url": "https://" + start}, 45*time.Second)
@@ -75,7 +90,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if o.Hide && before != nil {
 		time.Sleep(500 * time.Millisecond)
-		n, _ := wm.HideNew(before, "Brave-browser")
+		n, _ := wm.HideNew(before, "Brave-browser", o.Placement)
 		wm.FocusBack(focus)
 		logf("versteckt: %d Fenster", n)
 	}
@@ -98,6 +113,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			logf("Links lesen fehlgeschlagen: %v", err)
 			continue
 		}
+		logf("    Sichtbarkeit: %v, Fokus: %v", lr["visibility"], lr["focus"])
 		next := chooseLink(p, lr, allowed)
 		if next == "" {
 			seed := pickSeed(p)

@@ -24,6 +24,14 @@ import (
 // HostName muss mit HOST in extension/background.js übereinstimmen.
 const HostName = "local.reading.helper"
 
+// ExtensionBuild muss mit BUILD in extension/background.js übereinstimmen. Meldet sich eine
+// ältere Erweiterung, lädt sias sie neu.
+const ExtensionBuild = 2
+
+// ParkTitle ist der Fenstertitel der Startseite der Erweiterung (park.html); die i3-Regel
+// legt Fenster mit diesem Titel sofort ins Scratchpad.
+const ParkTitle = "Reading Helper"
+
 // ExtensionID ergibt sich aus dem öffentlichen Schlüssel in extension/manifest.json.
 const ExtensionID = "encejepfeoefekmmfcnpcaejjlhemdnb"
 
@@ -131,7 +139,7 @@ type Server struct {
 	conn   net.Conn
 	seq    atomic.Int64
 	wait   map[int64]chan map[string]any
-	hello  chan struct{}
+	hello  chan map[string]any
 	closed chan struct{}
 }
 
@@ -147,7 +155,7 @@ func Listen() (*Server, error) {
 		return nil, err
 	}
 	_ = os.Chmod(sp, 0o600)
-	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan struct{}, 1), closed: make(chan struct{})}
+	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan map[string]any, 1), closed: make(chan struct{})}
 	go s.accept()
 	return s, nil
 }
@@ -178,7 +186,7 @@ func (s *Server) read(c net.Conn) {
 		}
 		if m["event"] == "hello" {
 			select {
-			case s.hello <- struct{}{}:
+			case s.hello <- m:
 			default:
 			}
 			continue
@@ -194,13 +202,14 @@ func (s *Server) read(c net.Conn) {
 	}
 }
 
-// WaitHello wartet, bis sich die Erweiterung meldet.
-func (s *Server) WaitHello(timeout time.Duration) error {
+// WaitHello wartet, bis sich die Erweiterung meldet, und liefert deren Build-Nummer.
+func (s *Server) WaitHello(timeout time.Duration) (int, error) {
 	select {
-	case <-s.hello:
-		return nil
+	case m := <-s.hello:
+		b, _ := m["build"].(float64)
+		return int(b), nil
 	case <-time.After(timeout):
-		return errors.New("Erweiterung hat sich nicht gemeldet (installiert und im Profil aktiviert?)")
+		return 0, errors.New("Erweiterung hat sich nicht gemeldet (installiert und im Profil aktiviert?)")
 	}
 }
 

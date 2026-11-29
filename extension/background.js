@@ -5,6 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
+const BUILD = 2; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 let port = null;
 const owned = new Set(); // Fenster-IDs, die diese Erweiterung geöffnet hat
@@ -22,7 +23,7 @@ function connect() {
     port = null;
     closeOwned();
   });
-  send({ event: "hello", version: chrome.runtime.getManifest().version });
+  send({ event: "hello", version: chrome.runtime.getManifest().version, build: BUILD });
 }
 
 function send(msg) {
@@ -76,7 +77,7 @@ function pageLinks() {
     out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120) });
     if (out.length >= 400) break;
   }
-  return { url: location.href, title: document.title, links: out, lang: document.documentElement.lang || "" };
+  return { url: location.href, title: document.title, links: out, lang: document.documentElement.lang || "", visibility: document.visibilityState, focus: document.hasFocus() };
 }
 
 async function pageScroll(steps, minDelay, maxDelay) {
@@ -114,10 +115,14 @@ async function onCommand(msg) {
   try {
     switch (msg.cmd) {
       case "open": {
-        const w = await chrome.windows.create({ url: msg.url, focused: false, state: "normal", width: 1366, height: 768 });
+        // Zuerst eine leere Seite mit festem Titel: die i3-Regel erkennt das Fenster daran
+        // und legt es ins Scratchpad, bevor es sichtbar wird. Erst dann die Zielseite laden.
+        const w = await chrome.windows.create({ url: chrome.runtime.getURL("park.html"), focused: false, state: "normal", width: 1366, height: 768 });
         owned.add(w.id);
         const tab = w.tabs[0];
         await chrome.tabs.update(tab.id, { muted: true });
+        await new Promise((r) => setTimeout(r, 400));
+        await chrome.tabs.update(tab.id, { url: msg.url });
         const loaded = await waitComplete(tab.id, msg.timeout || 30000);
         return reply({ windowId: w.id, tabId: tab.id, loaded });
       }
@@ -154,6 +159,11 @@ async function onCommand(msg) {
         }
         return reply({ closed: n });
       }
+      case "reload":
+        // Neuen Code der Erweiterung von der Platte laden (nach Updates).
+        reply({});
+        setTimeout(() => chrome.runtime.reload(), 100);
+        return;
       case "closeAll":
         await closeOwned();
         return reply({});
