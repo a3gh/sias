@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -97,4 +99,96 @@ func Running(exclude string) bool {
 		}
 	}
 	return false
+}
+
+// RunningFor meldet, ob ein Brave-Hauptprozess mit diesem Datenverzeichnis läuft.
+func RunningFor(dataDir string) bool { return len(MainPIDs(dataDir)) > 0 }
+
+// MainPIDs liefert die Brave-Hauptprozesse (keine Renderer/Helfer) für ein Datenverzeichnis.
+// Prozesse ohne --user-data-dir nutzen das Standardverzeichnis des Nutzers.
+func MainPIDs(dataDir string) []int {
+	var pids []int
+	def, _ := UserDataDir()
+	if os.Getenv("SIAS_BRAVE_DATA") != "" {
+		cfg, _ := os.UserConfigDir()
+		def = filepath.Join(cfg, "BraveSoftware", "Brave-Browser")
+	}
+	want := filepath.Clean(dataDir)
+	entries, _ := os.ReadDir("/proc")
+	for _, e := range entries {
+		raw, err := os.ReadFile(filepath.Join("/proc", e.Name(), "cmdline"))
+		if err != nil {
+			continue
+		}
+		exe, dir, child, ok := parseCmdline(raw)
+		if !ok {
+			continue
+		}
+		if dir == "" {
+			dir = def
+		}
+		_ = exe
+		if !child && filepath.Clean(dir) == want {
+			if pid, err := strconv.Atoi(e.Name()); err == nil {
+				pids = append(pids, pid)
+			}
+		}
+	}
+	return pids
+}
+
+var uddRe = regexp.MustCompile(`--user-data-dir=(.+?)(?: --|$)`)
+
+// parseCmdline wertet /proc/<pid>/cmdline aus. Chromium überschreibt den Prozesstitel und
+// fasst dabei alle Argumente zu EINEM durch Leerzeichen getrennten String zusammen;
+// beide Formen werden unterstützt.
+func parseCmdline(raw []byte) (exe, userDataDir string, child, ok bool) {
+	parts := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
+	if len(parts) == 0 || parts[0] == "" {
+		return "", "", false, false
+	}
+	if len(parts) > 1 {
+		// Normale Form: exakt getrennte Argumente.
+		exe = parts[0]
+		for _, a := range parts[1:] {
+			if strings.HasPrefix(a, "--type=") {
+				child = true
+			}
+			if v, found := strings.CutPrefix(a, "--user-data-dir="); found {
+				userDataDir = v
+			}
+		}
+	} else {
+		// Umgeschriebener Prozesstitel: alles in einem String.
+		s := parts[0]
+		exe = s
+		if i := strings.Index(s, " --"); i >= 0 {
+			exe = s[:i]
+		}
+		child = strings.Contains(s, " --type=")
+		if m := uddRe.FindStringSubmatch(s); m != nil {
+			userDataDir = stripTrailingURLs(m[1])
+		}
+	}
+	if !strings.Contains(filepath.Base(exe), "brave") {
+		return "", "", false, false
+	}
+	return exe, userDataDir, child, true
+}
+
+// stripTrailingURLs entfernt angehängte Positionsargumente (URLs), die im umgeschriebenen
+// Prozesstitel nicht vom letzten Flag-Wert zu trennen sind.
+func stripTrailingURLs(v string) string {
+	for {
+		i := strings.LastIndex(v, " ")
+		if i < 0 {
+			return v
+		}
+		last := v[i+1:]
+		if strings.Contains(last, "://") || strings.HasPrefix(last, "about:") || strings.HasPrefix(last, "brave:") || strings.HasPrefix(last, "chrome:") {
+			v = v[:i]
+			continue
+		}
+		return v
+	}
 }

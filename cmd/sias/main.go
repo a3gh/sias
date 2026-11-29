@@ -18,6 +18,7 @@ import (
 	"sias/internal/persona"
 	"sias/internal/probe"
 	"sias/internal/state"
+	"sias/internal/xvfb"
 )
 
 const usage = `sias – Browser-Traffic-Simulator
@@ -33,6 +34,7 @@ Steuerung:
 Personas & Brave:
   sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
   sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
+  sias profile create <id>    Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein)
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
 
@@ -64,6 +66,8 @@ func main() {
 		err = cmdPersonas(args)
 	case "profiles":
 		err = cmdProfiles()
+	case "profile":
+		err = cmdProfile(args)
 	case "calibrate":
 		err = cmdCalibrate(args)
 	case "probe":
@@ -388,4 +392,46 @@ func loadFP(path string) (probe.Fingerprint, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return probe.Parse(raw)
+}
+
+func cmdProfile(args []string) error {
+	if len(args) != 2 || args[0] != "create" {
+		return fmt.Errorf("Aufruf: sias profile create <persona-id>")
+	}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	var name string
+	for _, p := range ps {
+		if p.Persona.ID == args[1] {
+			name = p.Persona.Profil
+		}
+	}
+	if name == "" {
+		return fmt.Errorf("Persona %q nicht gefunden", args[1])
+	}
+	bin, err := brave.Binary()
+	if err != nil {
+		return err
+	}
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return err
+	}
+	display, stop, err := xvfb.Setup("xvfb")
+	if err != nil {
+		return err
+	}
+	defer stop()
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	dir, err := brave.CreateProfile(bin, dd, brave.CreateOptions{Name: name, Display: display, Backup: filepath.Join(sd, "backup")})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Profil %q angelegt (%s) für Persona %s.\nBeim nächsten Start öffnet Brave wie gewohnt dein Profil.\n", name, dir, args[1])
+	return nil
 }
