@@ -14,6 +14,7 @@ type node struct {
 	WindowProperties struct {
 		Class string `json:"class"`
 	} `json:"window_properties"`
+	Name          string `json:"name"`
 	Focused       bool   `json:"focused"`
 	Nodes         []node `json:"nodes"`
 	FloatingNodes []node `json:"floating_nodes"`
@@ -88,6 +89,38 @@ func Show(ids []int64) int {
 			n++
 		}
 	}
+	return n
+}
+
+// KillNewParks schließt Fenster, die seit before neu sind und noch den Park-Titel tragen
+// (Startfenster, die eine abgebrochene Sitzung zurückgelassen hat).
+func KillNewParks(before map[int64]string, class, title string) int {
+	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	if err != nil {
+		return 0
+	}
+	var root node
+	if json.Unmarshal(out, &root) != nil {
+		return 0
+	}
+	n := 0
+	var walk func(x node)
+	walk = func(x node) {
+		if x.Window != nil && x.WindowProperties.Class == class && strings.HasPrefix(x.Name, title) {
+			if _, old := before[*x.Window]; !old {
+				if exec.Command("i3-msg", "[id="+strconv.FormatInt(*x.Window, 10)+"]", "kill").Run() == nil {
+					n++
+				}
+			}
+		}
+		for _, c := range x.Nodes {
+			walk(c)
+		}
+		for _, c := range x.FloatingNodes {
+			walk(c)
+		}
+	}
+	walk(root)
 	return n
 }
 

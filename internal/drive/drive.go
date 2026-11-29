@@ -55,6 +55,13 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		return fmt.Errorf("i3: %w", err)
 	}
 	focus := wm.Focused()
+	// Was auch passiert: Startfenster mit Park-Seite, die diese Sitzung geöffnet hat, nicht
+	// versteckt zurücklassen.
+	defer func() {
+		if n := wm.KillNewParks(before, "Brave-browser", bridge.ParkTitle); n > 0 {
+			logf("%d zurückgebliebene(s) Startfenster geschlossen", n)
+		}
+	}()
 	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
 	// Prozess; die Erweiterung wacht dabei auf und verbindet sich. Die Park-Seite (fester Titel)
