@@ -480,7 +480,7 @@ func cmdDrive(args []string) error {
 	steps := fs.Int("steps", 8, "Anzahl Navigationen")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
 	hide := fs.Bool("hide", false, "Fenster verstecken (i3)")
-	place := fs.String("place", "offscreen", "Versteck: scratchpad | offscreen")
+	place := fs.String("place", "scratchpad", "Versteck: scratchpad | offscreen (offscreen holt i3 zurück auf den Bildschirm)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast] [-hide]")
 	}
