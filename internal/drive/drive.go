@@ -37,6 +37,9 @@ type Options struct {
 	Virt         bool          // Fenster auf den virtuellen Monitor legen statt im Scratchpad lassen
 	BlocklistDir string        // optionale Sperrlisten
 	Mix          Mix
+	// Start: nur Test – Einstieg über diese Startseite der Persona (Host[/Pfad] wie in der
+	// Datei); ihr Bereich wird Sitzungsthema.
+	Start string
 	// Log: Betriebsmeldungen ohne URLs, Titel oder Suchbegriffe (landen im Journal).
 	Log func(format string, a ...any)
 	// Trace: Einzelheiten mit URLs – nur für Tests (sias drive) oder ausdrücklich -debug.
@@ -196,6 +199,13 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	s := newSession(o, p, f, srv)
 	startSearch := s.rng.Float64() < o.Mix.StartSearch
 	first := "https://" + s.pickSeed()
+	if o.Start != "" {
+		i := areaOf(p, o.Start)
+		if i < 0 {
+			return fmt.Errorf("%q ist keine Startseite von %s", o.Start, p.Persona.ID)
+		}
+		s.topic, first, startSearch = i, "https://"+o.Start, false
+	}
 	if startSearch {
 		if m := s.pickEngine(); m != "" {
 			first = "https://" + m + "/"

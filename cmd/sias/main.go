@@ -63,7 +63,7 @@ Dienst (P1):
 
 Stufe S2 (echtes Brave):
   sias bridge install         Native-Messaging-Host für die Erweiterung registrieren
-  sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search]
+  sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-start seite]
                               Test-Sitzung einer Persona in ihrem Brave-Profil (sias muss AN sein)
 
 Phase P0 (Testaufbau S1):
@@ -600,6 +600,7 @@ func cmdDrive(args []string) error {
 	minutes := fs.Float64("minutes", 0, "Sitzungsdauer in Minuten (statt bzw. zusätzlich zu -steps)")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
 	search := fs.Bool("search", false, "Sitzung immer mit einer Suche beginnen (Test)")
+	start := fs.String("start", "", "Einstieg über diese Startseite der Persona, z. B. www.computerbase.de/forum/ (Test)")
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	if len(args) == 0 {
@@ -688,6 +689,7 @@ func cmdDrive(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
+		Start:    *start,
 		BraveBin: bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,

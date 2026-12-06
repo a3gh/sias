@@ -29,7 +29,7 @@ go test ./...
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
-| `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
+| `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
 | `sias virt setup\|remove` | Virtuellen Monitor `sias-virt` mit Workspace `sias` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |

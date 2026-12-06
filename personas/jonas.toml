@@ -37,6 +37,7 @@ seiten = [
   "www.pcgameshardware.de", "mein-mmo.de", "www.ign.com", "www.pcgamer.com",
   "www.fandom.com", "www.reddit.com/r/pcgaming", "www.mydealz.de/gruppe/gaming",
   "www.youtube.com", "isthereanydeal.com",
+  "www.computerbase.de/forum/", "extreme.pcgameshardware.de",
 ]
 suchen.de = ["steam sale angebote", "patch notes", "beste koop spiele pc", "grafikkarte 1440p empfehlung"]
 suchen.en = ["patch notes", "tier list", "best builds", "proton compatibility", "steam deck verified"]

@@ -71,6 +71,18 @@ func (s *session) weighted(ok func(persona.Bereich) bool) int {
 	return last
 }
 
+// areaOf: Index des Bereichs, der seed als Startseite führt, oder -1.
+func areaOf(p *persona.Persona, seed string) int {
+	for i, b := range p.Bereiche {
+		for _, x := range b.Seiten {
+			if x == seed {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
 func (s *session) areaName(i int) string {
 	if i < 0 || i >= len(s.p.Bereiche) {
 		return "-"
