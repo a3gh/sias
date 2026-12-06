@@ -222,6 +222,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	s.tab = r["tabId"]
 	win := r["windowId"]
 	o.Trace("Startfenster geschlossen: %v", closeLaunch(srv, launched))
+	// Reste früherer Sitzungen (leere Fenster, z. B. nach hartem Abbruch) aufräumen.
+	if c, err := srv.Call("closeOthers", map[string]any{"since": launched, "orphans": true}, 10*time.Second); err == nil {
+		if n, _ := c["closed"].(float64); n > 0 {
+			logf("%v verwaiste(s) Fenster geschlossen", n)
+		}
+	}
 	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")

@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 11; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 12; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -317,8 +317,10 @@ async function onCommand(msg) {
         // Schließt nur, was sias selbst geöffnet hat: Park-Seiten, gestartet ab msg.since
         // (Startzeitpunkt der Sitzung), und gemerkte Startfenster. Besteht ein Fenster nur
         // daraus, wird es ganz geschlossen, sonst nur die Park-Tabs. Fenster und Tabs des
-        // Nutzers bleiben unangetastet.
+        // Nutzers bleiben unangetastet. msg.orphans: zusätzlich Fenster, die nur leere neue Tabs
+        // oder Park-Seiten enthalten – Reste früherer Sitzungen (das Profil gehört sias allein).
         const ws = await chrome.windows.getAll({ populate: true });
+        const empty = (u) => isPark(u) || u === "" || u === "about:blank" || /^(chrome|brave):\/\/newtab\/?$/.test(u);
         const launch = await launchWindows();
         const mine = (u) => isPark(u) && (msg.since ? launchTime(u) >= msg.since : freshLaunch(u));
         let n = 0;
@@ -326,7 +328,8 @@ async function onCommand(msg) {
           if (owned.has(w.id)) continue;
           const tabs = w.tabs || [];
           const parks = tabs.filter((t) => mine(t.pendingUrl || t.url || ""));
-          if (launch.has(w.id) || (tabs.length > 0 && parks.length === tabs.length)) {
+          const orphan = msg.orphans && tabs.length > 0 && tabs.every((t) => empty(t.pendingUrl || t.url || ""));
+          if (launch.has(w.id) || orphan || (tabs.length > 0 && parks.length === tabs.length)) {
             try { await chrome.windows.remove(w.id); n++; } catch (_) {}
           } else if (parks.length > 0) {
             try { await chrome.tabs.remove(parks.map((t) => t.id)); n++; } catch (_) {}
