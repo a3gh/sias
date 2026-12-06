@@ -596,7 +596,7 @@ func cmdBridge(args []string) error {
 
 func cmdDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ExitOnError)
-	steps := fs.Int("steps", 8, "Anzahl Seiten (0 = nur -minutes)")
+	steps := fs.Int("steps", 8, "Anzahl Seiten (0 = nur -minutes; mit -minutes ohne -steps: unbegrenzt)")
 	minutes := fs.Float64("minutes", 0, "Sitzungsdauer in Minuten (statt bzw. zusätzlich zu -steps)")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
 	search := fs.Bool("search", false, "Sitzung immer mit einer Suche beginnen (Test)")
@@ -607,6 +607,11 @@ func cmdDrive(args []string) error {
 	}
 	id := args[0]
 	_ = fs.Parse(args[1:])
+	stepsSet := false
+	fs.Visit(func(f *flag.Flag) { stepsSet = stepsSet || f.Name == "steps" })
+	if *minutes > 0 && !stepsSet {
+		*steps = 0 // -minutes allein: die Dauer zählt, nicht die Standard-Seitenzahl
+	}
 
 	st, err := state.Load()
 	if err != nil {
