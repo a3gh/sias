@@ -444,3 +444,15 @@ func deepCopy(v any) any {
 	}
 	return v
 }
+
+// HasExtension meldet, ob im Profil dir die Erweiterung id eingetragen ist (auch entpackt
+// geladene stehen in Preferences unter extensions.settings). Liest nur.
+func HasExtension(dataDir, dir, id string) bool {
+	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
+	if err != nil {
+		return false
+	}
+	ext, _ := get(p, "extensions.settings").(map[string]any)
+	_, ok := ext[id].(map[string]any)
+	return ok
+}

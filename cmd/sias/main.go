@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -40,7 +41,8 @@ Steuerung:
   sias kill                   sofort alles beenden und dauerhaft ausschalten
   sias pause <dauer>          pausieren, z. B. 30m, 2h
   sias resume                 Pause aufheben
-  sias persona [use <id>]     aktive Persona anzeigen bzw. wechseln (ab der nächsten Sitzung)
+  sias persona [use <id> | mix <id>=<gewicht> …]
+                              aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung)
   sias inspect [id]           pausieren und das Rausch-Profil sichtbar öffnen (Verlauf ansehen);
                               danach Fenster schließen und sias resume
   sias mode <parallel|autonom|gemischt>
@@ -788,31 +790,92 @@ func cmdPersona(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		cur := st.Persona
-		if cur == "" {
-			cur = "Vorgabe des Dienstes (sias service install -persona …, Standard jonas)"
+		return showPersonas(st)
+	}
+	switch args[0] {
+	case "use":
+		if len(args) != 2 {
+			break
 		}
-		fmt.Println("Aktive Persona:", cur)
+		p, err := findPersona(args[1])
+		if err != nil {
+			return err
+		}
+		if errs := p.Validate(); len(errs) > 0 {
+			return fmt.Errorf("Persona %s ungültig: %v", p.Persona.ID, errs[0])
+		}
+		if _, err := profileDirOf(p); err != nil {
+			return err
+		}
+		st.Persona, st.Weights = p.Persona.ID, nil
+		if err := state.Save(st); err != nil {
+			return err
+		}
+		fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profil)
 		return nil
+	case "mix":
+		if len(args) < 2 {
+			break
+		}
+		w := map[string]float64{}
+		for _, a := range args[1:] {
+			id, val, ok := strings.Cut(a, "=")
+			x, err := strconv.ParseFloat(val, 64)
+			if !ok || err != nil || x <= 0 {
+				return fmt.Errorf("%q: erwartet id=gewicht, z. B. jonas=3", a)
+			}
+			p, err := findPersona(id)
+			if err != nil {
+				return err
+			}
+			if _, err := daemon.Eligible(p); err != nil {
+				return fmt.Errorf("%s kann nicht in die Mischung: %v", id, err)
+			}
+			w[id] = x
+		}
+		st.Weights = w
+		if err := state.Save(st); err != nil {
+			return err
+		}
+		return showPersonas(st)
 	}
-	if len(args) != 2 || args[0] != "use" {
-		return fmt.Errorf("Aufruf: sias persona [use <id>]")
-	}
-	p, err := findPersona(args[1])
+	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> …]")
+}
+
+// showPersonas zeigt aktive Persona bzw. Mischung und, welche Personas surfen könnten.
+func showPersonas(st state.State) error {
+	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
 		return err
 	}
-	if errs := p.Validate(); len(errs) > 0 {
-		return fmt.Errorf("Persona %s ungültig: %v", p.Persona.ID, errs[0])
+	var total float64
+	for _, w := range st.Weights {
+		total += w
 	}
-	if _, err := profileDirOf(p); err != nil {
-		return err
+	switch {
+	case len(st.Weights) > 0:
+		fmt.Println("Mischung (Wahl pro Sitzung):")
+	case st.Persona != "":
+		fmt.Println("Aktive Persona:", st.Persona)
+	default:
+		fmt.Println("Aktive Persona: Vorgabe des Dienstes (sias service install -persona …, Standard jonas)")
 	}
-	st.Persona = p.Persona.ID
-	if err := state.Save(st); err != nil {
-		return err
+	fmt.Println()
+	for _, p := range ps {
+		id := p.Persona.ID
+		share := ""
+		if w := st.Weights[id]; w > 0 {
+			share = fmt.Sprintf("%3.0f %%", 100*w/total)
+		} else if len(st.Weights) == 0 && id == st.Persona {
+			share = "aktiv"
+		}
+		status := "bereit"
+		if _, err := daemon.Eligible(p); err != nil {
+			status = err.Error()
+		}
+		fmt.Printf("  %-8s %-12q %-6s %s\n", id, p.Persona.Profil, share, status)
 	}
-	fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profil)
+	fmt.Println("\nMischung setzen: sias persona mix jonas=3 frank=1 · eine Persona: sias persona use <id>")
 	return nil
 }
 

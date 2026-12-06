@@ -17,6 +17,8 @@ type State struct {
 	PausedUntil time.Time `json:"paused_until,omitempty"`
 	Mode        string    `json:"mode"`              // parallel | autonom | gemischt
 	Persona     string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
+	// Weights: Mischung mehrerer Personas (F-P2), Wahl pro Sitzung; leer = nur Persona.
+	Weights map[string]float64 `json:"weights,omitempty"`
 	// Bandbreitenbudget in MB (0 = Standard 10 GB/Tag, 200 GB/Monat, Pflichtenheft 7.1).
 	BudgetDayMB   int64     `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64     `json:"budget_month_mb,omitempty"`

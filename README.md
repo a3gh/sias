@@ -5,8 +5,8 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 
 **Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
 Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
-P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona und
-Sperrlisten-Prüfung sind umgesetzt.
+P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona,
+Sperrlisten-Prüfung und Mischung mehrerer Personas sind umgesetzt.
 
 ## Bauen und testen
 
@@ -22,7 +22,7 @@ go test ./...
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
-| `sias persona [use <id>]` | Aktive Persona anzeigen/wechseln (ab der nächsten Sitzung) |
+| `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
 | `sias inspect [id]` | Pausieren und das Rausch-Profil sichtbar mit dem Verlauf öffnen; danach `sias resume` |
 | `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
 | `sias personas check` | Persona-Dateien prüfen |
@@ -170,6 +170,19 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   einen API-Schlüssel und ist nicht dabei; eigene Listen einfach dazulegen. Im Speicher ~70 MB.
 
 Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
+
+## Mehrere Personas (F-P2)
+
+`sias persona mix jonas=3 frank=1 rana=1` setzt eine Mischung: Der Daemon wählt **pro Sitzung**
+eine Persona nach Gewicht, jede surft nur in ihrem eigenen Profil. `sias persona use <id>` kehrt
+zu einer einzelnen Persona zurück. In die Mischung kommt nur, wer bereit ist (`sias persona`
+zeigt es): gültige Datei, Rausch-Profil vorhanden, Erweiterung darin geladen. Personas mit
+Erwachsenen-Anteil über 10 % (Karim, Elias, Nico) bleiben draußen, bis die Positivliste F-X1a steht.
+Fällt eine Persona später aus (Profil gelöscht), meldet der Daemon das einmal und wählt unter den übrigen.
+
+Pro neuer Persona einmalig: Brave beenden → `sias profile create <id>` → Brave starten, ins
+neue Profil wechseln, Erweiterung laden (oben) → Profil wieder schließen. Sprachen und
+Datenschutz-Einstellungen gleicht sias beim nächsten Beenden von Brave selbst an.
 
 ## Sitzungsthema und Blättern
 

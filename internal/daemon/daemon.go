@@ -208,6 +208,7 @@ func Run(ctx context.Context, c Config) error {
 	g := &guard.Check{}
 	day, today, fails := "", 0, 0
 	var listsTried time.Time
+	warned := map[string]bool{} // ungeeignete Personas der Mischung, nur einmal melden
 	now := time.Now()
 	for {
 		// Neukalibrierung (F-K3): wöchentlich, gleitendes 90-Tage-Fenster.
@@ -268,8 +269,20 @@ func Run(ctx context.Context, c Config) error {
 			}
 			continue
 		}
-		// Persona gewechselt (sias persona use …)?
-		if id := st.Persona; id != "" && id != p.Persona.ID {
+		// Mischung mehrerer Personas (sias persona mix …): Wahl pro Sitzung (F-P2).
+		if len(st.Weights) > 0 {
+			np, _, err := PickPersona(rng, c.PersonaDir, st.Weights, func(id string, err error) {
+				if !warned[id] {
+					warned[id] = true
+					logf("Persona %s nicht in der Mischung: %v", id, err)
+				}
+			})
+			if err != nil {
+				logf("Sitzung entfällt: %v", err)
+				continue
+			}
+			p = np
+		} else if id := st.Persona; id != "" && id != p.Persona.ID { // sias persona use …
 			if np, err := loadPersona(c.PersonaDir, id); err != nil {
 				logf("Persona %q: %v", id, err)
 			} else if errs := np.Validate(); len(errs) > 0 {
