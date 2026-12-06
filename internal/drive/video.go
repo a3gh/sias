@@ -45,7 +45,12 @@ func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration
 
 // watch schaut das Video der aktuellen Seite, falls es eines gibt und die Persona will.
 // Rückgabe: true, wenn geschaut wurde (dann entfällt das normale Verweilen).
-func (s *session) watch(ctx context.Context) (bool, error) {
+func (s *session) watch(ctx context.Context, page string) (bool, error) {
+	// Dieselbe Seite nicht zweimal schauen (z. B. Startseite mit Video, zu der man zurückkehrt).
+	key := strip(page)
+	if s.seenVideo[key] {
+		return false, nil
+	}
 	pr, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second)
 	if err != nil || pr["found"] != true {
 		return false, nil
@@ -67,6 +72,10 @@ func (s *session) watch(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	s.videos++
+	if s.seenVideo == nil {
+		s.seenVideo = map[string]bool{}
+	}
+	s.seenVideo[key] = true
 	s.trace("    Video: %.0f s lang, schaue %s (%s)", length, plan.Round(time.Second), quality)
 	scale := s.o.DwellScale
 	if scale <= 0 {

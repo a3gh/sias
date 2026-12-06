@@ -89,23 +89,24 @@ func MixFromStats(st calibrate.Stats) Mix {
 func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 
 type session struct {
-	o        Options
-	p        *persona.Persona
-	srv      *bridge.Server
-	f        *safety.Filter
-	rng      *rand.Rand
-	tab      any
-	depth    int
-	badMach  map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
-	searches int
-	pages    int
-	blocked  int
-	topic    int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
-	paging   int             // verbleibende Seiten des laufenden Blätter-Laufs
-	usedQ    map[string]bool // Suchbegriffe dieser Sitzung
-	paged    int             // geblätterte Seiten (Zusammenfassung)
-	videos   int             // angesehene Videos
-	start    time.Time       // Beginn der Sitzung
+	o         Options
+	p         *persona.Persona
+	srv       *bridge.Server
+	f         *safety.Filter
+	rng       *rand.Rand
+	tab       any
+	depth     int
+	badMach   map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
+	searches  int
+	pages     int
+	blocked   int
+	topic     int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
+	paging    int             // verbleibende Seiten des laufenden Blätter-Laufs
+	usedQ     map[string]bool // Suchbegriffe dieser Sitzung
+	paged     int             // geblätterte Seiten (Zusammenfassung)
+	videos    int             // angesehene Videos
+	seenVideo map[string]bool // Seiten, deren Video schon lief
+	start     time.Time       // Beginn der Sitzung
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -337,7 +338,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
 		// Video ansehen oder lesen (scrollen und verweilen)
-		watched, err := s.watch(ctx)
+		watched, err := s.watch(ctx, page.URL)
 		if err != nil {
 			s.summary(start)
 			return err
@@ -487,15 +488,26 @@ func (s *session) follow(pg pageInfo) {
 		if err := s.f.Take(next, time.Now()); err != nil {
 			continue
 		}
-		cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
-		if err != nil || cr["clicked"] != true {
-			_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
-		}
+		s.clickTo(next)
 		s.depth++
 		s.o.Trace("    → %s", shortURL(next))
 		return
 	}
 	s.entry()
+}
+
+// clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
+// Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
+// auf derselben Seite hängen.
+func (s *session) clickTo(next string) {
+	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
+	if err == nil && cr["navigated"] == true {
+		return
+	}
+	if err == nil && cr["clicked"] == true {
+		s.trace("    Klick ohne Seitenwechsel – direkt aufgerufen")
+	}
+	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
 }
 
 // search sucht bei einer Suchmaschine der Persona: über die Adressleiste (Ergebnisseite direkt)

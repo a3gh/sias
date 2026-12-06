@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 15; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 16; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -300,15 +300,19 @@ async function pageScroll(steps, minDelay, maxDelay) {
 }
 
 function pageClick(href) {
-  for (const a of document.querySelectorAll("a[href]")) {
-    if (a.href === href) {
-      a.scrollIntoView({ block: "center", behavior: "smooth" });
-      a.removeAttribute("target"); // im selben Tab bleiben
-      setTimeout(() => a.click(), 400 + Math.random() * 600);
-      return true;
-    }
-  }
-  return false;
+  // Sichtbare Treffer zuerst: dieselbe Adresse steht oft auch in versteckten Menüs/Karussells.
+  const all = [...document.querySelectorAll("a[href]")].filter((a) => a.href === href);
+  const shown = (a) => {
+    const r = a.getBoundingClientRect();
+    const st = getComputedStyle(a);
+    return r.width >= 2 && r.height >= 2 && st.visibility !== "hidden" && st.display !== "none";
+  };
+  const a = all.find(shown) || all[0];
+  if (!a) return false;
+  a.scrollIntoView({ block: "center", behavior: "smooth" });
+  a.removeAttribute("target"); // im selben Tab bleiben
+  setTimeout(() => a.click(), 400 + Math.random() * 600);
+  return true;
 }
 
 async function inPage(tabId, func, args = [], world = "ISOLATED") {
@@ -342,10 +346,21 @@ async function onCommand(msg) {
         return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "click": {
+        // navigated: hat sich die Adresse geändert? Manche Seiten (Router, Overlays) schlucken den
+        // Klick – dann ruft sias das Ziel direkt auf.
+        const before = (await chrome.tabs.get(msg.tabId)).url || "";
         const clicked = await inPage(msg.tabId, pageClick, [msg.href]);
-        if (!clicked) return reply({ clicked: false, loaded: false });
-        await new Promise((r) => setTimeout(r, 1200));
-        return reply({ clicked: true, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+        if (!clicked) return reply({ clicked: false, navigated: false, loaded: false });
+        let url = before;
+        for (let i = 0; i < 28 && url === before; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          const t = await chrome.tabs.get(msg.tabId);
+          url = t.pendingUrl || t.url || "";
+        }
+        const strip = (u) => u.split("#")[0];
+        const navigated = strip(url) !== strip(before);
+        const loaded = navigated ? await waitComplete(msg.tabId, msg.timeout || 30000) : false;
+        return reply({ clicked: true, navigated, loaded, url });
       }
       case "links":
         return reply(await inPage(msg.tabId, pageLinks));

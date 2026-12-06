@@ -134,10 +134,7 @@ func (s *session) turnPage(next string) bool {
 		s.paging = 0
 		return false
 	}
-	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
-	if err != nil || cr["clicked"] != true {
-		_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
-	}
+	s.clickTo(next)
 	s.paged++
 	s.trace("    geblättert (noch %d): %s", s.paging, shortURL(next))
 	return true
