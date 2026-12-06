@@ -100,7 +100,13 @@ selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
 **Ressourcen-Wächter (`internal/guard`):** Keine neue Sitzung, laufende wird beendet bei
 Videocall (ein Mikrofon nimmt auf, `/proc/asound`), Vollbild (fokussiertes Fenster, i3), hoher
 Last (5-min-Last > 0,85 je CPU) und Akku unter 30 %. Im Akkubetrieb halb so viele Sitzungen.
-Noch offen: Bandbreitenbudget und Latenzmessung (7.1).
+**Bandbreite (7.1):** Vor jeder Sitzung prüft der Daemon das Budget (Standard 10 GB/Tag,
+200 GB/Monat; `budget_day_mb`/`budget_month_mb` in `state.json`) und misst 10 s lang die
+Empfangsrate – über 4 MB/s (großer Download) entfällt die Sitzung. Während der Sitzung pingt er alle
+20–40 s den Router (Median aus 3 Pings); liegt die Latenz zweimal hintereinander deutlich über dem
+Wert von vor der Sitzung, endet sie. Nur Verhalten, keine Paketdrosselung. Das Volumen ist in v1
+geschätzt (3 MB je Seite, `usage.json`, nur Zahlen); echte Messung lohnt erst mit Video (P2). Ob
+deine Ladezeiten um höchstens 10–20 % leiden, zeigt erst der Langzeittest.
 
 **Startprofil (3.3):** Sobald Brave beendet ist, setzt der Daemon in `Local State` das zuletzt
 genutzte Profil auf deins zurück und streicht die Rausch-Profile aus den wiederherzustellenden

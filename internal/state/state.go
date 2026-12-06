@@ -17,7 +17,10 @@ type State struct {
 	PausedUntil time.Time `json:"paused_until,omitempty"`
 	Mode        string    `json:"mode"`              // parallel | autonom | gemischt
 	Persona     string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
-	ChangedAt   time.Time `json:"changed_at"`
+	// Bandbreitenbudget in MB (0 = Standard 10 GB/Tag, 200 GB/Monat, Pflichtenheft 7.1).
+	BudgetDayMB   int64     `json:"budget_day_mb,omitempty"`
+	BudgetMonthMB int64     `json:"budget_month_mb,omitempty"`
+	ChangedAt     time.Time `json:"changed_at"`
 }
 
 // Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/sias bzw. ~/.local/state/sias).

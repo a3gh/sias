@@ -43,7 +43,9 @@ type Options struct {
 	Trace func(format string, a ...any)
 	// Stop: zusätzliche Abbruchbedingung, z. B. Nutzer im Modus parallel nicht mehr aktiv.
 	Stop func() error
-	Rand *rand.Rand
+	// OnPage: nach jeder gelesenen Seite (Budget-Zählung).
+	OnPage func()
+	Rand   *rand.Rand
 }
 
 // Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
@@ -273,6 +275,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			continue
 		}
 		s.pages++
+		if o.OnPage != nil {
+			o.OnPage()
+		}
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
 		// Lesen: scrollen und verweilen

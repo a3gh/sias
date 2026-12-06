@@ -17,6 +17,7 @@ import (
 
 	"sias/internal/brave"
 	"sias/internal/bridge"
+	"sias/internal/budget"
 	"sias/internal/calibrate"
 	"sias/internal/daemon"
 	"sias/internal/drive"
@@ -153,6 +154,16 @@ func cmdStatus() error {
 		fmt.Printf("Wächter: Akkubetrieb, Sitzungen ×%.1f\n", fac)
 	default:
 		fmt.Println("Wächter: frei")
+	}
+	if sd, err := state.Dir(); err == nil {
+		if u, err := budget.Load(sd); err == nil {
+			dm, mm := u.Today(time.Now())
+			fmt.Printf("Datenvolumen (geschätzt): heute %d MB, Monat %d MB", dm, mm)
+			if why := u.Exceeded(time.Now(), s.BudgetDayMB, s.BudgetMonthMB); why != "" {
+				fmt.Print(" – ", why)
+			}
+			fmt.Println()
+		}
 	}
 	printProfileDiffs(false)
 	return nil

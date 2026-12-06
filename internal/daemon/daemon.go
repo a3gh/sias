@@ -20,9 +20,11 @@ import (
 
 	"sias/internal/activity"
 	"sias/internal/brave"
+	"sias/internal/budget"
 	"sias/internal/calibrate"
 	"sias/internal/drive"
 	"sias/internal/guard"
+	"sias/internal/netwatch"
 	"sias/internal/persona"
 	"sias/internal/schedule"
 	"sias/internal/state"
@@ -274,11 +276,33 @@ func Run(ctx context.Context, c Config) error {
 			logf("Sitzung entfällt: %v", err)
 			continue
 		}
+		// Bandbreite (7.1): Budget, und lädst du gerade selbst viel, entfällt die Sitzung.
+		if u, err := budget.Load(sd); err == nil {
+			if why := u.Exceeded(now, st.BudgetDayMB, st.BudgetMonthMB); why != "" {
+				vlog("Sitzung entfällt: %s", why)
+				continue
+			}
+		}
+		iface, gw, nerr := netwatch.DefaultRoute()
+		if nerr == nil {
+			if r, err := netwatch.RxRate(ctx, iface, 10*time.Second); err == nil && r > netwatch.BusyRate {
+				vlog("Sitzung entfällt: Netz ausgelastet (%.1f MB/s)", r/(1<<20))
+				continue
+			}
+		}
 		dur := model.Duration(rng)
 		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
 		writeStatus("Sitzung", now)
 		parallel := st.Mode == schedule.Parallel
+		sctx, cancelWatch := context.WithCancel(ctx)
+		var nw *netwatch.Watch
+		if nerr == nil {
+			nw = netwatch.StartWatch(sctx, gw, rng)
+		}
 		stop := func() error {
+			if err := nw.Err(); err != nil {
+				return fmt.Errorf("%w: %v", errGuard, err)
+			}
 			if parallel && !mon.UserActive() {
 				return errUserGone
 			}
@@ -290,8 +314,14 @@ func Run(ctx context.Context, c Config) error {
 		err = drive.Run(ctx, p, drive.Options{
 			BraveBin: bin, ProfileDir: dir, Duration: dur, DwellScale: 1, I3Config: c.I3Config,
 			Virt: true, BlocklistDir: filepath.Join(sd, "blocklists"), Mix: mix, Stop: stop, Rand: rng,
-			Log: vlog, Trace: trace,
+			Log: vlog, Trace: trace, OnPage: func() {
+				// je Seite sofort zählen: übersteht auch ein hartes Beenden
+				if err := budget.AddPages(sd, 1, time.Now()); err != nil {
+					logf("Budget speichern: %v", err)
+				}
+			},
 		})
+		cancelWatch()
 		switch {
 		case err == nil, errors.Is(err, errUserGone), errors.Is(err, errGuard):
 			if err != nil {

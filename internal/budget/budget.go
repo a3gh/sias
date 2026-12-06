@@ -1,0 +1,109 @@
+// Package budget zählt das Datenvolumen des Rauschens je Tag und Monat (Pflichtenheft 7.1).
+// v1 schätzt: Seiten × PageBytes. Mit reinen Textseiten liegt das weit unter den Grenzen; echte
+// Messung lohnt erst mit Video (P2). Gespeichert werden nur Zahlen.
+package budget
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// PageBytes: angenommenes Volumen je Seitenaufruf (bewusst großzügig).
+const PageBytes = 3 << 20
+
+// Standardgrenzen (Vorschlag aus 7.1).
+const (
+	DefaultDayMB   = 10 * 1024
+	DefaultMonthMB = 200 * 1024
+)
+
+// Usage ist der Zählerstand.
+type Usage struct {
+	Day        string `json:"day"` // 2006-01-02, Ortszeit
+	DayBytes   int64  `json:"day_bytes"`
+	Month      string `json:"month"` // 2006-01
+	MonthBytes int64  `json:"month_bytes"`
+}
+
+// roll setzt die Zähler an Tages-/Monatsgrenzen zurück.
+func (u *Usage) roll(now time.Time) {
+	if d := now.Format("2006-01-02"); u.Day != d {
+		u.Day, u.DayBytes = d, 0
+	}
+	if m := now.Format("2006-01"); u.Month != m {
+		u.Month, u.MonthBytes = m, 0
+	}
+}
+
+// Add zählt n Bytes.
+func (u *Usage) Add(n int64, now time.Time) {
+	u.roll(now)
+	u.DayBytes += n
+	u.MonthBytes += n
+}
+
+// Exceeded: Grund, falls eine Grenze erreicht ist (MB; 0 = Standard).
+func (u Usage) Exceeded(now time.Time, dayMB, monthMB int64) string {
+	u.roll(now)
+	if dayMB <= 0 {
+		dayMB = DefaultDayMB
+	}
+	if monthMB <= 0 {
+		monthMB = DefaultMonthMB
+	}
+	switch {
+	case u.DayBytes >= dayMB<<20:
+		return fmt.Sprintf("Tagesbudget %d MB erreicht", dayMB)
+	case u.MonthBytes >= monthMB<<20:
+		return fmt.Sprintf("Monatsbudget %d MB erreicht", monthMB)
+	}
+	return ""
+}
+
+// Today: Verbrauch heute und in diesem Monat (MB).
+func (u Usage) Today(now time.Time) (dayMB, monthMB int64) {
+	u.roll(now)
+	return u.DayBytes >> 20, u.MonthBytes >> 20
+}
+
+func path(dir string) string { return filepath.Join(dir, "usage.json") }
+
+// Load liest den Zählerstand aus dir (fehlt die Datei: leer).
+func Load(dir string) (Usage, error) {
+	var u Usage
+	b, err := os.ReadFile(path(dir))
+	if errors.Is(err, os.ErrNotExist) {
+		return u, nil
+	}
+	if err != nil {
+		return u, err
+	}
+	return u, json.Unmarshal(b, &u)
+}
+
+// Save schreibt den Zählerstand atomar.
+func Save(dir string, u Usage) error {
+	b, err := json.Marshal(u)
+	if err != nil {
+		return err
+	}
+	tmp := path(dir) + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path(dir))
+}
+
+// AddPages zählt Seitenaufrufe zum gespeicherten Stand dazu.
+func AddPages(dir string, pages int, now time.Time) error {
+	u, err := Load(dir)
+	if err != nil {
+		return err
+	}
+	u.Add(int64(pages)*PageBytes, now)
+	return Save(dir, u)
+}
