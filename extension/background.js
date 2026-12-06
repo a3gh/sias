@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 17; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 18; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -294,8 +294,9 @@ function pageVideo(action, quality) {
     }
     if (v.paused) v.play().catch(() => {});
   }
+  // duration: 0 = noch nicht geladen (NaN), -1 = Livestream (Infinity)
   const d = v.duration;
-  return { found: true, duration: Number.isFinite(d) ? d : -1, current: v.currentTime, paused: v.paused, ended: v.ended };
+  return { found: true, duration: Number.isNaN(d) ? 0 : Number.isFinite(d) ? d : -1, current: v.currentTime, paused: v.paused, ended: v.ended };
 }
 
 async function pageScroll(steps, minDelay, maxDelay) {

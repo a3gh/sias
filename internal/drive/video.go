@@ -56,6 +56,19 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		return false, nil
 	}
 	length, _ := pr["duration"].(float64)
+	// Länge noch nicht geladen (YouTube wechselt Videos ohne Neuladen der Seite): kurz warten.
+	for i := 0; i < 6 && length == 0; i++ {
+		if err := sleep(ctx, 1500*time.Millisecond, s.checkStop); err != nil {
+			return false, err
+		}
+		if pr, err = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second); err != nil || pr["found"] != true {
+			return false, nil
+		}
+		length, _ = pr["duration"].(float64)
+	}
+	if length == 0 {
+		s.trace("    Video: Länge nicht geladen – übersprungen")
+	}
 	left := videoMax
 	if s.o.Duration > 0 {
 		left = s.o.Duration - time.Since(s.start)
