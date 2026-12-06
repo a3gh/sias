@@ -29,7 +29,7 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
-| `sias virt setup` | Virtuellen Monitor `sias-virt` und Workspace `sias` anlegen (nichts, falls vorhanden) |
+| `sias virt setup\|remove` | Virtuellen Monitor `sias-virt` mit Workspace `sias` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
@@ -68,8 +68,22 @@ sias enable                          # einschalten, Dienst startet
 sias kill                            # alles aus, kein Neustart bis 'sias enable'
 ```
 
-Start beim Anmelden – `sias service install` gibt die passende Zeile für `~/.config/i3/config` aus:
-`exec --no-startup-id sh -c '"…/sias" virt setup; systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service'`.
+Start beim Anmelden – Zeile für `~/.config/i3/config`:
+`exec --no-startup-id systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service`.
+
+**Virtueller Monitor:** Der Daemon legt `sias-virt` beim Start an und entfernt ihn beim Beenden
+(auch `sias kill` räumt ihn ab). Die i3-Bar muss auf die echten Ausgänge beschränkt sein, sonst
+landen Bar und Tray auf dem unsichtbaren Monitor (besonders, wenn der primäre Ausgang abgeschaltet ist):
+
+```
+bar {
+        …
+        output HDMI-A-0
+        output eDP
+        tray_output HDMI-A-0
+        tray_output eDP
+}
+```
 Ist sias AUS, beendet sich der Daemon sofort von selbst (`Restart=no`, F-U2).
 
 **Ablauf:** Der Daemon wacht nach exponentiell verteilten Pausen auf und beginnt mit der

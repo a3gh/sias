@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type node struct {
@@ -168,23 +169,21 @@ const (
 	VirtWorkspace = "sias"
 )
 
-// VirtReady meldet, ob der Workspace VirtWorkspace existiert und auf VirtOutput liegt. Nur dann
+// VirtReady meldet, ob der Workspace VirtWorkspace auf VirtOutput liegt und dort sichtbar ist
+// (sonst wären die Fenster darauf verdeckt und gedrosselt). Nur dann
 // dürfen Rausch-Fenster dorthin – sonst würde i3 den Workspace auf deinem Bildschirm anlegen.
 func VirtReady() bool {
 	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
 	if err != nil {
 		return false
 	}
-	var ws []struct {
-		Name   string `json:"name"`
-		Output string `json:"output"`
-	}
+	var ws []workspace
 	if json.Unmarshal(out, &ws) != nil {
 		return false
 	}
 	for _, w := range ws {
 		if w.Name == VirtWorkspace {
-			return w.Output == VirtOutput
+			return w.Output == VirtOutput && w.Visible
 		}
 	}
 	return false
@@ -208,44 +207,85 @@ func MoveToVirt(ids []int64) int {
 // Größe des virtuellen Monitors.
 const virtW, virtH = 1366, 768
 
-// SetupVirt legt den virtuellen Monitor rechts neben allen echten Monitoren an und den
-// Workspace VirtWorkspace darauf (Ergebnis P0: dort gilt das Fenster als sichtbar und wird nicht
-// gedrosselt; der Mauszeiger erreicht die Fläche nicht). Ist alles schon da, passiert nichts.
-// Rückgabe: true, wenn etwas angelegt wurde.
-func SetupVirt() (bool, error) {
-	if VirtReady() {
-		return false, nil
-	}
+type monitor struct {
+	name       string
+	x, y, w, h int
+}
+
+// monitors liest `xrandr --listmonitors`.
+func monitors() ([]monitor, error) {
 	out, err := exec.Command("xrandr", "--listmonitors").Output()
 	if err != nil {
-		return false, fmt.Errorf("xrandr: %w", err)
+		return nil, fmt.Errorf("xrandr: %w", err)
 	}
-	right, height, primary, haveVirt := 0, 0, "", false
+	var ms []monitor
 	for _, line := range strings.Split(string(out), "\n")[1:] {
 		f := strings.Fields(line)
 		if len(f) < 3 {
 			continue
 		}
-		name := strings.TrimLeft(f[1], "+*")
-		if name == VirtOutput {
-			haveVirt = true
+		var m monitor
+		var wmm, hmm int
+		if _, err := fmt.Sscanf(f[2], "%d/%dx%d/%d+%d+%d", &m.w, &wmm, &m.h, &hmm, &m.x, &m.y); err != nil {
 			continue
 		}
-		var w, wmm, h, hmm, x, y int
-		if _, err := fmt.Sscanf(f[2], "%d/%dx%d/%d+%d+%d", &w, &wmm, &h, &hmm, &x, &y); err != nil {
-			continue
-		}
-		right = max(right, x+w)
-		height = max(height, y+h)
-		if primary == "" || strings.HasPrefix(f[1], "+*") {
-			primary = f[len(f)-1]
+		m.name = strings.TrimLeft(f[1], "+*")
+		ms = append(ms, m)
+	}
+	return ms, nil
+}
+
+// realExtent: rechte und untere Kante aller echten Monitore.
+func realExtent(ms []monitor) (right, bottom int) {
+	for _, m := range ms {
+		if m.name != VirtOutput {
+			right = max(right, m.x+m.w)
+			bottom = max(bottom, m.y+m.h)
 		}
 	}
+	return
+}
+
+type workspace struct {
+	Name    string `json:"name"`
+	Output  string `json:"output"`
+	Visible bool   `json:"visible"`
+}
+
+func workspaces() []workspace {
+	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
+	if err != nil {
+		return nil
+	}
+	var ws []workspace
+	_ = json.Unmarshal(out, &ws)
+	return ws
+}
+
+// SetupVirt legt den virtuellen Monitor rechts neben allen echten Monitoren an und den
+// Workspace VirtWorkspace darauf (Ergebnis P0: dort gilt das Fenster als sichtbar und wird nicht
+// gedrosselt; der Mauszeiger erreicht die Fläche nicht). Der Fokus bleibt, wo er ist: i3 legt
+// auf dem neuen Ausgang selbst einen Workspace an, der nur umbenannt wird.
+// Die i3-Bar muss auf die echten Ausgänge beschränkt sein (output/tray_output), sonst landet
+// z. B. das Tray auf dem virtuellen Monitor. Rückgabe: true, wenn etwas angelegt wurde.
+func SetupVirt() (bool, error) {
+	if VirtReady() {
+		return false, nil
+	}
+	ms, err := monitors()
+	if err != nil {
+		return false, err
+	}
+	right, bottom := realExtent(ms)
 	if right == 0 {
 		return false, errors.New("kein echter Monitor gefunden")
 	}
+	haveVirt := false
+	for _, m := range ms {
+		haveVirt = haveVirt || m.name == VirtOutput
+	}
 	if !haveVirt {
-		fb := fmt.Sprintf("%dx%d", right+virtW, max(height, virtH))
+		fb := fmt.Sprintf("%dx%d", right+virtW, max(bottom, virtH))
 		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
 			return false, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))
 		}
@@ -254,13 +294,57 @@ func SetupVirt() (bool, error) {
 			return false, fmt.Errorf("xrandr --setmonitor: %v: %s", err, strings.TrimSpace(string(out)))
 		}
 	}
-	// Workspace auf dem virtuellen Monitor anlegen, Fokus zurück auf den echten Monitor.
-	cmd := "focus output " + VirtOutput + ", workspace " + VirtWorkspace + ", focus output " + primary
-	if out, err := exec.Command("i3-msg", cmd).CombinedOutput(); err != nil {
-		return false, fmt.Errorf("i3-msg: %v: %s", err, strings.TrimSpace(string(out)))
+	for i := 0; i < 30 && !VirtReady(); i++ {
+		var onVirt string
+		exists := false
+		for _, w := range workspaces() {
+			if w.Output == VirtOutput && w.Visible {
+				onVirt = w.Name
+			}
+			exists = exists || w.Name == VirtWorkspace
+		}
+		switch {
+		case onVirt == "" || onVirt == VirtWorkspace:
+			// i3 hat den Ausgang noch nicht übernommen bzw. gleich fertig
+		case exists:
+			// Workspace „sias“ gibt es schon (z. B. mit zurückgebliebenen Fenstern), aber nicht
+			// sichtbar auf dem virtuellen Monitor: Fenster auf den dort sichtbaren Workspace
+			// verschieben; der leere alte verschwindet, danach wird umbenannt.
+			_ = exec.Command("i3-msg", `[workspace="^`+VirtWorkspace+`$"]`, "move container to workspace "+strconv.Quote(onVirt)).Run()
+		default:
+			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(onVirt)+" to "+VirtWorkspace).Run()
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	if !VirtReady() {
-		return false, fmt.Errorf("Workspace %q liegt nach dem Anlegen nicht auf %q", VirtWorkspace, VirtOutput)
+		return true, fmt.Errorf("Workspace %q liegt nach dem Anlegen nicht auf %q", VirtWorkspace, VirtOutput)
+	}
+	return true, nil
+}
+
+// TeardownVirt entfernt den virtuellen Monitor und stellt die Bildschirmfläche der echten
+// Monitore wieder her. Fenster darauf wandern zu i3 auf einen echten Monitor (Workspace „sias“).
+// Rückgabe: true, wenn etwas entfernt wurde.
+func TeardownVirt() (bool, error) {
+	ms, err := monitors()
+	if err != nil {
+		return false, err
+	}
+	have := false
+	for _, m := range ms {
+		have = have || m.name == VirtOutput
+	}
+	if !have {
+		return false, nil
+	}
+	if out, err := exec.Command("xrandr", "--delmonitor", VirtOutput).CombinedOutput(); err != nil {
+		return false, fmt.Errorf("xrandr --delmonitor: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	if right, bottom := realExtent(ms); right > 0 {
+		fb := fmt.Sprintf("%dx%d", right, bottom)
+		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
+			return true, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))
+		}
 	}
 	return true, nil
 }

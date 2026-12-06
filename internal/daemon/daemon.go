@@ -25,6 +25,7 @@ import (
 	"sias/internal/persona"
 	"sias/internal/schedule"
 	"sias/internal/state"
+	"sias/internal/wm"
 )
 
 type Config struct {
@@ -145,6 +146,17 @@ func Run(ctx context.Context, c Config) error {
 		logf("Aktivitätserkennung nicht verfügbar: %v", err)
 	}
 	defer mon.Close()
+
+	// Virtueller Monitor nur, solange der Daemon läuft.
+	if made, err := wm.SetupVirt(); err != nil {
+		logf("Virtueller Monitor: %v", err)
+	} else if made {
+		defer func() {
+			if _, err := wm.TeardownVirt(); err != nil {
+				logf("Virtueller Monitor entfernen: %v", err)
+			}
+		}()
+	}
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.Mode)

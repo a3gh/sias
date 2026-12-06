@@ -95,6 +95,8 @@ func TestBlockedCorpus(t *testing.T) {
 		{"https://www.gamestar.de/x", "Anzeige", "sponsored noopener"},
 		{"https://github.com/settings", "Sign up", ""},
 		{"https://www.heise.de/newsletter/", "Newsletter abonnieren", ""},
+		{"https://t3n.de/dein-abo/", "Plus lesen", ""},
+		{"https://www.heise.de/plus/", "heise+", ""},
 		{"https://www.youtube.com/watch?v=1", "تسجيل الدخول", ""},
 	}
 	for _, l := range links {

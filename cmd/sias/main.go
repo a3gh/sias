@@ -49,7 +49,8 @@ Dienst (P1):
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
-  sias virt setup             virtuellen Monitor + Workspace für Rausch-Fenster anlegen
+  sias virt setup|remove      virtuellen Monitor für Rausch-Fenster anlegen/entfernen
+                              (macht der Daemon selbst, solange er läuft)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
   sias run [-persona jonas] [-v] [-debug]
                               Daemon (startet der Dienst; -debug schreibt URLs ins Journal)
@@ -160,6 +161,12 @@ func cmdKill() error {
 	n, err := state.Kill()
 	if err != nil {
 		return err
+	}
+	// Falls der Daemon hart beendet wurde und nicht mehr selbst aufräumen konnte.
+	if removed, err := wm.TeardownVirt(); err != nil {
+		fmt.Fprintln(os.Stderr, "Warnung: virtueller Monitor:", err)
+	} else if removed {
+		fmt.Println("Virtueller Monitor entfernt.")
 	}
 	fmt.Printf("sias: AUS. %d Prozess(e) beendet. Einschalten erst wieder mit 'sias enable'.\n", n)
 	return nil
@@ -579,6 +586,15 @@ func cmdDrive(args []string) error {
 		mix.StartSearch = 1
 	}
 	logf := func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) }
+	if *virt {
+		made, err := wm.SetupVirt()
+		if err != nil {
+			return err
+		}
+		if made {
+			defer wm.TeardownVirt()
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
@@ -633,7 +649,8 @@ func cmdService(args []string) error {
 		}
 		fmt.Println("Dienst eingerichtet:", p)
 		fmt.Printf("\nFür den Start beim Anmelden diese Zeile in %s eintragen:\n\n", i3Config())
-		fmt.Printf("  exec --no-startup-id sh -c '%q virt setup; %s'\n\n", exe, service.StartCmd)
+		fmt.Printf("  exec --no-startup-id %s\n\n", service.StartCmd)
+		fmt.Println("Die i3-Bar muss auf die echten Ausgänge beschränkt sein (output/tray_output im bar-Block, siehe README).")
 		fmt.Println("Jetzt starten: sias enable (der Dienst beendet sich von selbst, solange sias AUS ist).")
 		return nil
 	case "uninstall":
@@ -648,8 +665,16 @@ func cmdService(args []string) error {
 }
 
 func cmdVirt(args []string) error {
+	if len(args) == 1 && args[0] == "remove" {
+		removed, err := wm.TeardownVirt()
+		if err != nil {
+			return err
+		}
+		fmt.Println(map[bool]string{true: "Virtueller Monitor entfernt.", false: "Kein virtueller Monitor vorhanden."}[removed])
+		return nil
+	}
 	if len(args) != 1 || args[0] != "setup" {
-		return fmt.Errorf("Aufruf: sias virt setup")
+		return fmt.Errorf("Aufruf: sias virt setup|remove")
 	}
 	made, err := wm.SetupVirt()
 	if err != nil {
