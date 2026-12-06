@@ -20,6 +20,8 @@ go test ./...
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
+| `sias persona [use <id>]` | Aktive Persona anzeigen/wechseln (ab der nächsten Sitzung) |
+| `sias inspect [id]` | Pausieren und das Rausch-Profil sichtbar mit dem Verlauf öffnen; danach `sias resume` |
 | `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
@@ -115,6 +117,14 @@ Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) u
 
 **Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
 Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.
+
+### Tastenkürzel (i3, F-U5)
+
+```
+bindsym $mod+Shift+F12 exec --no-startup-id sias kill
+bindsym $mod+Shift+F11 exec --no-startup-id sias pause 2h
+bindsym $mod+Shift+F10 exec --no-startup-id sias resume
+```
 
 ## Safety-Filter v1
 

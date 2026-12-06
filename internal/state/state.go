@@ -15,7 +15,8 @@ import (
 type State struct {
 	Enabled     bool      `json:"enabled"`
 	PausedUntil time.Time `json:"paused_until,omitempty"`
-	Mode        string    `json:"mode"` // parallel | autonom | gemischt
+	Mode        string    `json:"mode"`              // parallel | autonom | gemischt
+	Persona     string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
 	ChangedAt   time.Time `json:"changed_at"`
 }
 

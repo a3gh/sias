@@ -253,6 +253,16 @@ func Run(ctx context.Context, c Config) error {
 			}
 			continue
 		}
+		// Persona gewechselt (sias persona use …)?
+		if id := st.Persona; id != "" && id != p.Persona.ID {
+			if np, err := loadPersona(c.PersonaDir, id); err != nil {
+				logf("Persona %q: %v", id, err)
+			} else if errs := np.Validate(); len(errs) > 0 {
+				logf("Persona %q ungültig: %v", id, errs[0])
+			} else {
+				p = np
+			}
+		}
 		// Vorbedingungen: Brave läuft (nie selbst starten), virtueller Monitor vorhanden (sonst
 		// würde Chromium das versteckte Fenster drosseln, Ergebnis P0).
 		if !drive.BraveRunning() {

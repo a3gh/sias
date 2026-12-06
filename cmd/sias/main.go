@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,9 @@ Steuerung:
   sias kill                   sofort alles beenden und dauerhaft ausschalten
   sias pause <dauer>          pausieren, z. B. 30m, 2h
   sias resume                 Pause aufheben
+  sias persona [use <id>]     aktive Persona anzeigen bzw. wechseln (ab der nächsten Sitzung)
+  sias inspect [id]           pausieren und das Rausch-Profil sichtbar öffnen (Verlauf ansehen);
+                              danach Fenster schließen und sias resume
   sias mode <parallel|autonom|gemischt>
 
 Personas & Brave:
@@ -112,6 +116,10 @@ func main() {
 		err = cmdVirt(args)
 	case "plan":
 		err = cmdPlan(args)
+	case "persona":
+		err = cmdPersona(args)
+	case "inspect":
+		err = cmdInspect(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -622,6 +630,107 @@ func cmdDrive(args []string) error {
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
 	})
+}
+
+func findPersona(id string) (*persona.Persona, error) {
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range ps {
+		if p.Persona.ID == id {
+			return p, nil
+		}
+	}
+	return nil, fmt.Errorf("Persona %q nicht gefunden", id)
+}
+
+func profileDirOf(p *persona.Persona) (string, error) {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return "", err
+	}
+	profs, _, err := brave.Profiles(dd)
+	if err != nil {
+		return "", err
+	}
+	byDir := map[string]string{}
+	for _, pr := range profs {
+		byDir[pr.Dir] = pr.Name
+	}
+	return drive.ProfileDirFor(byDir, p.Persona.Profil)
+}
+
+func cmdPersona(args []string) error {
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		cur := st.Persona
+		if cur == "" {
+			cur = "Vorgabe des Dienstes (sias service install -persona …, Standard jonas)"
+		}
+		fmt.Println("Aktive Persona:", cur)
+		return nil
+	}
+	if len(args) != 2 || args[0] != "use" {
+		return fmt.Errorf("Aufruf: sias persona [use <id>]")
+	}
+	p, err := findPersona(args[1])
+	if err != nil {
+		return err
+	}
+	if errs := p.Validate(); len(errs) > 0 {
+		return fmt.Errorf("Persona %s ungültig: %v", p.Persona.ID, errs[0])
+	}
+	if _, err := profileDirOf(p); err != nil {
+		return err
+	}
+	st.Persona = p.Persona.ID
+	if err := state.Save(st); err != nil {
+		return err
+	}
+	fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profil)
+	return nil
+}
+
+func cmdInspect(args []string) error {
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	id := st.Persona
+	if len(args) > 0 {
+		id = args[0]
+	}
+	if id == "" {
+		id = "jonas"
+	}
+	p, err := findPersona(id)
+	if err != nil {
+		return err
+	}
+	dir, err := profileDirOf(p)
+	if err != nil {
+		return err
+	}
+	// Erst pausieren: Eine laufende Sitzung bricht ab und schließt ihre Fenster, und deine
+	// Klicks im Profil vermischen sich nicht mit dem Rauschen.
+	st.PausedUntil = time.Now().Add(24 * time.Hour)
+	if err := state.Save(st); err != nil {
+		return err
+	}
+	time.Sleep(3 * time.Second)
+	bin, err := brave.Binary()
+	if err != nil {
+		return err
+	}
+	if err := exec.Command(bin, "--profile-directory="+dir, "--new-window", "brave://history").Start(); err != nil {
+		return err
+	}
+	fmt.Printf("sias pausiert (höchstens 24 h). Profil %q geöffnet (Verlauf).\nDanach das Fenster schließen und 'sias resume'.\n", p.Persona.Profil)
+	return nil
 }
 
 func cmdRun(args []string) error {
