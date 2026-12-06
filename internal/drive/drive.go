@@ -96,9 +96,10 @@ type session struct {
 	searches int
 	pages    int
 	blocked  int
-	topic    int // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
-	paging   int // verbleibende Seiten des laufenden Blätter-Laufs
-	paged    int // geblätterte Seiten (Zusammenfassung)
+	topic    int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
+	paging   int             // verbleibende Seiten des laufenden Blätter-Laufs
+	usedQ    map[string]bool // Suchbegriffe dieser Sitzung
+	paged    int             // geblätterte Seiten (Zusammenfassung)
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -635,6 +636,23 @@ func (s *session) pickEngine() string {
 // pickQuery wählt einen Suchbegriff: Bereich wie bei area (nur Bereiche mit Suchen), Sprache
 // nach dem Sprachprofil der Persona (nur Sprachen, für die der Bereich Begriffe hat).
 func (s *session) pickQuery() string {
+	// Dieselbe Anfrage zweimal in einer Sitzung wirkt maschinell: bis zu 8 Versuche.
+	var q string
+	for i := 0; i < 8; i++ {
+		if q = s.pickQueryOnce(); q == "" || !s.usedQ[q] {
+			break
+		}
+	}
+	if q != "" {
+		if s.usedQ == nil {
+			s.usedQ = map[string]bool{}
+		}
+		s.usedQ[q] = true
+	}
+	return q
+}
+
+func (s *session) pickQueryOnce() string {
 	i := s.area(true)
 	if i < 0 {
 		return ""

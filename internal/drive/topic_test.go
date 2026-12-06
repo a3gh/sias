@@ -195,3 +195,16 @@ func TestWantPage(t *testing.T) {
 		t.Errorf("Seite 2 der Ergebnisse %.2f", r)
 	}
 }
+
+func TestNoRepeatedQuery(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(4, 4))}, p, f, nil)
+	seen := map[string]bool{}
+	for i := 0; i < 5; i++ {
+		q := s.pickQuery()
+		if seen[q] {
+			t.Fatalf("Suchbegriff %q wiederholt", q)
+		}
+		seen[q] = true
+	}
+}
