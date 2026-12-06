@@ -89,24 +89,25 @@ func MixFromStats(st calibrate.Stats) Mix {
 func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 
 type session struct {
-	o         Options
-	p         *persona.Persona
-	srv       *bridge.Server
-	f         *safety.Filter
-	rng       *rand.Rand
-	tab       any
-	depth     int
-	badMach   map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
-	searches  int
-	pages     int
-	blocked   int
-	topic     int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
-	paging    int             // verbleibende Seiten des laufenden Blätter-Laufs
-	usedQ     map[string]bool // Suchbegriffe dieser Sitzung
-	paged     int             // geblätterte Seiten (Zusammenfassung)
-	videos    int             // angesehene Videos
-	seenVideo map[string]bool // Seiten, deren Video schon lief
-	start     time.Time       // Beginn der Sitzung
+	o            Options
+	p            *persona.Persona
+	srv          *bridge.Server
+	f            *safety.Filter
+	rng          *rand.Rand
+	tab          any
+	depth        int
+	badMach      map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
+	searches     int
+	pages        int
+	blocked      int
+	topic        int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
+	paging       int             // verbleibende Seiten des laufenden Blätter-Laufs
+	usedQ        map[string]bool // Suchbegriffe dieser Sitzung
+	paged        int             // geblätterte Seiten (Zusammenfassung)
+	videos       int             // angesehene Videos
+	siteSearches int             // Suchen innerhalb von Seiten
+	seenVideo    map[string]bool // Seiten, deren Video schon lief
+	start        time.Time       // Beginn der Sitzung
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -360,6 +361,14 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if next := s.wantPage(page); next != "" && s.turnPage(next) {
 			continue
 		}
+		// Suche innerhalb der Seite (YouTube-Startseite meist, sonst gelegentlich).
+		if pu, err := url.Parse(page.URL); err == nil {
+			if y := s.rng.Float64(); (searchFirst(pu) && y < siteSearchStart) || y < siteSearchRate {
+				if s.siteSearch(ctx, page) {
+					continue
+				}
+			}
+		}
 		x := s.rng.Float64()
 		switch {
 		case x < o.Mix.Search:
@@ -372,7 +381,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 				s.depth--
 			}
 		default:
-			s.follow(page)
+			s.follow(ctx, page)
 		}
 	}
 	s.summary(start)
@@ -381,7 +390,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches, s.blocked)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -474,7 +483,7 @@ func (s *session) entry() {
 }
 
 // follow folgt einem passenden Link der aktuellen Seite, sonst neuer Einstieg.
-func (s *session) follow(pg pageInfo) {
+func (s *session) follow(ctx context.Context, pg pageInfo) {
 	onSearch := false
 	if u, err := url.Parse(pg.URL); err == nil {
 		onSearch = s.f.IsSearchHost(u.Hostname())
@@ -493,7 +502,10 @@ func (s *session) follow(pg pageInfo) {
 		s.o.Trace("    → %s", shortURL(next))
 		return
 	}
-	s.entry()
+	// Keine passende Verknüpfung: auf der Seite suchen, sonst neu einsteigen.
+	if !s.siteSearch(ctx, pg) {
+		s.entry()
+	}
 }
 
 // clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
@@ -767,7 +779,8 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	var total float64
 	cur := strings.SplitN(pg.URL, "#", 2)[0]
 	for _, l := range pg.Links {
-		if strings.SplitN(l.Href, "#", 2)[0] == cur {
+		h := strings.SplitN(l.Href, "#", 2)[0]
+		if h == cur || variantOf(h, cur) {
 			continue
 		}
 		if f.CheckLink(l.Href, l.Text, l.Rel) != nil {

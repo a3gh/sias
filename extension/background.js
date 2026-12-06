@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 16; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 17; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -220,12 +220,21 @@ function pageLinks() {
 // Tippt eine Suchanfrage nach Plan (Go: internal/typing) ins Suchfeld. Jedes Zeichen löst
 // keydown/input/keyup aus, damit die Suchmaschine Vorschläge abruft. Absenden nur über ein
 // GET-Formular desselben Hosts (Suchformular); sonst übernimmt sias die Navigation.
-async function pageType(keys, submit) {
+// site: Suchfeld einer gewöhnlichen Seite (YouTube, Wikipedia, Foren, Bibliotheken). Dann nur
+// ein reines Suchformular: GET, derselbe Host, höchstens 5 Felder, kein Passwort-, E-Mail- oder
+// Datei-Feld – alles andere wird nicht angefasst (F-N9).
+async function pageType(keys, submit, site) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const sel = 'textarea[name="q"], input[name="q"], input[type="search"], input[name="query"]';
+  let sel = 'textarea[name="q"], input[name="q"], input[type="search"], input[name="query"]';
+  if (site) sel += ', input[name="search_query"], input[name="search"], input[name="s"], input[name="keywords"]';
+  const searchForm = (f) => {
+    if (!f) return true; // Feld ohne Formular: Suche per Skript der Seite
+    if (f.querySelector('input[type="password"], input[type="email"], input[type="file"]')) return false;
+    return [...f.elements].filter((e) => e.name).length <= 5;
+  };
   const el = [...document.querySelectorAll(sel)].find((e) => {
     const r = e.getBoundingClientRect();
-    return r.width > 20 && r.height > 8 && !e.disabled && !e.readOnly;
+    return r.width > 20 && r.height > 8 && !e.disabled && !e.readOnly && (!site || searchForm(e.form));
   });
   if (!el) return { found: false };
   el.scrollIntoView({ block: "center" });
@@ -367,7 +376,7 @@ async function onCommand(msg) {
       case "video":
         return reply(await inPage(msg.tabId, pageVideo, [msg.action || "probe", msg.quality || "large"], "MAIN"));
       case "type": {
-        const r = await inPage(msg.tabId, pageType, [msg.keys || [], !!msg.submit]);
+        const r = await inPage(msg.tabId, pageType, [msg.keys || [], !!msg.submit, !!msg.site]);
         if (!r || !r.submitted) return reply(r || { found: false });
         await new Promise((res) => setTimeout(res, 800));
         return reply({ ...r, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });

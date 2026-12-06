@@ -6,7 +6,7 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 **Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
 Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
 P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona,
-Sperrlisten-Prüfung, Mischung mehrerer Personas und Video sind umgesetzt.
+Sperrlisten-Prüfung, Mischung mehrerer Personas, Video und Suche innerhalb von Seiten sind umgesetzt.
 
 ## Bauen und testen
 
@@ -169,7 +169,8 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   Startseiten und Suchmaschinen aller Personas offline dagegen. URLhaus verlangt seit Oktober 2026
   einen API-Schlüssel und ist nicht dabei; eigene Listen einfach dazulegen. Im Speicher ~70 MB.
 
-Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
+Einzige Ausnahme von „nie absenden“: GET-Suchformulare – das einer Suchmaschine der Persona und
+reine Suchformulare der besuchten Seiten (siehe unten).
 
 ## Mehrere Personas (F-P2)
 
@@ -201,6 +202,18 @@ werden nie durchgeblättert (F-D10). Seine Länge ist geometrisch
 verteilt, im Mittel 4 Seiten, höchstens 40 (`blaettern` in `[entdeckung]`, bei Ahmad 12). Geblättert
 wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_tiefe`. Auf Ergebnisseiten
 einer Suchmaschine geht es nur in 8 % der Fälle auf die nächste Seite und nie weiter.
+
+## Suche innerhalb von Seiten (F-N8)
+
+Auf YouTube, Wikipedia, Fandom, Reddit, in Foren und Bibliotheken sucht die Persona auch im
+Suchfeld der Seite, mit den Suchbegriffen ihres Sitzungsthemas: nach 5 % der gelesenen Seiten,
+wenn eine Seite keinen passenden Link bietet, und auf der YouTube-Startseite meist sofort (ohne
+Verlauf zeigt YouTube keine Empfehlungen). Getippt wird Zeichen für Zeichen wie bei
+Suchmaschinen, abgeschickt nur ein **reines Suchformular**: GET, derselbe Host, höchstens 5 Felder,
+kein Passwort-, E-Mail- oder Datei-Feld. Ohne geeignetes Feld ruft sias für YouTube, Wikipedia,
+Fandom und Reddit (auch innerhalb eines Subreddits) die Ergebnisseite direkt auf. Seitensuchen
+zählen gegen das Rate-Limit des Hosts. Links, die nur eine Variante der aktuellen Seite sind
+(Reddit-Übersetzung `?tl=it`, Sortierung, `utm_…`), werden übersprungen.
 
 ## Video (F-N6)
 
