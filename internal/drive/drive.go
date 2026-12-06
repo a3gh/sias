@@ -354,7 +354,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-			if err := sleep(ctx, dwellTime(s.rng, o.DwellScale), s.checkStop); err != nil {
+			d := dwellTime(s.rng, o.DwellScale)
+			if o.Duration > 0 {
+				// nicht über das Sitzungsende hinaus verweilen
+				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
+			}
+			if err := sleep(ctx, d, s.checkStop); err != nil {
 				s.summary(start)
 				return err
 			}
