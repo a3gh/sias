@@ -3,6 +3,7 @@ package brave
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"testing"
 )
 
@@ -19,11 +20,14 @@ func parse(t *testing.T, s string) map[string]any {
 
 func TestCompareAndApply(t *testing.T) {
 	u := parse(t, `{"brave":{"de_amp":{"enabled":false},"debounce":{"enabled":false}},
-		"profile":{"cookie_controls_mode":1,"name":"Personal"},
+		"profile":{"cookie_controls_mode":1,"name":"Personal","content_settings":{"exceptions":{
+			"fingerprintingV2":{"*,*":{"last_modified":"1","setting":3}},
+			"braveShields":{"example.org,*":{"setting":2}}}}},
 		"extensions":{"settings":{
 			"aaa":{"location":1,"manifest":{"name":"uBlock"}},
 			"web":{"location":5,"manifest":{"name":"Web Store"}}}}}`)
-	n := parse(t, `{"brave":{"debounce":{"enabled":false}},"profile":{"cookie_controls_mode":1.0,"name":"Freizeit"},
+	n := parse(t, `{"brave":{"debounce":{"enabled":false}},"profile":{"cookie_controls_mode":1.0,"name":"Freizeit","content_settings":{"exceptions":{
+			"trackers":{"*,*":{"setting":1}}}}},
 		"enable_do_not_track":true,
 		"extensions":{"settings":{"sias":{"location":4}}}}`)
 	d := compare(u, n)
@@ -31,7 +35,7 @@ func TestCompareAndApply(t *testing.T) {
 	for _, x := range d {
 		keys[x.Key] = true
 	}
-	if len(d) != 3 || !keys["brave.de_amp.enabled"] || !keys["enable_do_not_track"] || !keys["aaa (uBlock)"] {
+	if len(d) != 5 || !keys["Shields fingerprintingV2 *,*"] || !keys["Shields trackers *,*"] || !keys["brave.de_amp.enabled"] || !keys["enable_do_not_track"] || !keys["aaa (uBlock)"] {
 		t.Fatalf("Abweichungen: %v", d)
 	}
 	if !applySettings(u, n) {
@@ -39,6 +43,11 @@ func TestCompareAndApply(t *testing.T) {
 	}
 	if get(n, "brave.de_amp.enabled") != false || get(n, "enable_do_not_track") != nil {
 		t.Fatalf("falsch übernommen: %v", n)
+	}
+	if fmt.Sprint(get(n, "profile.content_settings.exceptions.fingerprintingV2")) != "map[*,*:map[last_modified:1 setting:3]]" ||
+		len(get(n, "profile.content_settings.exceptions.trackers").(map[string]any)) != 0 ||
+		get(n, "profile.content_settings.exceptions.braveShields") != nil {
+		t.Fatalf("Shields falsch übernommen: %v", get(n, "profile.content_settings"))
 	}
 	if get(n, "profile.name") != "Freizeit" || get(n, "extensions.settings.sias") == nil {
 		t.Fatal("fremde Einstellungen verändert")

@@ -109,7 +109,8 @@ tun das, wenn Brave nicht läuft.
 
 **Gleiche Einstellungen (F-B5/F-B7):** Bei beendetem Brave übernimmt der Daemon (und
 `sias profiles`/`sias status`) die netzrelevanten Einstellungen deines Profils in die
-Rausch-Profile: De-AMP, Debounce, Cookie-Modus, Standard-Shields, Do-Not-Track, WebRTC,
+Rausch-Profile: De-AMP, Debounce, Cookie-Modus, globale Shields-Stufen (Tracker/Werbung,
+Fingerprinting, HTTPS – Brave speichert sie als Wildcard-Ausnahmen `*,*`), Do-Not-Track, WebRTC,
 Sprachen, Vorschläge u. a. (Liste: `brave.SyncKeys`). Erweiterungen kann sias nicht installieren –
 fehlende werden in `sias profiles` gemeldet. DNS/DoH steht in Brave in `Local State` und gilt für
 alle Profile gemeinsam, ist also automatisch gleich. Pro-Seite-Ausnahmen (Shields aus für eine

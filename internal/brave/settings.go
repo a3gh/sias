@@ -15,13 +15,14 @@ import (
 // SyncKeys sind die Einstellungen, die das Netzverhalten oder den Fingerabdruck betreffen und im
 // Rausch-Profil genau wie in deinem Profil sein müssen (F-B5). Fehlt ein Schlüssel in deinem
 // Profil, gilt dort der Brave-Standard – dann wird er auch im Rausch-Profil entfernt.
-// Ganze Teilbäume (z. B. die Standard-Shields) werden als Einheit verglichen.
+// Ganze Teilbäume werden als Einheit verglichen. Die globalen Shields-Stufen (Tracker, Werbung,
+// Fingerprinting, Cookies, HTTPS) speichert Brave dagegen als Wildcard-Ausnahmen – siehe
+// globalExceptions. Rein optische Einstellungen gehören nicht hierher.
+// intl.accept_languages: in P2 je Persona eigene Sprache – dann hier herausnehmen.
 var SyncKeys = []string{
 	"brave.de_amp.enabled",
 	"brave.debounce.enabled",
 	"brave.reduce_language",
-	"brave.shields.stats_badge_visible",
-	"brave.shields.advanced_view_enabled",
 	"profile.cookie_controls_mode",
 	"profile.block_third_party_cookies",
 	"profile.default_content_setting_values",
@@ -89,6 +90,13 @@ func compare(u, n map[string]any) []Diff {
 			out = append(out, Diff{Key: k, User: uv, Noise: nv})
 		}
 	}
+	ug, ng := globalExceptions(u), globalExceptions(n)
+	for _, k := range unionKeys(ug, ng) {
+		uv, nv := setting(ug[k]), setting(ng[k])
+		if !equal(uv, nv) {
+			out = append(out, Diff{Key: "Shields " + strings.Replace(k, "\x00", " ", 1), User: uv, Noise: nv})
+		}
+	}
 	ue, ne := userExtensions(u), userExtensions(n)
 	var missing []string
 	for id, name := range ue {
@@ -148,7 +156,72 @@ func applySettings(u, n map[string]any) bool {
 		set(n, k, deepCopy(uv))
 		did = true
 	}
+	ug, ng := globalExceptions(u), globalExceptions(n)
+	for _, k := range unionKeys(ug, ng) {
+		if equal(setting(ug[k]), setting(ng[k])) {
+			continue
+		}
+		name, pattern, _ := strings.Cut(k, "\x00")
+		ex, _ := get(n, "profile.content_settings.exceptions").(map[string]any)
+		if ex == nil {
+			ex = map[string]any{}
+			set(n, "profile.content_settings.exceptions", ex)
+		}
+		m, _ := ex[name].(map[string]any)
+		if m == nil {
+			m = map[string]any{}
+			ex[name] = m
+		}
+		if e, ok := ug[k]; ok {
+			m[pattern] = deepCopy(e)
+		} else {
+			delete(m, pattern)
+		}
+		did = true
+	}
 	return did
+}
+
+// globalExceptions: Inhaltseinstellungen für alle Seiten (Muster „*,…“), z. B. die globale
+// Fingerprinting-Stufe. Schlüssel: Name\x00Muster. Ausnahmen für einzelne Seiten bleiben außen vor.
+func globalExceptions(p map[string]any) map[string]any {
+	out := map[string]any{}
+	ex, _ := get(p, "profile.content_settings.exceptions").(map[string]any)
+	for name, v := range ex {
+		m, ok := v.(map[string]any)
+		if !ok {
+			continue
+		}
+		for pattern, e := range m {
+			if _, ok := e.(map[string]any); ok && strings.HasPrefix(pattern, "*,") {
+				out[name+"\x00"+pattern] = e
+			}
+		}
+	}
+	return out
+}
+
+// setting: der Wert einer Ausnahme ohne Zeitstempel.
+func setting(e any) any {
+	m, _ := e.(map[string]any)
+	if m == nil {
+		return nil
+	}
+	return m["setting"]
+}
+
+func unionKeys(a, b map[string]any) []string {
+	var ks []string
+	for k := range a {
+		ks = append(ks, k)
+	}
+	for k := range b {
+		if _, ok := a[k]; !ok {
+			ks = append(ks, k)
+		}
+	}
+	sort.Strings(ks)
+	return ks
 }
 
 // UserDir wählt dein Profil: das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst
