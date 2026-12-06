@@ -158,3 +158,47 @@ func Focused() int64 {
 	walk(root)
 	return found
 }
+
+// VirtOutput ist der Name des virtuellen Monitors (xrandr --setmonitor) außerhalb des sichtbaren
+// Bereichs; VirtWorkspace der i3-Workspace darauf.
+const (
+	VirtOutput    = "sias-virt"
+	VirtWorkspace = "sias"
+)
+
+// VirtReady meldet, ob der Workspace VirtWorkspace existiert und auf VirtOutput liegt. Nur dann
+// dürfen Rausch-Fenster dorthin – sonst würde i3 den Workspace auf deinem Bildschirm anlegen.
+func VirtReady() bool {
+	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
+	if err != nil {
+		return false
+	}
+	var ws []struct {
+		Name   string `json:"name"`
+		Output string `json:"output"`
+	}
+	if json.Unmarshal(out, &ws) != nil {
+		return false
+	}
+	for _, w := range ws {
+		if w.Name == VirtWorkspace {
+			return w.Output == VirtOutput
+		}
+	}
+	return false
+}
+
+// MoveToVirt legt Fenster (aus dem Scratchpad) gekachelt auf den virtuellen Workspace.
+func MoveToVirt(ids []int64) int {
+	if !VirtReady() {
+		return 0
+	}
+	n := 0
+	for _, id := range ids {
+		sel := "[id=" + strconv.FormatInt(id, 10) + "]"
+		if exec.Command("i3-msg", sel, "move container to workspace "+VirtWorkspace+", floating disable").Run() == nil {
+			n++
+		}
+	}
+	return n
+}

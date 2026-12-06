@@ -26,6 +26,7 @@ type Options struct {
 	Steps      int
 	DwellScale float64 // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
 	I3Config   string  // Pfad der i3-Konfiguration (Regel für Rausch-Fenster)
+	Virt       bool    // Fenster auf den virtuellen Monitor legen statt im Scratchpad lassen
 	Log        func(format string, a ...any)
 }
 
@@ -49,6 +50,14 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 
 	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
 		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
+	}
+	// Läuft Brave nicht, würde der Aufruf unten Brave selbst starten – mit der Park-Seite in der
+	// Kommandozeile des Hauptprozesses, sichtbar für jeden, der die Prozessliste liest.
+	if exec.Command("pgrep", "-x", "brave").Run() != nil {
+		return errors.New("Brave läuft nicht — Test-Sitzungen nur bei laufendem Brave")
+	}
+	if o.Virt && !wm.VirtReady() {
+		return fmt.Errorf("virtueller Monitor fehlt: Workspace %q liegt nicht auf %q", wm.VirtWorkspace, wm.VirtOutput)
 	}
 	before, err := wm.Windows()
 	if err != nil {
@@ -98,6 +107,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")
+	}
+	if o.Virt {
+		logf("Auf virtuellen Monitor gelegt: %d", wm.MoveToVirt(hidden))
 	}
 	if f := wm.Focused(); f != focus {
 		logf("Fokus hatte sich verschoben — zurückgegeben")

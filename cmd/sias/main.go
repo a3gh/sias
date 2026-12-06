@@ -478,6 +478,7 @@ func cmdDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ExitOnError)
 	steps := fs.Int("steps", 8, "Anzahl Navigationen")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
+	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast]")
 	}
@@ -531,7 +532,7 @@ func cmdDrive(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
-		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, I3Config: i3Config(),
+		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Virt: *virt, I3Config: i3Config(),
 		Log: func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) },
 	})
 }
