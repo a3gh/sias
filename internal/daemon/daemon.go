@@ -221,17 +221,6 @@ func Run(ctx context.Context, c Config) error {
 				vlog("Neu kalibriert")
 			}
 		}
-		// Sperrlisten (F-D7): wöchentlich neu laden; fehlgeschlagen erst nach 12 h wieder.
-		if bl := filepath.Join(sd, "blocklists"); time.Since(listsTried) > 12*time.Hour {
-			if age, ok := safety.Age(bl); !ok || age > safety.UpdateAfter {
-				listsTried = time.Now()
-				if err := safety.Update(ctx, bl); err != nil {
-					logf("Sperrlisten nicht aktualisiert: %v", err)
-				} else {
-					vlog("Sperrlisten aktualisiert")
-				}
-			}
-		}
 		writeStatus("wartet", now)
 		wake := model.NextWake(rng, time.Now(), schedule.Boost)
 		forced := c.Now
@@ -314,6 +303,18 @@ func Run(ctx context.Context, c Config) error {
 			if r, err := netwatch.RxRate(ctx, iface, 10*time.Second); err == nil && r > netwatch.BusyRate {
 				vlog("Sitzung entfällt: Netz ausgelastet (%.1f MB/s)", r/(1<<20))
 				continue
+			}
+		}
+		// Sperrlisten (F-D7): wöchentlich neu laden, erst hier – nicht in Pausen, bei Videocall
+		// oder während du selbst viel lädst; fehlgeschlagen erst nach 12 h wieder.
+		if bl := filepath.Join(sd, "blocklists"); time.Since(listsTried) > 12*time.Hour {
+			if age, ok := safety.Age(bl); !ok || age > safety.UpdateAfter {
+				listsTried = time.Now()
+				if err := safety.Update(ctx, bl); err != nil {
+					logf("Sperrlisten nicht aktualisiert: %v", err)
+				} else {
+					vlog("Sperrlisten aktualisiert")
+				}
 			}
 		}
 		dur := model.Duration(rng)

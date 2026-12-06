@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 13; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 14; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -41,7 +41,28 @@ function connect() {
     port = null;
     closeOwned();
   });
-  send({ event: "hello", version: chrome.runtime.getManifest().version, build: BUILD });
+  sendHello();
+}
+
+// Anmeldung beim Daemon. Mehrere Rausch-Profile haben dieselbe Erweiterung: sias nimmt nur die
+// an, in deren Profil die Park-Seite seiner Sitzung offen ist (parks), und erkennt sie nach einem
+// Neuladen an der Profil-Kennung (token, zufällig, bleibt im Profil gespeichert).
+async function sendHello() {
+  let token = "";
+  try {
+    const r = await chrome.storage.local.get("token");
+    token = r.token;
+    if (!token) {
+      token = crypto.randomUUID();
+      await chrome.storage.local.set({ token });
+    }
+  } catch (_) {}
+  let parks = [];
+  try {
+    const tabs = await chrome.tabs.query({});
+    parks = tabs.map((t) => t.pendingUrl || t.url || "").filter(isPark).map(launchTime).filter((t) => t > 0);
+  } catch (_) {}
+  send({ event: "hello", version: chrome.runtime.getManifest().version, build: BUILD, token, parks });
 }
 
 function send(msg) {
@@ -104,7 +125,9 @@ async function fixStrayParks() {
 // (z. B. ein externer Link), gehört das Fenster ab sofort dem Nutzer: eigenen Tab schließen,
 // Fenster freigeben und sias melden, damit es das Fenster sichtbar macht.
 chrome.tabs.onCreated.addListener(async (tab) => {
-  if (isPark(tab.pendingUrl || tab.url)) connect(); // sias startet (auch als Tab in offenem Fenster)
+  // sias startet (auch als Tab in offenem Fenster): verbinden bzw. neu anmelden, damit sias
+  // die Park-Seite diesem Profil zuordnen kann.
+  if (isPark(tab.pendingUrl || tab.url)) { if (port) sendHello(); else connect(); }
   const wid = tab.windowId;
   if (!owned.has(wid) || ownedTab.get(wid) === tab.id) return;
   const ours = ownedTab.get(wid);

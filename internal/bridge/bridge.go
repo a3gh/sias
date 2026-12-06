@@ -26,7 +26,7 @@ const HostName = "local.reading.helper"
 
 // ExtensionBuild muss mit BUILD in extension/background.js übereinstimmen. Meldet sich eine
 // ältere Erweiterung, lädt sias sie neu.
-const ExtensionBuild = 13
+const ExtensionBuild = 14
 
 // ParkTitle ist der Fenstertitel der Startseite der Erweiterung (park.html); die i3-Regel
 // legt Fenster mit diesem Titel sofort ins Scratchpad.
@@ -133,15 +133,40 @@ func Install(braveDataDir, exe string) (string, error) {
 // ---------- Daemon-Seite ----------
 
 // Server nimmt die Verbindung des Host-Prozesses an und schickt Befehle an die Erweiterung.
+//
+// Mehrere Rausch-Profile haben dieselbe Erweiterung, und jede kann sich verbinden (z. B. wenn
+// der Nutzer ein anderes Profil öffnet). Befehle gehen nur an die eine Verbindung, die
+// WaitHello angenommen hat; Meldungen anderer Verbindungen werden verworfen.
 type Server struct {
 	ln     net.Listener
 	mu     sync.Mutex
-	conn   net.Conn
+	conn   net.Conn   // angenommene Verbindung
+	all    []net.Conn // alle, zum Schließen
+	token  string     // Profil-Kennung der angenommenen Erweiterung
 	seq    atomic.Int64
 	wait   map[int64]chan map[string]any
-	hello  chan map[string]any
+	hello  chan Hello
 	events chan map[string]any
 	closed chan struct{}
+}
+
+// Hello ist die Anmeldung einer Erweiterung: Build, Profil-Kennung (zufällig, je Profil fest)
+// und die Startzeitpunkte der Park-Seiten, die in ihrem Profil offen sind.
+type Hello struct {
+	Build int
+	Token string
+	Parks []int64
+	conn  net.Conn
+}
+
+// HasPark meldet, ob im Profil dieser Erweiterung die Park-Seite mit Startzeitpunkt t offen ist.
+func (h Hello) HasPark(t int64) bool {
+	for _, p := range h.Parks {
+		if p == t {
+			return true
+		}
+	}
+	return false
 }
 
 // Listen öffnet den Socket.
@@ -156,7 +181,7 @@ func Listen() (*Server, error) {
 		return nil, err
 	}
 	_ = os.Chmod(sp, 0o600)
-	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan map[string]any, 1), events: make(chan map[string]any, 16), closed: make(chan struct{})}
+	s := &Server{ln: ln, wait: map[int64]chan map[string]any{}, hello: make(chan Hello, 8), events: make(chan map[string]any, 16), closed: make(chan struct{})}
 	go s.accept()
 	return s, nil
 }
@@ -168,10 +193,7 @@ func (s *Server) accept() {
 			return
 		}
 		s.mu.Lock()
-		if s.conn != nil {
-			s.conn.Close()
-		}
-		s.conn = c
+		s.all = append(s.all, c)
 		s.mu.Unlock()
 		go s.read(c)
 	}
@@ -186,11 +208,27 @@ func (s *Server) read(c net.Conn) {
 			continue
 		}
 		if m["event"] == "hello" {
+			h := Hello{conn: c}
+			b, _ := m["build"].(float64)
+			h.Build = int(b)
+			h.Token, _ = m["token"].(string)
+			ps, _ := m["parks"].([]any)
+			for _, p := range ps {
+				if f, ok := p.(float64); ok {
+					h.Parks = append(h.Parks, int64(f))
+				}
+			}
 			select {
-			case s.hello <- m:
+			case s.hello <- h:
 			default:
 			}
 			continue
+		}
+		s.mu.Lock()
+		active := c == s.conn
+		s.mu.Unlock()
+		if !active {
+			continue // andere Erweiterung (anderes Profil)
 		}
 		if ev, ok := m["event"].(string); ok && ev != "" {
 			select {
@@ -213,15 +251,32 @@ func (s *Server) read(c net.Conn) {
 // Events liefert Meldungen der Erweiterung, z. B. {"event":"foreign"}.
 func (s *Server) Events() <-chan map[string]any { return s.events }
 
-// WaitHello wartet, bis sich die Erweiterung meldet, und liefert deren Build-Nummer.
-func (s *Server) WaitHello(timeout time.Duration) (int, error) {
-	select {
-	case m := <-s.hello:
-		b, _ := m["build"].(float64)
-		return int(b), nil
-	case <-time.After(timeout):
-		return 0, errors.New("Erweiterung hat sich nicht gemeldet (installiert und im Profil aktiviert?)")
+// WaitHello wartet auf die Anmeldung einer Erweiterung, die accept annimmt (nil: jede), und
+// macht deren Verbindung zur aktiven. Andere Anmeldungen werden übergangen; ihre Verbindung
+// bleibt bis Close offen, ohne Befehle zu bekommen.
+func (s *Server) WaitHello(timeout time.Duration, accept func(Hello) bool) (Hello, error) {
+	deadline := time.After(timeout)
+	for {
+		select {
+		case h := <-s.hello:
+			if accept != nil && !accept(h) {
+				continue
+			}
+			s.mu.Lock()
+			s.conn, s.token = h.conn, h.Token
+			s.mu.Unlock()
+			return h, nil
+		case <-deadline:
+			return Hello{}, errors.New("Erweiterung hat sich nicht gemeldet (installiert und im Profil aktiviert?)")
+		}
 	}
+}
+
+// Token: Profil-Kennung der angenommenen Erweiterung.
+func (s *Server) Token() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.token
 }
 
 // Call schickt einen Befehl und wartet auf die Antwort.
@@ -262,8 +317,8 @@ func (s *Server) Call(cmd string, args map[string]any, timeout time.Duration) (m
 func (s *Server) Close() {
 	s.ln.Close()
 	s.mu.Lock()
-	if s.conn != nil {
-		s.conn.Close()
+	for _, c := range s.all {
+		c.Close()
 	}
 	s.mu.Unlock()
 	if sp, err := SocketPath(); err == nil {

@@ -172,29 +172,45 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	// Prozess (--new-window: sonst landet die Park-Seite als Tab in einem offenen Fenster des
 	// Profils, das Brave dabei nach vorn holt); die Erweiterung wacht dabei auf und verbindet
 	// sich. Die Park-Seite (fester Titel) lässt i3 das Fenster sofort verstecken.
-	park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
-	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, "--new-window", park).Start(); err != nil {
+	launch := func() error {
+		park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
+		return exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, "--new-window", park).Start()
+	}
+	if err := launch(); err != nil {
 		return err
 	}
-	build, err := srv.WaitHello(30 * time.Second)
+	// Angenommen wird nur die Erweiterung, in deren Profil die Park-Seite dieser Sitzung offen ist
+	// – andere Rausch-Profile mit derselben Erweiterung können sich ebenfalls melden. Ältere Builds
+	// (ohne Profil-Kennung) nur, um sie neu zu laden.
+	ours := func(h bridge.Hello) bool { return h.HasPark(launched) }
+	h, err := srv.WaitHello(30*time.Second, func(h bridge.Hello) bool {
+		return ours(h) || (h.Token == "" && h.Build != bridge.ExtensionBuild)
+	})
 	if err != nil {
 		return err
 	}
-	if build != bridge.ExtensionBuild {
-		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", build, bridge.ExtensionBuild)
+	if h.Build != bridge.ExtensionBuild {
+		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", h.Build, bridge.ExtensionBuild)
 		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr,
 		// es bliebe als verwaistes Fenster stehen.
 		if closeLaunch(srv, launched) == 0 {
 			logf("Startfenster vor dem Neuladen nicht gefunden")
 		}
 		_, _ = srv.Call("reload", nil, 5*time.Second)
-		if build, err = srv.WaitHello(30 * time.Second); err != nil {
+		// Profil erneut öffnen: die neue Park-Seite ordnet die Anmeldung eindeutig diesem Profil zu.
+		time.Sleep(1500 * time.Millisecond)
+		launched = time.Now().UnixMilli()
+		if err := launch(); err != nil {
+			return err
+		}
+		if h, err = srv.WaitHello(30*time.Second, ours); err != nil {
 			return fmt.Errorf("nach Neuladen: %w", err)
 		}
-		if build != bridge.ExtensionBuild {
-			return fmt.Errorf("Erweiterung meldet Build %d statt %d — in brave://extensions neu laden", build, bridge.ExtensionBuild)
+		if h.Build != bridge.ExtensionBuild {
+			return fmt.Errorf("Erweiterung meldet Build %d statt %d — in brave://extensions neu laden", h.Build, bridge.ExtensionBuild)
 		}
 	}
+	build := h.Build
 	logf("Erweiterung verbunden (Build %d)", build)
 
 	s := newSession(o, p, f, srv)

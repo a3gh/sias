@@ -445,14 +445,24 @@ func deepCopy(v any) any {
 	return v
 }
 
-// HasExtension meldet, ob im Profil dir die Erweiterung id eingetragen ist (auch entpackt
-// geladene stehen in Preferences unter extensions.settings). Liest nur.
+// HasExtension meldet, ob im Profil dir die Erweiterung id eingetragen und aktiviert ist (auch
+// entpackt geladene stehen in Preferences unter extensions.settings). Liest nur.
 func HasExtension(dataDir, dir, id string) bool {
 	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
 	if err != nil {
 		return false
 	}
 	ext, _ := get(p, "extensions.settings").(map[string]any)
-	_, ok := ext[id].(map[string]any)
-	return ok
+	e, ok := ext[id].(map[string]any)
+	if !ok {
+		return false
+	}
+	// Deaktiviert: disable_reasons gesetzt (Zahl ≠ 0 oder nicht leere Liste).
+	switch r := e["disable_reasons"].(type) {
+	case json.Number:
+		return r.String() == "0"
+	case []any:
+		return len(r) == 0
+	}
+	return true
 }

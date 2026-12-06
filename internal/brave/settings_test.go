@@ -102,3 +102,21 @@ func TestSetLanguages(t *testing.T) {
 		t.Fatal("unveränderte Datei erneut geschrieben")
 	}
 }
+
+func TestHasExtension(t *testing.T) {
+	dd := t.TempDir()
+	for dir, prefs := range map[string]string{
+		"a": `{"extensions":{"settings":{"x":{"location":4}}}}`,
+		"b": `{"extensions":{"settings":{"x":{"location":4,"disable_reasons":[1]}}}}`,
+		"c": `{"extensions":{"settings":{"x":{"location":4,"disable_reasons":0}}}}`,
+		"d": `{}`,
+	} {
+		_ = os.MkdirAll(filepath.Join(dd, dir), 0o700)
+		_ = os.WriteFile(filepath.Join(dd, dir, "Preferences"), []byte(prefs), 0o600)
+	}
+	for dir, want := range map[string]bool{"a": true, "b": false, "c": true, "d": false} {
+		if got := HasExtension(dd, dir, "x"); got != want {
+			t.Errorf("%s: %v", dir, got)
+		}
+	}
+}
