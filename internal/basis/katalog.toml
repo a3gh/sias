@@ -1,0 +1,337 @@
+# Themenkatalog der Basis-Persona (F-P5).
+#
+# Aus deinem Verlauf wird nur ermittelt, welche dieser Kategorien wie oft vorkommen. Die Seiten,
+# die die Basis-Persona besucht, stammen ausschließlich aus diesem Katalog, nie aus deinem Verlauf.
+# Nur unverfängliche Themen: nichts für Erwachsene, nichts in der Nähe von F-X1.
+#
+# erkennung_domains: Besuche auf diesen Hosts (und ihren Unterdomains) zählen zur Kategorie.
+#                    Die eigenen `seiten` zählen immer mit.
+# erkennung_woerter: Wörter im Seitentitel (klein geschrieben). „*“ am Ende = Wortanfang.
+#                    Gilt für alle Seiten, deren Host keiner Kategorie zugeordnet ist, und
+#                    für die neutralen Plattformen.
+
+# Plattformen, deren Domain nichts über das Thema sagt: nur über den Titel einordnen.
+neutral = [
+  "youtube.com", "reddit.com", "google.com", "google.de", "search.brave.com", "duckduckgo.com",
+  "bing.com", "ecosia.org", "startpage.com", "wikipedia.org", "wikimedia.org", "x.com",
+  "twitter.com", "facebook.com", "instagram.com", "tiktok.com", "mastodon.social", "medium.com",
+  "substack.com", "quora.com", "t-online.de", "web.de", "gmx.net", "archive.org",
+]
+
+[[kategorie]]
+name = "nachrichten"
+art = "alltag"
+seiten = [
+  "www.tagesschau.de", "www.spiegel.de", "www.zeit.de", "www.sueddeutsche.de", "www.faz.net",
+  "www.n-tv.de", "www.deutschlandfunk.de", "www.bbc.com/news", "www.theguardian.com/international",
+]
+erkennung_domains = [
+  "tagesspiegel.de", "welt.de", "stern.de", "focus.de", "rnd.de", "taz.de", "zdf.de", "br.de",
+  "ndr.de", "wdr.de", "mdr.de", "swr.de", "hr.de", "rbb24.de", "nytimes.com", "reuters.com",
+  "apnews.com", "aljazeera.com", "aljazeera.net", "bbc.co.uk", "cnn.com", "washingtonpost.com",
+  "fr.de", "merkur.de", "heute.de", "dw.com", "euronews.com", "politico.eu",
+]
+erkennung_woerter = [
+  "nachrichten", "news", "liveblog", "live-ticker", "bundestag", "bundesregierung", "kanzler*",
+  "wahl", "wahlen", "koalition", "regierung", "minister*", "politik", "election", "parliament",
+  "government", "breaking", "eilmeldung",
+]
+suchen.de = ["nachrichten heute", "bundestag abstimmung", "aktuelle lage", "was ist passiert"]
+suchen.en = ["world news today", "election results", "latest news europe"]
+themen = ["nachrichten", "politik", "news", "regierung", "wahl", "international", "inland", "ausland"]
+
+[[kategorie]]
+name = "softwareentwicklung"
+art = "arbeit"
+seiten = [
+  "stackoverflow.com", "github.com", "developer.mozilla.org", "go.dev", "docs.python.org",
+  "news.ycombinator.com", "dev.to", "pkg.go.dev", "www.rust-lang.org",
+]
+erkennung_domains = [
+  "stackexchange.com", "gitlab.com", "codeberg.org", "npmjs.com", "pypi.org", "crates.io",
+  "docs.rs", "readthedocs.io", "readthedocs.org", "learn.microsoft.com", "docs.oracle.com",
+  "baeldung.com", "w3schools.com", "geeksforgeeks.org", "golang.org", "nodejs.org",
+  "typescriptlang.org", "kotlinlang.org", "cppreference.com", "docker.com", "kubernetes.io",
+  "sqlite.org", "postgresql.org", "jetbrains.com", "code.visualstudio.com", "anthropic.com",
+  "openai.com", "huggingface.co",
+]
+erkennung_woerter = [
+  "golang", "python", "javascript", "typescript", "rust", "java", "kotlin", "c++", "sql",
+  "api", "sdk", "compiler", "debug*", "programmier*", "programming", "exception", "regex",
+  "json", "yaml", "docker", "kubernetes", "git", "commit", "pull request", "library",
+  "bibliothek", "framework", "refactor*", "unit test",
+]
+suchen.de = ["go fehlerbehandlung", "sql join erklärung", "git rebase oder merge", "regulärer ausdruck beispiel"]
+suchen.en = ["golang context timeout example", "python dataclass default factory", "git rebase vs merge", "sqlite json functions"]
+themen = ["code", "programming", "api", "library", "error", "docs", "golang", "python", "git", "release"]
+
+[[kategorie]]
+name = "linux-opensource"
+art = "fokus"
+seiten = [
+  "wiki.archlinux.org", "wiki.debian.org", "askubuntu.com", "unix.stackexchange.com", "lwn.net",
+  "www.phoronix.com", "distrowatch.com", "www.debian.org", "www.kernel.org",
+]
+erkennung_domains = [
+  "archlinux.org", "debian.org", "ubuntu.com", "fedoraproject.org", "gnome.org", "kde.org",
+  "freedesktop.org", "i3wm.org", "swaywm.org", "linuxmint.com", "opensuse.org", "gnu.org",
+  "ubuntuusers.de", "linux-magazin.de", "omgubuntu.co.uk", "itsfoss.com",
+]
+erkennung_woerter = [
+  "linux", "debian", "ubuntu", "fedora", "kernel", "systemd", "bash", "shell",
+  "terminal", "wayland", "x11", "xorg", "i3", "sway", "gnome", "kde", "apt", "pacman",
+  "distro*", "open source", "opensource", "dotfiles", "grub",
+]
+suchen.de = ["linux wlan treiber", "debian upgrade anleitung", "systemd dienst einrichten"]
+suchen.en = ["systemd user service example", "arch linux wiki pipewire", "debian testing vs stable", "wayland vs x11"]
+themen = ["linux", "debian", "kernel", "systemd", "wiki", "package", "paket", "distribution", "open source"]
+
+[[kategorie]]
+name = "technik-hardware"
+art = "fokus"
+seiten = [
+  "www.heise.de", "www.golem.de", "www.computerbase.de", "www.notebookcheck.com",
+  "www.tomshardware.com", "arstechnica.com", "www.theverge.com", "www.chip.de",
+]
+erkennung_domains = [
+  "t3n.de", "netzwelt.de", "techradar.com", "anandtech.com", "engadget.com", "wired.com",
+  "pcgameshardware.de", "hardwareluxx.de", "caschys.blog", "stadt-bremerhaven.de", "ifixit.com",
+  "lenovo.com", "dell.com", "framework.com", "raspberrypi.com",
+]
+erkennung_woerter = [
+  "laptop", "notebook", "smartphone", "handy", "grafikkarte", "gpu", "cpu", "prozessor",
+  "ssd", "akku", "router", "wlan", "wifi", "review", "benchmark", "hardware",
+  "thinkpad", "thinkbook", "monitor", "tastatur", "keyboard", "kopfhörer", "headphones",
+]
+suchen.de = ["bester laptop unter 1000 euro", "ssd test 2026", "wlan router vergleich", "notebook akku tauschen"]
+suchen.en = ["best laptop 2026", "ssd benchmark", "wifi 7 router review"]
+themen = ["test", "review", "hardware", "laptop", "smartphone", "technik", "security", "update"]
+
+[[kategorie]]
+name = "gaming"
+art = "fokus"
+seiten = [
+  "store.steampowered.com", "www.gamestar.de", "www.pcgamer.com", "www.ign.com",
+  "www.protondb.com", "steamdb.info", "www.eurogamer.net", "mein-mmo.de",
+]
+erkennung_domains = [
+  "steampowered.com", "steamcommunity.com", "gog.com", "epicgames.com", "itch.io",
+  "twitch.tv", "fandom.com", "polygon.com", "kotaku.com", "rockpapershotgun.com", "gamepro.de",
+  "nintendo.com", "playstation.com", "xbox.com", "metacritic.com", "howlongtobeat.com",
+]
+erkennung_woerter = [
+  "game", "games", "gaming", "spiel", "spiele", "steam", "playstation", "xbox", "nintendo",
+  "walkthrough", "patch notes", "dlc", "speedrun", "esports", ]
+suchen.de = ["beste koop spiele pc", "steam sale angebote", "neue spiele dezember"]
+suchen.en = ["best games 2026", "steam deck verified", "patch notes", "tier list"]
+themen = ["game", "spiel", "steam", "release", "patch", "review", "trailer", "gaming"]
+
+[[kategorie]]
+name = "sport"
+art = "alltag"
+seiten = [
+  "www.kicker.de", "www.sportschau.de", "www.transfermarkt.de", "www.sport1.de",
+  "www.espn.com", "www.bundesliga.com", "www.formel1.de",
+]
+erkennung_domains = [
+  "kicker.de", "sportschau.de", "transfermarkt.de", "sport1.de", "ran.de", "spox.com",
+  "uefa.com", "fifa.com", "skysport.de", "laola1.at", "goal.com", "formula1.com", "dazn.com",
+]
+erkennung_woerter = [
+  "bundesliga", "fußball", "fussball", "football", "soccer", "champions league", "spieltag", "tabelle", "transfer*", "formel 1", "formula 1", "tennis", "handball",
+  "basketball", "nba", "nfl", "olympia", "trainer", "liveticker",
+]
+suchen.de = ["bundesliga tabelle", "spieltag ergebnisse", "transfergerüchte", "formel 1 rennen ergebnis"]
+suchen.en = ["champions league results", "premier league table", "nba scores"]
+themen = ["bundesliga", "spieltag", "tabelle", "transfer", "ergebnis", "sport", "fußball", "liga"]
+
+[[kategorie]]
+name = "finanzen"
+art = "fokus"
+seiten = [
+  "www.finanztip.de", "www.onvista.de", "www.finanzen.net", "www.justetf.com",
+  "www.handelsblatt.com", "www.investing.com", "www.verbraucherzentrale.de",
+]
+erkennung_domains = [
+  "finanzen.net", "onvista.de", "justetf.com", "finanztip.de", "comdirect.de", "consorsbank.de",
+  "ing.de", "dkb.de", "trade-republic.com", "traderepublic.com", "scalable.capital",
+  "boerse-frankfurt.de", "ariva.de", "wallstreet-online.de", "morningstar.de", "bundesbank.de",
+  "elster.de", "check24.de", "verivox.de",
+]
+erkennung_woerter = [
+  "etf", "aktie", "aktien", "börse", "dividende", "depot", "zinsen", "tagesgeld", "festgeld",
+  "kredit", "steuer*", "steuererklärung", "rente", "inflation", "versicherung", "stock",
+  "stocks", "finance", "invest*", "konto", "girokonto",
+]
+suchen.de = ["etf sparplan vergleich", "tagesgeld zinsen aktuell", "steuererklärung homeoffice pauschale", "msci world kurs"]
+suchen.en = ["msci world etf", "inflation rate europe"]
+themen = ["etf", "aktie", "zinsen", "börse", "steuer", "geld", "depot", "finanzen", "rente"]
+
+[[kategorie]]
+name = "einkaufen"
+art = "alltag"
+seiten = [
+  "www.idealo.de", "geizhals.de", "www.mydealz.de", "www.amazon.de", "www.ebay.de",
+  "www.kleinanzeigen.de", "www.otto.de",
+]
+erkennung_domains = [
+  "amazon.de", "amazon.com", "ebay.de", "kleinanzeigen.de", "otto.de", "idealo.de", "geizhals.de",
+  "mydealz.de", "zalando.de", "mediamarkt.de", "saturn.de", "alternate.de", "mindfactory.de",
+  "cyberport.de", "notebooksbilliger.de", "galaxus.de", "lidl.de", "aldi-sued.de", "aldi-nord.de",
+  "ikea.com", "dm.de", "rossmann.de", "thomann.de", "conrad.de", "reichelt.de", "aliexpress.com",
+]
+erkennung_woerter = [
+  "kaufen", "angebot", "angebote", "preisvergleich", "gutschein", "rabatt", "deal", "deals",
+  "bestellen", "versand", "lieferung", "warenkorb", "shop", "günstig", "sale",
+]
+suchen.de = ["preisvergleich kopfhörer", "gutschein angebote", "günstig kaufen wasserkocher"]
+suchen.en = ["best deals today"]
+themen = ["preis", "angebot", "kaufen", "deal", "bewertung", "vergleich", "versand"]
+
+[[kategorie]]
+name = "reisen"
+art = "alltag"
+seiten = [
+  "www.bahn.de", "www.booking.com", "www.tripadvisor.de", "www.skyscanner.de",
+  "www.holidaycheck.de", "www.rome2rio.com", "www.flixbus.de", "www.lonelyplanet.com",
+]
+erkennung_domains = [
+  "bahn.de", "bahn.com", "booking.com", "tripadvisor.de", "tripadvisor.com", "skyscanner.de",
+  "holidaycheck.de", "airbnb.de", "airbnb.com", "expedia.de", "flixbus.de",
+  "lufthansa.com", "ryanair.com", "eurowings.com", "kayak.de", "lonelyplanet.com", "bvg.de",
+  "mvv-muenchen.de", "hvv.de", "vrr.de", "rmv.de", "openstreetmap.org",
+]
+erkennung_woerter = [
+  "reise", "reisen", "urlaub", "hotel", "flug", "flüge", "flight", "flights", "bahn",
+  "zug", "fahrplan", "sehenswürdigkeiten", "travel", "trip", "ferienwohnung", "strand",
+  "städtereise", "ausflug", "wandern",
+]
+suchen.de = ["städtereise wochenende tipps", "sehenswürdigkeiten lissabon", "zugverbindung berlin hamburg", "ferienwohnung ostsee"]
+suchen.en = ["things to do in lisbon", "best time to visit portugal"]
+themen = ["reise", "urlaub", "hotel", "travel", "tipps", "sehenswürdigkeiten", "strand", "stadt"]
+
+[[kategorie]]
+name = "kochen"
+art = "alltag"
+seiten = [
+  "www.chefkoch.de", "www.lecker.de", "www.essen-und-trinken.de", "www.seriouseats.com",
+  "www.bbcgoodfood.com", "www.allrecipes.com", "www.eatsmarter.de",
+]
+erkennung_domains = [
+  "chefkoch.de", "lecker.de", "essen-und-trinken.de", "eatsmarter.de", "kitchenstories.com",
+  "seriouseats.com", "bbcgoodfood.com", "allrecipes.com", "kochbar.de", "springlane.de",
+  "lieferando.de", "hellofresh.de",
+]
+erkennung_woerter = [
+  "rezept", "rezepte", "recipe", "recipes", "kochen", "backen", "cooking", "baking",
+  "zutaten", "ingredients", "vegan", "vegetarisch", "auflauf", "suppe", "kuchen", "pasta",
+  "brot", "sauerteig", "airfryer", "heißluftfritteuse",
+]
+suchen.de = ["schnelles abendessen rezept", "sauerteig brot anfänger", "vegetarische rezepte einfach", "kuchen ohne ei"]
+suchen.en = ["easy weeknight dinner", "sourdough starter guide"]
+themen = ["rezept", "kochen", "backen", "zutaten", "recipe", "einfach", "vegetarisch"]
+
+[[kategorie]]
+name = "gesundheit"
+art = "alltag"
+seiten = [
+  "www.apotheken-umschau.de", "www.netdoktor.de", "www.gesundheitsinformation.de",
+  "www.onmeda.de", "www.mayoclinic.org", "www.nhs.uk", "gesund.bund.de",
+]
+erkennung_domains = [
+  "apotheken-umschau.de", "netdoktor.de", "gesundheitsinformation.de", "onmeda.de",
+  "gesund.bund.de", "mayoclinic.org", "nhs.uk", "doctolib.de", "jameda.de", "aok.de", "tk.de",
+  "barmer.de", "dak.de", "shop-apotheke.com", "docmorris.de", "rki.de", "who.int",
+]
+erkennung_woerter = [
+  "symptome", "symptoms", "arzt", "ärztin", "krankheit", "schmerzen", "erkältung", "grippe",
+  "impfung", "medikament*", "nebenwirkungen", "therapie", "gesundheit", "health", "schlaf",
+  "ernährung", "fitness", "training", "rücken", "allergie",
+]
+suchen.de = ["erkältung was hilft", "rückenschmerzen übungen", "besser schlafen tipps", "vitamin d winter"]
+suchen.en = ["how much sleep do adults need", "lower back pain exercises"]
+themen = ["gesundheit", "symptome", "behandlung", "arzt", "tipps", "ernährung", "health"]
+
+[[kategorie]]
+name = "wissenschaft"
+art = "fokus"
+seiten = [
+  "www.spektrum.de", "www.quarks.de", "www.scinexx.de", "www.nature.com/news",
+  "www.newscientist.com", "www.quantamagazine.org", "www.sciencedaily.com",
+]
+erkennung_domains = [
+  "spektrum.de", "quarks.de", "scinexx.de", "nature.com", "science.org", "newscientist.com",
+  "quantamagazine.org", "sciencedaily.com", "phys.org", "arxiv.org", "nasa.gov", "esa.int",
+  "mpg.de", "helmholtz.de", "planet-wissen.de", "geo.de", "nationalgeographic.com",
+]
+erkennung_woerter = [
+  "wissenschaft", "science", "forschung", "research", "studie", "study", "physik", "physics",
+  "chemie", "biologie", "biology", "astronomie", "astronomy", "weltraum", "space", "klima",
+  "climate", "evolution", "quanten*", "quantum", "mathematik", "mathematics", ]
+suchen.de = ["schwarzes loch erklärt", "wie funktioniert photosynthese", "klimawandel studie neu"]
+suchen.en = ["james webb telescope new discovery", "quantum computing explained", "how do black holes form"]
+themen = ["forschung", "studie", "wissenschaft", "science", "physik", "weltraum", "klima", "research"]
+
+[[kategorie]]
+name = "film-serien-musik"
+art = "fokus"
+seiten = [
+  "www.moviepilot.de", "www.imdb.com", "www.rottentomatoes.com", "www.serienjunkies.de",
+  "www.laut.de", "pitchfork.com", "www.discogs.com", "letterboxd.com",
+]
+erkennung_domains = [
+  "moviepilot.de", "imdb.com", "rottentomatoes.com", "serienjunkies.de", "filmstarts.de",
+  "letterboxd.com", "justwatch.com", "netflix.com", "disneyplus.com", "primevideo.com",
+  "ardmediathek.de", "arte.tv", "spotify.com", "bandcamp.com", "soundcloud.com",
+  "laut.de", "pitchfork.com", "discogs.com", "last.fm", "genius.com", "musikexpress.de",
+]
+erkennung_woerter = [
+  "film", "filme", "movie", "movies", "serie", "serien", "staffel", "season", "episode",
+  "folge", "trailer", "kino", "netflix", "album", "song", "songs", "lyrics", "songtext",
+  "konzert", "concert", "playlist", "soundtrack", "regisseur",
+]
+suchen.de = ["neue serien dezember", "beste filme 2026", "konzerte in der nähe"]
+suchen.en = ["best movies 2026", "album review", "new on netflix"]
+themen = ["film", "serie", "staffel", "trailer", "album", "kritik", "review", "musik"]
+
+[[kategorie]]
+name = "auto-mobilitaet"
+art = "fokus"
+seiten = [
+  "www.adac.de", "www.mobile.de", "www.autoscout24.de", "www.auto-motor-und-sport.de",
+  "www.autobild.de", "www.motor-talk.de", "www.electrive.net",
+]
+erkennung_domains = [
+  "adac.de", "mobile.de", "autoscout24.de", "auto-motor-und-sport.de", "autobild.de",
+  "motor-talk.de", "electrive.net", "goingelectric.de", "tesla.com", "volkswagen.de", "bmw.de",
+  "mercedes-benz.de", "audi.de", "skoda.de", "kfz-betrieb.vogel.de", "fahrrad.de", "radfahren.de",
+  "bike-discount.de", "rosebikes.de",
+]
+erkennung_woerter = [
+  "auto", "autos", "car", "cars", "kfz", "tüv", "reifen", "winterreifen", "e-auto",
+  "elektroauto", "ladesäule", "wallbox", "motorrad", "fahrrad", "e-bike", "ebike", "pedelec",
+  "führerschein", "werkstatt", "inspektion", "tankstelle", "spritpreise",
+]
+suchen.de = ["e-auto reichweite winter", "winterreifen test", "gebrauchtwagen worauf achten", "e-bike vergleich"]
+suchen.en = ["best electric car 2026", "ev winter range"]
+themen = ["auto", "test", "e-auto", "reifen", "fahrrad", "fahrbericht", "gebraucht", "motor"]
+
+[[kategorie]]
+name = "heim-garten"
+art = "alltag"
+seiten = [
+  "www.obi.de", "www.hornbach.de", "www.bauhaus.info", "www.selbst.de",
+  "www.mein-schoener-garten.de", "www.instructables.com", "www.plantura.garden",
+]
+erkennung_domains = [
+  "obi.de", "hornbach.de", "bauhaus.info", "toom.de", "hagebau.de", "selbst.de",
+  "mein-schoener-garten.de", "plantura.garden", "gartenjournal.net", "instructables.com",
+  "schoener-wohnen.de", "wohnen.de", "immobilienscout24.de", "immowelt.de",
+]
+erkennung_woerter = [
+  "garten", "pflanzen", "rasen", "balkon", "heimwerken", "renovieren", "streichen",
+  "tapezieren", "bohren", "dübel", "wohnung", "mietwohnung", "möbel", "küche", "heizung", "schimmel", "diy", "garden", "plants",
+]
+suchen.de = ["zimmerpflanzen pflegeleicht", "wand streichen anleitung", "schimmel im bad entfernen", "balkon bepflanzen winter"]
+suchen.en = ["easy houseplants low light", "diy shelf"]
+themen = ["garten", "pflanzen", "anleitung", "tipps", "wohnen", "heimwerken", "diy"]

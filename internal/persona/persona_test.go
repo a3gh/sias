@@ -8,6 +8,7 @@ import (
 )
 
 func TestRepoPersonasValid(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // keine erzeugte Basis-Persona des Nutzers
 	ps, err := LoadDir(filepath.Join("..", "..", "personas"))
 	if err != nil {
 		t.Fatal(err)

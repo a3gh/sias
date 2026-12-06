@@ -466,3 +466,14 @@ func HasExtension(dataDir, dir, id string) bool {
 	}
 	return true
 }
+
+// Languages liefert die Spracheinstellung (intl.accept_languages, z. B. „de-DE,de,en“) eines
+// Profils, leer, wenn Brave dort nichts gespeichert hat (dann gilt die Sprache des Systems).
+func Languages(dataDir, dir string) (string, error) {
+	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
+	if err != nil {
+		return "", err
+	}
+	s, _ := get(p, "intl.accept_languages").(string)
+	return s, nil
+}

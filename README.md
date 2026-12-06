@@ -29,6 +29,7 @@ go test ./...
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias blocklists [update\|check]` | Sperrlisten laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
+| `sias basis [-days 90] [-unbekannte N]` | Basis-Persona aus deinen Themen erzeugen (F-P5); `-unbekannte` zeigt nur an, welche deiner Seiten der Katalog nicht kennt |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
@@ -184,6 +185,40 @@ Fällt eine Persona später aus (Profil gelöscht), meldet der Daemon das einmal
 Pro neuer Persona einmalig: Brave beenden → `sias profile create <id>` → Brave starten, ins
 neue Profil wechseln, Erweiterung laden (oben) → Profil wieder schließen. Sprachen und
 Datenschutz-Einstellungen gleicht sias beim nächsten Beenden von Brave selbst an.
+
+## Basis-Persona (F-P5)
+
+Damit „alles außerhalb deiner Themen ist Rauschen“ keine Trennregel ist, surft die Persona
+`basis` grob in deinen eigenen Themengebieten. `sias basis` ordnet deinen Verlauf (Profil
+`Default`, 90 Tage) den 15 Kategorien des eingebetteten Katalogs zu
+(`internal/basis/katalog.toml`: Nachrichten, Softwareentwicklung, Linux, Technik, Gaming, Sport,
+Finanzen, Einkaufen, Reisen, Kochen, Gesundheit, Wissenschaft, Film/Serien/Musik, Auto, Heim &
+Garten). Die Zuordnung geht über den Host, bei neutralen Plattformen (YouTube, Reddit,
+Suchmaschinen, Wikipedia …) und unbekannten Hosts über Wörter im Seitentitel. Gezählt wird je
+Host, Tag und Kategorie einmal.
+
+**Was bleibt:** nur die Anteile der Kategorien und der Suchmaschinen (Google/Brave/DuckDuckGo). Adressen und Titel werden im Speicher
+eingeordnet und verworfen (F-K2). Die Seiten, Suchen und Themen der Persona stammen
+ausschließlich aus dem Katalog, gleiche Kategorien ergeben immer dieselben Seitenlisten. Der Katalog
+enthält nichts für Erwachsene (`erwachsen = 0`), und `sias blocklists check` prüft ihn ganz.
+
+**Aufbau:** die stärksten Kategorien (ab 4 %, höchstens 6) mit Gewichten nach deinen Anteilen
+(0,06–0,35), dazu 8 % Abschweifung. Sprachen und `Accept-Language` wie in deinem Profil
+(`intl.accept_languages`), weil die Persona dir gleichen soll. Die Datei liegt in
+`~/.local/state/sias/basis.toml` (nicht im Repo, nur für dich lesbar). Gelesen wird sie von
+allen Befehlen, die Personas laden. Der Daemon erzeugt sie bei der wöchentlichen
+Neukalibrierung neu, wenn es sie gibt.
+
+```sh
+sias basis                           # erzeugen, zeigt Abdeckung und Anteile
+# Brave beenden → sias profile create basis → im Profil „Alltag“ die Erweiterung laden
+sias persona mix jonas=3 basis=2
+```
+
+**Abdeckung:** Nicht jede Seite passt in eine Kategorie (Werkzeuge, Webmail, Nischen). Die
+Anteile beziehen sich nur auf die zugeordneten Einheiten. `sias basis -unbekannte 30` zeigt im
+eigenen Terminal, welche häufigen Seiten der Katalog nicht kennt. Dann lässt sich der Katalog
+um passende Wörter oder Kategorien ergänzen. Nichts davon wird gespeichert.
 
 ## Sitzungsthema und Blättern
 

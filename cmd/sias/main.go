@@ -11,11 +11,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"sias/internal/basis"
 	"sias/internal/brave"
 	"sias/internal/bridge"
 	"sias/internal/budget"
@@ -53,6 +55,10 @@ Personas & Brave:
   sias profile create <id>    Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein)
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
+  sias basis [-days N] [-unbekannte N]
+                              Basis-Persona aus deinen Themen erzeugen (nur Kategorie-Anteile
+                              aus dem Verlauf; Seiten aus dem Katalog; danach wöchentlich neu);
+                              -unbekannte zeigt nur, welche Seiten der Katalog nicht kennt
 
 Dienst (P1):
   sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
@@ -110,6 +116,8 @@ func main() {
 		err = cmdProfile(args)
 	case "calibrate":
 		err = cmdCalibrate(args)
+	case "basis":
+		err = cmdBasis(args)
 	case "probe":
 		err = cmdProbe(args)
 	case "bridge":
@@ -208,6 +216,9 @@ func cmdBlocklists(args []string) error {
 		}
 		if _, ok := safety.Age(dir); !ok {
 			return fmt.Errorf("Sperrlisten fehlen in %s – erst: sias blocklists update", dir)
+		}
+		if k, err := basis.LoadKatalog(); err == nil {
+			ps = append(ps, basis.KatalogPersona(k)) // ganzer Katalog, nicht nur die gewählten Kategorien
 		}
 		hits, hosts, entries, err := safety.CheckPersonas(ps, dir)
 		if err != nil {
@@ -446,6 +457,63 @@ func printProfileDiffs(verbose bool) {
 			fmt.Printf("  %s: %s\n", dir, d)
 		}
 	}
+}
+
+func cmdBasis(args []string) error {
+	fs := flag.NewFlagSet("basis", flag.ExitOnError)
+	days := fs.Int("days", 90, "Zeitraum in Tagen")
+	unbekannte := fs.Int("unbekannte", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
+	_ = fs.Parse(args)
+
+	if *unbekannte > 0 {
+		k, err := basis.LoadKatalog()
+		if err != nil {
+			return err
+		}
+		dd, err := brave.UserDataDir()
+		if err != nil {
+			return err
+		}
+		hosts, tage, err := basis.Unbekannte(k, filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -*days), *unbekannte)
+		if err != nil {
+			return err
+		}
+		fmt.Println("Häufigste Seiten ohne Kategorie (Tage mit Besuch) – nur hier angezeigt, nicht gespeichert:")
+		for i, h := range hosts {
+			fmt.Printf("  %4d  %s\n", tage[i], h)
+		}
+		return nil
+	}
+
+	p, in, path, err := daemon.RegenerateBasis(*days)
+	if in.Einheiten > 0 {
+		fmt.Printf("Verlauf der letzten %d Tage: %d Einheiten (Seite × Tag), %.0f %% einer Kategorie zugeordnet.\n",
+			*days, in.Einheiten, 100*in.Abdeckung())
+		type kv struct {
+			k string
+			v float64
+		}
+		var xs []kv
+		for k, v := range in.Anteile {
+			xs = append(xs, kv{k, v})
+		}
+		sort.Slice(xs, func(i, j int) bool { return xs[i].v > xs[j].v || xs[i].v == xs[j].v && xs[i].k < xs[j].k })
+		for _, x := range xs {
+			fmt.Printf("  %-22s %5.1f %%\n", x.k, 100*x.v)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("\nBasis-Persona %q (Profil %q):\n", p.Persona.ID, p.Persona.Profil)
+	for _, b := range p.Bereiche {
+		fmt.Printf("  %-22s %-12s Gewicht %.2f\n", b.Name, b.Art, b.Gewicht)
+	}
+	fmt.Printf("  Sprachen %s · Suchmaschinen %v\n", p.Persona.AcceptLanguage, p.Persona.Suchmaschinen)
+	fmt.Println("\nGespeichert (nur Kategorien, keine Adressen aus deinem Verlauf):", path)
+	fmt.Printf("Einmalig: Brave beenden → sias profile create %s → Erweiterung im Profil %q laden.\n", p.Persona.ID, p.Persona.Profil)
+	fmt.Printf("Dann in die Mischung aufnehmen, z. B.: sias persona mix jonas=3 %s=2\n", p.Persona.ID)
+	return nil
 }
 
 func cmdCalibrate(args []string) error {

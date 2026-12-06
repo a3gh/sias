@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"sias/internal/state"
 )
 
 type Meta struct {
@@ -89,7 +91,18 @@ func Load(path string) (*Persona, error) {
 	return &p, nil
 }
 
-// LoadDir lädt alle *.toml eines Verzeichnisses, sortiert nach ID.
+// GeneratedFile ist die von 'sias basis' erzeugte Basis-Persona (F-P5). Sie liegt im
+// Zustandsverzeichnis, nicht im Repo, weil sie aus deinen Themen entsteht.
+func GeneratedFile() (string, error) {
+	d, err := state.Dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "basis.toml"), nil
+}
+
+// LoadDir lädt alle *.toml eines Verzeichnisses und, falls vorhanden, die erzeugte
+// Basis-Persona (GeneratedFile), sortiert nach ID.
 func LoadDir(dir string) ([]*Persona, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.toml"))
 	if err != nil {
@@ -97,6 +110,11 @@ func LoadDir(dir string) ([]*Persona, error) {
 	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("keine Persona-Dateien in %s", dir)
+	}
+	if g, err := GeneratedFile(); err == nil {
+		if _, err := os.Stat(g); err == nil {
+			files = append(files, g)
+		}
 	}
 	var out []*Persona
 	for _, f := range files {

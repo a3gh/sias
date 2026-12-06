@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"sias/internal/activity"
+	"sias/internal/basis"
 	"sias/internal/brave"
 	"sias/internal/budget"
 	"sias/internal/calibrate"
@@ -103,6 +104,45 @@ func Recalibrate() (calibrate.Stats, error) {
 	}
 	st := calibrate.Compute(vs)
 	return st, SaveCalibration(st)
+}
+
+// RegenerateBasis erzeugt die Basis-Persona (F-P5) aus den Themen deines Profils (Default) der
+// letzten days Tage neu und schreibt sie nach persona.GeneratedFile. Aus dem Verlauf bleiben nur
+// Anteile; zurückgegeben werden sie zur Anzeige.
+func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, error) {
+	var in basis.Interessen
+	k, err := basis.LoadKatalog()
+	if err != nil {
+		return nil, in, "", err
+	}
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return nil, in, "", err
+	}
+	in, err = basis.Read(k, filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -days))
+	if err != nil {
+		return nil, in, "", err
+	}
+	langs, _ := brave.Languages(dd, "Default")
+	p, err := basis.Build(k, in, langs)
+	if err != nil {
+		return nil, in, "", err
+	}
+	path, err := persona.GeneratedFile()
+	if err != nil {
+		return nil, in, "", err
+	}
+	return p, in, path, basis.Write(p, path, in)
+}
+
+// basisEnabled: Die Basis-Persona wird nur neu erzeugt, wenn du sie mit 'sias basis' angelegt hast.
+func basisEnabled() bool {
+	path, err := persona.GeneratedFile()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(path)
+	return err == nil
 }
 
 // SaveCalibration speichert die Verteilungen (nur Statistik, keine URLs).
@@ -219,6 +259,11 @@ func Run(ctx context.Context, c Config) error {
 			} else if nm, err := schedule.FromStats(nc); err == nil {
 				cal, model, mix = nc, nm, drive.MixFromStats(nc)
 				vlog("Neu kalibriert")
+			}
+			if basisEnabled() {
+				if _, _, _, err := RegenerateBasis(90); err != nil {
+					logf("Basis-Persona nicht neu erzeugt: %v", err)
+				}
 			}
 		}
 		writeStatus("wartet", now)

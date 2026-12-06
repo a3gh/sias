@@ -81,44 +81,74 @@ func toChrome(t time.Time) int64 { return t.UnixMicro() + chromeToUnixUS }
 // ReadHistory liest Besuche aus der History-Datei eines Profils. Die Datei wird vorher in ein
 // privates Verzeichnis unter $XDG_RUNTIME_DIR (tmpfs) kopiert, weil Brave sie sperrt.
 func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
+	var out []Visit
+	err := withHistory(profileDir, func(db *sql.DB) error {
+		// Nur die Tabelle visits — keine URLs, keine Titel.
+		rows, err := db.Query(`SELECT visit_time, visit_duration, transition FROM visits WHERE visit_time >= ? ORDER BY visit_time`, toChrome(since))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var t, d, tr int64
+			if err := rows.Scan(&t, &d, &tr); err != nil {
+				return err
+			}
+			u := uint32(tr)
+			if !keepVisit(u) {
+				continue
+			}
+			out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF)})
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// ScanVisits ruft fn für jeden eigenen Besuch seit since mit Adresse und Seitentitel auf
+// (Basis-Persona, F-P5). Adressen und Titel verlassen diese Funktion nur in fn; der Aufrufer
+// darf daraus nur Verteilungen behalten (F-K2).
+func ScanVisits(profileDir string, since time.Time, fn func(t time.Time, rawURL, title string)) error {
+	return withHistory(profileDir, func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT v.visit_time, v.transition, u.url, u.title FROM visits v JOIN urls u ON u.id = v.url WHERE v.visit_time >= ?`, toChrome(since))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var t, tr int64
+			var raw, title sql.NullString
+			if err := rows.Scan(&t, &tr, &raw, &title); err != nil {
+				return err
+			}
+			if !keepVisit(uint32(tr)) {
+				continue
+			}
+			fn(fromChrome(t).Local(), raw.String, title.String)
+		}
+		return rows.Err()
+	})
+}
+
+// withHistory kopiert die History-Datei in ein privates Verzeichnis unter $XDG_RUNTIME_DIR
+// (tmpfs), öffnet die Kopie nur lesend und löscht sie danach wieder.
+func withHistory(profileDir string, fn func(*sql.DB) error) error {
 	src := filepath.Join(profileDir, "History")
-	tmpBase := os.Getenv("XDG_RUNTIME_DIR")
-	tmp, err := os.MkdirTemp(tmpBase, "sias-cal-")
+	tmp, err := os.MkdirTemp(os.Getenv("XDG_RUNTIME_DIR"), "sias-cal-")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer os.RemoveAll(tmp)
 	dst := filepath.Join(tmp, "History")
 	if err := copyFile(src, dst); err != nil {
-		return nil, fmt.Errorf("History kopieren: %w", err)
+		return fmt.Errorf("History kopieren: %w", err)
 	}
-
 	db, err := sql.Open("sqlite", "file:"+dst+"?mode=ro")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer db.Close()
-
-	sinceUS := toChrome(since)
-	// Nur die Tabelle visits — keine URLs, keine Titel.
-	rows, err := db.Query(`SELECT visit_time, visit_duration, transition FROM visits WHERE visit_time >= ? ORDER BY visit_time`, sinceUS)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Visit
-	for rows.Next() {
-		var t, d, tr int64
-		if err := rows.Scan(&t, &d, &tr); err != nil {
-			return nil, err
-		}
-		u := uint32(tr)
-		if !keepVisit(u) {
-			continue
-		}
-		out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF)})
-	}
-	return out, rows.Err()
+	return fn(db)
 }
 
 // keepVisit: nur eigene Navigationen zählen. Weiterleitungsziele (Redirect-Bit ohne
