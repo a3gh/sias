@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 6; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 8; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 

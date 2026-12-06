@@ -139,8 +139,11 @@ Der Name lehnt sich lose an den Schwerpunkt der Persona an, damit du ohne Hilfsm
 - **Brave läuft nicht:** Wenn du Brave beendest, endet auch das Rauschen. Im autonomen Modus muss sias Brave selbst starten, ohne auffällige Kommandozeile, und so, dass dein späterer Start ganz normal dein Profil öffnet.
 - **Beendest du Brave** (`Strg+Shift+Q`), wird das als normales Ereignis behandelt, ohne Fehlermeldung und ohne sofortigen Neustart.
 
-- **Verdeckte Fenster:** Chromium drosselt Fenster, die minimiert/verdeckt sind (Timer, Rendering, ggf. Lazy-Loading) — das würde das Lademuster verändern. Zu prüfen: Scratchpad vs. eigener Workspace vs. virtueller Monitor per `xrandr --setmonitor` (Fenster gilt als sichtbar, liegt aber außerhalb deines Bildschirms). Der Brave-Schalter gegen Drosselung wäre in der Kommandozeile sichtbar und scheidet aus.
+- **Verdeckte Fenster:** Chromium drosselt Fenster, die minimiert/verdeckt sind (Timer, Rendering, ggf. Lazy-Loading) — das würde das Lademuster verändern. Der Brave-Schalter gegen Drosselung wäre in der Kommandozeile sichtbar und scheidet aus.
+  **Ergebnis P0 (06.12.2026):** Im i3-Scratchpad meldet die Seite `visibilityState: hidden` → gedrosselt. Auf einem virtuellen Monitor rechts neben dem echten (`xrandr --fb` + `xrandr --setmonitor sias-virt 1366/1x768/1+1920+0 none`, i3-Workspace „sias“) meldet sie `visible`. Die Maus bleibt auf dem echten Bildschirm (Zeiger ist auf CRTC-Flächen begrenzt). → `sias drive -virt`. Offen: Monitor beim Anmelden automatisch anlegen.
+- **Fenster schließen:** Brave ignoriert `WM_DELETE_WINDOW` von i3 für diese Fenster. Aufräumen geht nur über die Erweiterung (`chrome.windows.remove`). Ohne `--new-window` landet die Park-Seite als Tab in einem offenen Fenster des Profils und holt es nach vorn (Fokusverlust).
 - **Steuerung S2:** Fernsteuerung über `--remote-debugging-port` am echten Browser ist verboten — der Port wäre für jeden Trojaner ein Generalschlüssel zu deinen Sitzungen. Stattdessen: eigene Erweiterung + Native Messaging zum Daemon. Klärung, ob die `chrome.debugger`-API (echte Eingabeereignisse) ohne sichtbaren Warnbalken nutzbar ist.
+  **Ergebnis P0 (06.12.2026): nein.** Eingaben über `Input.dispatchMouseEvent` sind zwar `isTrusted: true`, aber Brave zeigt den Balken „… started debugging this browser“ in **allen** Fenstern, auch in denen deines Profils, und er bleibt nach dem Abhängen noch eine Weile stehen. Im Rausch-Fenster kostet er 56 px Seitenhöhe. → `chrome.debugger` scheidet aus. Eingaben laufen über Content-Scripts (`isTrusted: false`, für Seiten erkennbar). Echte Eingaben wären nur über X (XTest mit eigenem Zeiger, MPX) möglich – Prüfung in P1.
 - **Brave-Spezifika:** Shields-Einstellungen, Filterlisten, Fingerprint-Randomisierung („Farbling“), Brave-eigene Hintergrunddienste müssen im Rausch-Profil identisch zu deinem sein, sonst unterscheidet sich das Ladeverhalten.
 
 ---
@@ -363,7 +366,7 @@ ARM64-Build für einen späteren Pi (`GOARCH=arm64 go build`).
 
 Rollenverteilung der Steuerung:
 - **S1-Testaufbau (P0) und Validierung:** chromedp über `--remote-debugging-pipe` an einer separaten Brave-Instanz.
-- **S2-Betrieb:** Erweiterung im Rausch-Profil + Native Messaging zum Go-Daemon. Ein Debugging-Port am echten Brave bleibt ausgeschlossen (3.3). Falls P0 zeigt, dass die Erweiterung über `chrome.debugger` CDP-Befehle absetzen kann, wird dieselbe CDP-Befehlsschicht (`cdproto`-Typen aus dem chromedp-Projekt) wiederverwendet.
+- **S2-Betrieb:** Erweiterung im Rausch-Profil + Native Messaging zum Go-Daemon. Ein Debugging-Port am echten Brave bleibt ausgeschlossen (3.3). `chrome.debugger` scheidet aus (sichtbarer Balken in allen Fenstern, siehe 3.3).
 
 Geplante Bausteine: `chromedp`/`cdproto`, `modernc.org/sqlite` (Brave-History lesen, ohne CGO),
 `BurntSushi/toml` (Konfiguration, Personas), `jezek/xgb` (X11-Leerlauf, Fenster), `cobra` oder
