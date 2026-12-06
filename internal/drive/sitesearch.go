@@ -116,3 +116,27 @@ func variantOf(a, b string) bool {
 	}
 	return core(ua) == core(ub)
 }
+
+// navWeight dämpft Links, denen Menschen selten folgen: Startseite der Website (Logo, „Home“)
+// und „nach oben“ (ein übergeordneter Pfad der aktuellen Seite, z. B. zurück zum Subreddit).
+// Videos auf YouTube werden bevorzugt.
+func navWeight(href, cur string) float64 {
+	u, err1 := url.Parse(href)
+	c, err2 := url.Parse(cur)
+	if err1 != nil || err2 != nil {
+		return 1
+	}
+	p := strings.Trim(u.Path, "/")
+	if u.Hostname() == c.Hostname() {
+		if p == "" && u.RawQuery == "" {
+			return 0.15
+		}
+		if cp := strings.Trim(c.Path, "/"); p != "" && strings.HasPrefix(cp, p+"/") && u.RawQuery == "" {
+			return 0.3
+		}
+	}
+	if h := u.Hostname(); (h == "www.youtube.com" || h == "youtube.com") && p == "watch" {
+		return 3
+	}
+	return 1
+}

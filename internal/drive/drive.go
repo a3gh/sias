@@ -427,7 +427,32 @@ type pageInfo struct {
 
 type link struct{ Href, Text, Rel string }
 
+// page liest die aktuelle Seite. Seiten wie YouTube laden ihre Inhalte nach: Gibt es kaum
+// Inhaltslinks, liest sias nach einer kurzen Pause noch einmal.
 func (s *session) page() (pageInfo, error) {
+	pi, err := s.readPage()
+	if err != nil || contentLinks(pi) >= 5 {
+		return pi, err
+	}
+	time.Sleep(time.Duration(2000+s.rng.IntN(1500)) * time.Millisecond)
+	if p2, err := s.readPage(); err == nil {
+		return p2, nil
+	}
+	return pi, nil
+}
+
+// contentLinks zählt Links mit längerem Text (Artikel-, Thread-, Videotitel).
+func contentLinks(pi pageInfo) int {
+	n := 0
+	for _, l := range pi.Links {
+		if len(l.Text) > 15 {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *session) readPage() (pageInfo, error) {
 	lr, err := s.srv.Call("links", map[string]any{"tabId": s.tab}, 20*time.Second)
 	if err != nil {
 		return pageInfo{}, err
@@ -801,6 +826,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 				w += t.w
 			}
 		}
+		w *= navWeight(l.Href, pg.URL)
 		cs = append(cs, cand{l.Href, w})
 		total += w
 	}

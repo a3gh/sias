@@ -63,3 +63,21 @@ func TestVariantOf(t *testing.T) {
 		}
 	}
 }
+
+func TestNavWeight(t *testing.T) {
+	cases := []struct {
+		href, cur string
+		want      float64
+	}{
+		{"https://www.youtube.com/", "https://www.youtube.com/results?search_query=x", 0.15},
+		{"https://www.youtube.com/watch?v=1", "https://www.youtube.com/results?search_query=x", 3},
+		{"https://www.reddit.com/r/pcgaming/", "https://www.reddit.com/r/pcgaming/comments/1/x/", 0.3},
+		{"https://www.reddit.com/r/pcgaming/comments/2/y/", "https://www.reddit.com/r/pcgaming/", 1},
+		{"https://other.example/", "https://www.reddit.com/r/pcgaming/", 1},
+	}
+	for _, c := range cases {
+		if got := navWeight(c.href, c.cur); got != c.want {
+			t.Errorf("%s von %s: %v, erwartet %v", c.href, c.cur, got, c.want)
+		}
+	}
+}
