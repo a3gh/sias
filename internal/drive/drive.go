@@ -55,10 +55,13 @@ type Mix struct {
 	Back   float64 // zurück
 	// StartSearch: Anteil der Sitzungen, die mit einer Suche statt einer Startseite beginnen.
 	StartSearch float64
+	// Omnibox: Anteil der Suchen über die Adressleiste (Ergebnisseite direkt, ohne Tippen im
+	// Suchfeld der Seite und damit ohne Vorschlags-Anfragen); der Rest tippt im Seitenformular.
+	Omnibox float64
 }
 
 // DefaultMix gilt ohne Kalibrierung.
-var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25}
+var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5}
 
 // MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
 // (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
@@ -70,6 +73,9 @@ func MixFromStats(st calibrate.Stats) Mix {
 	u := st.Uebergaenge
 	m.Search = clamp(u["formular"]+u["suche_adressleiste"], 0.02, 0.15)
 	m.Entry = clamp(u["getippt"]+u["lesezeichen"], 0.04, 0.2)
+	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
+		m.Omnibox = clamp(u["suche_adressleiste"]/t, 0.1, 0.9)
+	}
 	return m
 }
 
@@ -190,6 +196,13 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if startSearch {
 		if m := s.pickEngine(); m != "" {
 			first = "https://" + m + "/"
+			if s.rng.Float64() < o.Mix.Omnibox {
+				if q := s.pickQuery(); q != "" {
+					first = OmniboxURL(m, q)
+					startSearch = false // Ergebnisseite direkt, nichts zu tippen
+					s.searches++
+				}
+			}
 		} else {
 			startSearch = false
 		}
@@ -426,9 +439,18 @@ func (s *session) follow(pg pageInfo) {
 	s.entry()
 }
 
-// search öffnet eine Suchmaschine der Persona und tippt eine Anfrage.
+// search sucht bei einer Suchmaschine der Persona: über die Adressleiste (Ergebnisseite direkt)
+// oder getippt im Suchfeld der Seite – im Verhältnis aus deiner Kalibrierung.
 func (s *session) search(ctx context.Context) {
 	m := s.pickEngine()
+	if m != "" && s.rng.Float64() < s.o.Mix.Omnibox {
+		if q := s.pickQuery(); q != "" && s.navigate(OmniboxURL(m, q)) {
+			s.searches++
+			s.depth = 0
+			s.o.Trace("    Adressleiste: %q bei %s", q, m)
+			return
+		}
+	}
 	if m == "" || !s.navigate("https://"+m+"/") {
 		s.entry()
 		return
@@ -478,6 +500,22 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 		}
 		s.navigate("https://" + host + path + url.QueryEscape(q))
 	}
+}
+
+// OmniboxURL bildet die Adresse, die Brave bei einer Suche aus der Adressleiste aufruft
+// (Suchvorlagen aus Brave; Vorschläge in der Adressleiste sind wie in deinem Profil aus).
+// Google: q, oq, sourceid, ie in dieser Reihenfolge – so auch in deinem Verlauf.
+func OmniboxURL(engine, q string) string {
+	e := url.QueryEscape(q)
+	switch engine {
+	case "www.google.com":
+		return "https://www.google.com/search?q=" + e + "&oq=" + e + "&sourceid=chrome&ie=UTF-8"
+	case "search.brave.com":
+		return "https://search.brave.com/search?q=" + e + "&source=desktop"
+	case "duckduckgo.com":
+		return "https://duckduckgo.com/?q=" + e + "&t=brave"
+	}
+	return "https://" + engine + "/search?q=" + e
 }
 
 func (s *session) checkStop(ctx context.Context) error {

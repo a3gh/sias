@@ -48,3 +48,21 @@ func TestChromeTime(t *testing.T) {
 		t.Fatalf("Jahr %d, erwartet 2012", y)
 	}
 }
+
+func TestKeepVisit(t *testing.T) {
+	for _, c := range []struct {
+		tr   uint32
+		keep bool
+	}{
+		{0x30000000 | tLink, true},          // normaler Link
+		{0x70000000 | tGenerated, true},     // Adressleisten-Suche (Brave: Client-Redirect mit Kettenanfang)
+		{0x70000000 | tLink, false},         // JS-/Meta-Weiterleitung
+		{0xA0000000 | tTyped, false},        // Ziel einer Server-Weiterleitung
+		{0x60000000 | tGenerated, false},    // Weiterleitungsziel ohne Kettenanfang
+		{0x30000000 | tAutoSubframe, false}, // Frame
+	} {
+		if keepVisit(c.tr) != c.keep {
+			t.Errorf("%#x: erwartet %v", c.tr, c.keep)
+		}
+	}
+}

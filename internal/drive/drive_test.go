@@ -91,3 +91,23 @@ func TestMixFromStats(t *testing.T) {
 		t.Fatalf("Obergrenze greift nicht: %+v", m)
 	}
 }
+
+func TestOmnibox(t *testing.T) {
+	m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.02, "suche_adressleiste": 0.06}})
+	if m.Omnibox != 0.75 {
+		t.Fatalf("Anteil Adressleiste %v", m.Omnibox)
+	}
+	if DefaultMix.Omnibox != 0.5 {
+		t.Fatal("Standard")
+	}
+	if u := OmniboxURL("www.google.com", "krunker settings"); u != "https://www.google.com/search?q=krunker+settings&oq=krunker+settings&sourceid=chrome&ie=UTF-8" {
+		t.Fatal(u)
+	}
+	_, f, _ := setup(t)
+	for _, e := range []string{"www.google.com", "search.brave.com", "duckduckgo.com"} {
+		if u := OmniboxURL(e, "beste browsergames ohne download"); f.CheckURL(u) != nil {
+			t.Errorf("Safety sperrt %s: %v", u, f.CheckURL(u))
+		}
+	}
+}
+

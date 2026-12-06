@@ -36,6 +36,7 @@ const (
 	tKeyword        = 9
 	tKeywordGen     = 10
 
+	qualChainStart     = 0x10000000
 	qualClientRedirect = 0x40000000
 	qualServerRedirect = 0x80000000
 )
@@ -112,16 +113,34 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 			return nil, err
 		}
 		u := uint32(tr)
-		core := int(u & 0xFF)
-		if core == tAutoSubframe || core == tManualSubframe {
+		if !keepVisit(u) {
 			continue
 		}
-		if u&(qualClientRedirect|qualServerRedirect) != 0 {
-			continue // Weiterleitungen sind keine eigenen Navigationen
-		}
-		out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: core})
+		out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF)})
 	}
 	return out, rows.Err()
+}
+
+// keepVisit: nur eigene Navigationen zählen. Weiterleitungsziele (Redirect-Bit ohne
+// Kettenanfang) und automatische Weiterleitungen über Links/Meta-Refresh fallen weg. Brave markiert
+// Suchen aus der Adressleiste (GENERATED) zusätzlich als Client-Redirect mit Kettenanfang – die
+// zählen, sonst fehlte dieser Suchweg in der Kalibrierung ganz.
+func keepVisit(u uint32) bool {
+	core := int(u & 0xFF)
+	if core == tAutoSubframe || core == tManualSubframe {
+		return false
+	}
+	if u&(qualClientRedirect|qualServerRedirect) == 0 {
+		return true
+	}
+	if u&qualChainStart == 0 {
+		return false
+	}
+	switch core {
+	case tTyped, tAutoBookmark, tGenerated, tKeyword, tKeywordGen, tFormSubmit:
+		return true
+	}
+	return false
 }
 
 // Compute berechnet die Verteilungen aus sortierten Besuchen.

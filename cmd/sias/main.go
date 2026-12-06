@@ -599,7 +599,8 @@ func cmdDrive(args []string) error {
 	steps := fs.Int("steps", 8, "Anzahl Seiten (0 = nur -minutes)")
 	minutes := fs.Float64("minutes", 0, "Sitzungsdauer in Minuten (statt bzw. zusätzlich zu -steps)")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
-	search := fs.Bool("search", false, "Sitzung immer mit getippter Suche beginnen (Test)")
+	search := fs.Bool("search", false, "Sitzung immer mit einer Suche beginnen (Test)")
+	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
@@ -662,6 +663,13 @@ func cmdDrive(args []string) error {
 	if *search {
 		mix.StartSearch = 1
 	}
+	switch *omnibox {
+	case "an":
+		mix.Omnibox = 1
+	case "aus":
+		mix.Omnibox = 0
+	}
+	fmt.Printf("Suchen: %.0f %% über die Adressleiste\n", mix.Omnibox*100)
 	logf := func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) }
 	if *virt {
 		made, err := wm.SetupVirt()

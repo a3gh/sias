@@ -28,7 +28,7 @@ go test ./...
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
-| `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
+| `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
 | `sias virt setup\|remove` | Virtuellen Monitor `sias-virt` mit Workspace `sias` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
@@ -161,9 +161,17 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
 
 Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
 
-## Tippen
+## Suchen und Tippen
 
-Suchanfragen werden auf der Startseite der Suchmaschine Zeichen für Zeichen getippt
+Zwei Suchwege im Verhältnis aus deiner Kalibrierung (bei dir etwa 44 : 56):
+
+- **Adressleiste:** Ergebnisseite direkt, in der Form, die Brave aus der Adressleiste aufruft
+  (Google: `q, oq, sourceid=chrome, ie=UTF-8` wie in deinem Verlauf; Brave Search
+  `&source=desktop`; DuckDuckGo `&t=brave`). Keine Vorschlags-Anfragen – wie bei dir, denn du
+  hast Vorschläge in der Adressleiste aus (wird ins Rausch-Profil übernommen).
+- **Suchfeld der Seite:** siehe unten.
+
+Suchanfragen im Suchfeld werden auf der Startseite der Suchmaschine Zeichen für Zeichen getippt
 (`internal/typing`: Log-Normal-Abstände, Pausen an Wortgrenzen, QWERTZ-Tippfehler mit
 Rücktaste). Jedes Zeichen löst `keydown`/`input`/`keyup` aus, damit die Suchmaschine
 Vorschläge abruft. Die Ereignisse stammen aus einem Content-Script (`isTrusted: false`).
