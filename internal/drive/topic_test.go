@@ -96,13 +96,25 @@ func TestNextPage(t *testing.T) {
 			{"https://shamela.example/book/5/11", " التالي ", ""},
 		}}, "https://shamela.example/book/5/11"},
 		{"param", pageInfo{Page: safety.Page{URL: "https://forum.example/viewtopic?t=4&page=3"}, Links: []link{
-			{"https://forum.example/viewtopic?page=4&t=4", "4", ""},
-		}}, "https://forum.example/viewtopic?page=4&t=4"},
+			{"https://forum.example/viewtopic?t=4&page=4#p1", "4", ""},
+		}}, "https://forum.example/viewtopic?t=4&page=4#p1"},
 		{"pfad", pageInfo{Page: safety.Page{URL: "https://blog.example/page/2/"}, Links: []link{
 			{"https://blog.example/page/3/", "3", ""},
 		}}, "https://blog.example/page/3/"},
 		{"fremder host", pageInfo{Page: safety.Page{URL: "https://a.example/x"}, Links: []link{
 			{"https://b.example/x?page=2", "Next", "next"},
+		}}, ""},
+		{"kalender-pfad", pageInfo{Page: safety.Page{URL: "https://stadt.example/kalender/2026/12"}, Links: []link{
+			{"https://stadt.example/kalender/2027/01", "›", "next"},
+		}}, ""},
+		{"datum-pfad", pageInfo{Page: safety.Page{URL: "https://verein.example/2026/12/"}, Links: []link{
+			{"https://verein.example/2027/1/", "Weiter", ""},
+		}}, ""},
+		{"ziel-kalender", pageInfo{Page: safety.Page{URL: "https://club.example/news"}, Links: []link{
+			{"https://club.example/events?month=1", "Next", ""},
+		}}, ""},
+		{"letzte-seite", pageInfo{Page: safety.Page{URL: "https://forum.example/t/9"}, Links: []link{
+			{"https://forum.example/t/9?page=50", "»", ""},
 		}}, ""},
 		{"keine", pageInfo{Page: safety.Page{URL: "https://a.example/x"}, Links: []link{
 			{"https://a.example/y", "Mehr lesen", ""},
@@ -118,6 +130,10 @@ func TestNextPage(t *testing.T) {
 func TestSuccessor(t *testing.T) {
 	u, _ := url.Parse("https://x.example/thread/7/page-4")
 	if got := successor(u); got != "https://x.example/thread/7/page-5" {
+		t.Fatal(got)
+	}
+	u, _ = url.Parse("https://x.example/v?t=4&page=3#a")
+	if got := successor(u); got != canon("https://x.example/v?t=4&page=4") {
 		t.Fatal(got)
 	}
 }

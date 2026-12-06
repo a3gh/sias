@@ -25,7 +25,7 @@ var nextTexts = map[string]bool{
 	"weiter": true, "nächste": true, "nächste seite": true, "vor": true, "vorwärts": true,
 	"next": true, "next page": true, "next »": true, "next ›": true, "older posts": true, "older": true,
 	"التالي": true, "الصفحة التالية": true, "التالية": true, "التالى": true,
-	"›": true, "»": true, "→": true, ">": true, ">>": true,
+	"›": true, "→": true, ">": true, // „»“/„>>“ heißt in vielen Seitenleisten „letzte Seite“
 }
 
 var (
@@ -39,12 +39,12 @@ var (
 // Seitenzahl in Parameter oder Pfad genau um eins erhöht. Nur Links auf demselben Host.
 func nextPage(pg pageInfo) string {
 	cur, err := url.Parse(pg.URL)
-	if err != nil {
+	if err != nil || calendarLike(cur) {
 		return ""
 	}
 	sameHost := func(h string) bool {
 		u, err := url.Parse(h)
-		return err == nil && u.Hostname() == cur.Hostname() && strip(h) != strip(pg.URL)
+		return err == nil && u.Hostname() == cur.Hostname() && strip(h) != strip(pg.URL) && !calendarLike(u)
 	}
 	for _, l := range pg.Links {
 		if sameHost(l.Href) && hasRel(l.Rel, "next") {
@@ -65,7 +65,7 @@ func nextPage(pg pageInfo) string {
 	}
 	if want := successor(cur); want != "" {
 		for _, l := range pg.Links {
-			if sameHost(l.Href) && strip(l.Href) == want {
+			if sameHost(l.Href) && canon(l.Href) == want {
 				return l.Href
 			}
 		}
@@ -73,7 +73,7 @@ func nextPage(pg pageInfo) string {
 	return ""
 }
 
-// successor: Adresse der Folgeseite nach Seitenzahl (ohne Fragment), oder "".
+// successor: Adresse der Folgeseite nach Seitenzahl in der Form von canon, oder "".
 func successor(u *url.URL) string {
 	q := u.Query()
 	for _, k := range pageParams {
@@ -85,8 +85,7 @@ func successor(u *url.URL) string {
 			q.Set(k, strconv.Itoa(n+1))
 			v := *u
 			v.RawQuery = q.Encode()
-			v.Fragment = ""
-			return v.String()
+			return canon(v.String())
 		}
 	}
 	// Erste Seite ohne Zahl: Folgeseite trägt page=2 bzw. /page/2.
@@ -98,11 +97,45 @@ func successor(u *url.URL) string {
 			if strings.HasSuffix(u.Path, "/") {
 				v.Path += "/"
 			}
-			v.Fragment = ""
-			return v.String()
+			return canon(v.String())
 		}
 	}
 	return ""
+}
+
+// canon: Adresse ohne Fragment, Parameter sortiert – Seiten verlinken Parameter in beliebiger
+// Reihenfolge.
+func canon(h string) string {
+	u, err := url.Parse(h)
+	if err != nil {
+		return h
+	}
+	u.Fragment = ""
+	u.RawFragment = ""
+	u.RawQuery = u.Query().Encode()
+	return u.String()
+}
+
+// Kalender und Terminlisten: „weiter“ führt dort endlos in die Zukunft (F-D10).
+var (
+	calendarWords = []string{"calendar", "kalender", "termine", "events", "veranstaltungen", "agenda"}
+	datePathRe    = regexp.MustCompile(`/(19|20)\d\d/(0?[1-9]|1[0-2])(/|$)`)
+)
+
+func calendarLike(u *url.URL) bool {
+	lp := strings.ToLower(u.Path)
+	for _, w := range calendarWords {
+		if strings.Contains(lp, w) {
+			return true
+		}
+	}
+	for k := range u.Query() {
+		switch strings.ToLower(k) {
+		case "date", "datum", "month", "monat", "year", "jahr", "day", "week", "woche":
+			return true
+		}
+	}
+	return datePathRe.MatchString(lp)
 }
 
 // runLength: Länge eines Blätter-Laufs, geometrisch mit Mittel mean, mindestens 1.

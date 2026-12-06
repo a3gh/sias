@@ -173,7 +173,9 @@ stark wie die der übrigen Bereiche.
 
 **Blättern (F-N8):** Hat eine Seite eine nächste Seite (`rel=next`, `<link rel="next">` im
 Kopf, Linktext wie „Weiter“, „Next“, „التالي“, „›“, oder Seitenzahl in `page=`/`/page/N` genau um
-eins erhöht, nur derselbe Host), beginnt mit 35 % ein Blätter-Lauf. Seine Länge ist geometrisch
+eins erhöht, nur derselbe Host), beginnt mit 35 % ein Blätter-Lauf. Kalender und Terminlisten
+(Pfad mit `kalender`, `events`, `termine` …, Datum im Pfad wie `/2026/12`, Parameter wie `month=`)
+werden nie durchgeblättert (F-D10). Seine Länge ist geometrisch
 verteilt, im Mittel 4 Seiten, höchstens 40 (`blaettern` in `[entdeckung]`, bei Ahmad 12). Geblättert
 wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_tiefe`. Auf Ergebnisseiten
 einer Suchmaschine geht es nur in 8 % der Fälle auf die nächste Seite und nie weiter.
