@@ -95,6 +95,19 @@ Sitzungsdauer: gezogen durch die Quantile deiner Sitzungsdauern (3–150 min). M
 Läuft Brave nicht oder fehlt der virtuelle Monitor, fällt die Sitzung aus – sias startet Brave nie
 selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
 
+**Ressourcen-Wächter (`internal/guard`):** Keine neue Sitzung, laufende wird beendet bei
+Videocall (ein Mikrofon nimmt auf, `/proc/asound`), Vollbild (fokussiertes Fenster, i3), hoher
+Last (5-min-Last > 0,85 je CPU) und Akku unter 30 %. Im Akkubetrieb halb so viele Sitzungen.
+Noch offen: Bandbreitenbudget und Latenzmessung (7.1).
+
+**Startprofil (3.3):** Sobald Brave beendet ist, setzt der Daemon in `Local State` das zuletzt
+genutzte Profil auf deins zurück und streicht die Rausch-Profile aus den wiederherzustellenden
+Profilen – sonst öffnete Brave beim nächsten Start „Freizeit“. Auch `sias kill` und `sias profiles`
+tun das, wenn Brave nicht läuft.
+
+**Neukalibrierung (F-K3):** Ist `calibration.json` älter als 7 Tage, wertet der Daemon deinen
+Verlauf (Profil `Default`, 90 Tage) neu aus.
+
 **Was aus der Kalibrierung kommt:** wann (Wochenprofil, Sitzungen/Tag) und wie lange
 (Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg. Verweildauer und Abstände im
 Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
@@ -147,6 +160,7 @@ internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
 internal/service/    systemd-User-Dienst
+internal/guard/      Ressourcen-Wächter (Videocall, Vollbild, Last, Akku)
 internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
 internal/xvfb/       unsichtbares X-Display
 extension/           Erweiterung für die Rausch-Profile (Manifest V3)

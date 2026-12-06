@@ -22,6 +22,7 @@ import (
 	"sias/internal/brave"
 	"sias/internal/calibrate"
 	"sias/internal/drive"
+	"sias/internal/guard"
 	"sias/internal/persona"
 	"sias/internal/schedule"
 	"sias/internal/state"
@@ -80,6 +81,37 @@ func ReadStatus() (Status, bool) {
 		return Status{}, false
 	}
 	return s, true
+}
+
+// RecalibrateAfter: Alter der Kalibrierung, ab dem der Daemon neu kalibriert.
+const RecalibrateAfter = 7 * 24 * time.Hour
+
+// Recalibrate wertet den Verlauf deines Profils (Default, 90 Tage) neu aus und speichert die
+// Verteilungen.
+func Recalibrate() (calibrate.Stats, error) {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return calibrate.Stats{}, err
+	}
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -90))
+	if err != nil {
+		return calibrate.Stats{}, err
+	}
+	st := calibrate.Compute(vs)
+	return st, SaveCalibration(st)
+}
+
+// SaveCalibration speichert die Verteilungen (nur Statistik, keine URLs).
+func SaveCalibration(st calibrate.Stats) error {
+	d, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(d, "calibration.json"), b, 0o600)
 }
 
 // LoadCalibration liest die gespeicherten Verteilungen.
@@ -169,9 +201,20 @@ func Run(ctx context.Context, c Config) error {
 		}
 	}()
 
+	g := &guard.Check{}
 	day, today, fails := "", 0, 0
 	now := time.Now()
 	for {
+		// Neukalibrierung (F-K3): wöchentlich, gleitendes 90-Tage-Fenster.
+		if time.Since(cal.ErzeugtAm) > RecalibrateAfter {
+			if nc, err := Recalibrate(); err != nil {
+				logf("Neukalibrierung fehlgeschlagen: %v", err)
+				cal.ErzeugtAm = time.Now() // nicht in jeder Runde erneut versuchen
+			} else if nm, err := schedule.FromStats(nc); err == nil {
+				cal, model, mix = nc, nm, drive.MixFromStats(nc)
+				vlog("Neu kalibriert")
+			}
+		}
 		writeStatus("wartet", now)
 		wake := model.NextWake(rng, time.Now(), schedule.Boost)
 		if err := waitUntil(ctx, wake); err != nil {
@@ -197,7 +240,11 @@ func Run(ctx context.Context, c Config) error {
 			continue
 		}
 		active := mon.UserActive()
-		if !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active), schedule.Boost) {
+		why, gfac := g.Blocked()
+		if !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active)*gfac, schedule.Boost) {
+			if why != "" {
+				vlog("Sitzung entfällt: %s", why)
+			}
 			continue
 		}
 		// Vorbedingungen: Brave läuft (nie selbst starten), virtueller Monitor vorhanden (sonst
@@ -214,14 +261,15 @@ func Run(ctx context.Context, c Config) error {
 		dur := model.Duration(rng)
 		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
 		writeStatus("Sitzung", now)
-		var stop func() error
-		if st.Mode == schedule.Parallel {
-			stop = func() error {
-				if !mon.UserActive() {
-					return errUserGone
-				}
-				return nil
+		parallel := st.Mode == schedule.Parallel
+		stop := func() error {
+			if parallel && !mon.UserActive() {
+				return errUserGone
 			}
+			if why, _ := g.Blocked(); why != "" {
+				return fmt.Errorf("%w: %s", errGuard, why)
+			}
+			return nil
 		}
 		err = drive.Run(ctx, p, drive.Options{
 			BraveBin: bin, ProfileDir: dir, Duration: dur, DwellScale: 1, I3Config: c.I3Config,
@@ -229,7 +277,10 @@ func Run(ctx context.Context, c Config) error {
 			Log: vlog, Trace: trace,
 		})
 		switch {
-		case err == nil, errors.Is(err, errUserGone):
+		case err == nil, errors.Is(err, errUserGone), errors.Is(err, errGuard):
+			if err != nil {
+				vlog("Sitzung vorzeitig beendet: %v", err)
+			}
 			today++
 			fails = 0
 		case errors.Is(err, drive.ErrStopped):
@@ -259,6 +310,7 @@ func Run(ctx context.Context, c Config) error {
 var (
 	errOff      = errors.New("ausgeschaltet")
 	errUserGone = errors.New("Nutzer nicht mehr aktiv (Modus parallel)")
+	errGuard    = errors.New("Ressourcen-Wächter")
 )
 
 // waitUntil schläft bis t und prüft dabei regelmäßig den Kill-Switch.

@@ -19,6 +19,7 @@ import (
 	"sias/internal/calibrate"
 	"sias/internal/daemon"
 	"sias/internal/drive"
+	"sias/internal/guard"
 	"sias/internal/persona"
 	"sias/internal/probe"
 	"sias/internal/schedule"
@@ -135,6 +136,15 @@ func cmdStatus() error {
 		fmt.Println("Dienst: eingerichtet,", service.Active())
 	default:
 		fmt.Println("Dienst: nicht eingerichtet (sias service install)")
+	}
+	why, fac := (&guard.Check{}).Blocked()
+	switch {
+	case why != "":
+		fmt.Println("Wächter: keine Sitzungen –", why)
+	case fac < 1:
+		fmt.Printf("Wächter: Akkubetrieb, Sitzungen ×%.1f\n", fac)
+	default:
+		fmt.Println("Wächter: frei")
 	}
 	return nil
 }
