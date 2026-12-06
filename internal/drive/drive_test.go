@@ -1,0 +1,93 @@
+package drive
+
+import (
+	"math/rand/v2"
+	"strings"
+	"testing"
+
+	"sias/internal/calibrate"
+	"sias/internal/persona"
+	"sias/internal/safety"
+)
+
+func setup(t *testing.T) (*persona.Persona, *safety.Filter, *rand.Rand) {
+	t.Helper()
+	p, err := persona.Load("../../personas/jonas.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := safety.New(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p, f, rand.New(rand.NewPCG(1, 1))
+}
+
+func TestChooseLinkRespectsFilter(t *testing.T) {
+	p, f, rng := setup(t)
+	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/"}, Links: []link{
+		{"https://www.reddit.com/login/", "Log In", ""},
+		{"https://evil.example/game", "Great browsergame", ""},
+		{"https://www.reddit.com/r/nsfw/", "NSFW stuff", ""},
+		{"https://www.reddit.com/r/WebGames/comments/1/new_io_game/", "New multiplayer io game", ""},
+		{"https://www.reddit.com/r/WebGames/#top", "", ""},
+	}}
+	for i := 0; i < 200; i++ {
+		got := chooseLink(rng, p, f, pg, false)
+		if got != "https://www.reddit.com/r/WebGames/comments/1/new_io_game/" {
+			t.Fatalf("unerlaubter Link gewählt: %q", got)
+		}
+	}
+}
+
+func TestChooseLinkSearchResults(t *testing.T) {
+	p, f, rng := setup(t)
+	pg := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=krunker"}, Links: []link{
+		{"https://search.brave.com/images?q=krunker", "Bilder", ""},
+		{"https://krunker.io/", "Krunker.io – Play now", ""},
+	}}
+	for i := 0; i < 50; i++ {
+		if got := chooseLink(rng, p, f, pg, true); got != "https://krunker.io/" {
+			t.Fatalf("auf Ergebnisseite gewählt: %q", got)
+		}
+	}
+}
+
+func TestPickQueryAndEngine(t *testing.T) {
+	p, f, rng := setup(t)
+	s := &session{p: p, f: f, rng: rng, badMach: map[string]bool{}}
+	all := map[string]bool{}
+	for _, b := range p.Bereiche {
+		for _, qs := range b.Suchen {
+			for _, q := range qs {
+				all[q] = true
+			}
+		}
+	}
+	engines := map[string]int{}
+	for i := 0; i < 2000; i++ {
+		if q := s.pickQuery(); !all[q] {
+			t.Fatalf("Suchbegriff %q nicht aus der Persona", q)
+		}
+		engines[s.pickEngine()]++
+	}
+	if engines["search.brave.com"] < engines["www.google.com"] || engines["duckduckgo.com"] == 0 {
+		t.Errorf("Gewichte der Suchmaschinen nicht eingehalten: %v", engines)
+	}
+	s.badMach["www.google.com"] = true
+	for i := 0; i < 200; i++ {
+		if strings.Contains(s.pickEngine(), "google") {
+			t.Fatal("gescheiterte Suchmaschine erneut gewählt")
+		}
+	}
+}
+
+func TestMixFromStats(t *testing.T) {
+	m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.045, "getippt": 0.055, "lesezeichen": 0.066}})
+	if m.Search < 0.04 || m.Search > 0.05 || m.Entry < 0.11 || m.Entry > 0.13 {
+		t.Fatalf("Mix unplausibel: %+v", m)
+	}
+	if m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.9}}); m.Search != 0.15 {
+		t.Fatalf("Obergrenze greift nicht: %+v", m)
+	}
+}

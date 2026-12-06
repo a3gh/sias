@@ -1,0 +1,297 @@
+// Package daemon ist der Dauerbetrieb von sias (sias run, als systemd-User-Dienst): Er wacht nach
+// dem Zeitmodell (internal/schedule) auf, entscheidet je nach Modus und Nutzeraktivität, ob eine
+// Sitzung beginnt, und führt sie aus (internal/drive).
+//
+// Protokoll (Pflichtenheft §6): Standardmäßig schreibt der Daemon nur Start, Ende und Fehler –
+// ohne URLs, Titel, Suchbegriffe und ohne Sitzungszeiten. -v ergänzt Sitzungsbeginn/-ende
+// (ohne URLs), -debug zusätzlich alle Einzelheiten. Beides landet im Journal und verrät, wann
+// Rauschen lief – nur zur Fehlersuche einschalten.
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"time"
+
+	"sias/internal/activity"
+	"sias/internal/brave"
+	"sias/internal/calibrate"
+	"sias/internal/drive"
+	"sias/internal/persona"
+	"sias/internal/schedule"
+	"sias/internal/state"
+)
+
+type Config struct {
+	PersonaDir string
+	PersonaID  string
+	I3Config   string
+	Verbose    bool
+	Debug      bool
+	Log        func(format string, a ...any)
+}
+
+// Status liegt im RAM ($XDG_RUNTIME_DIR/sias/daemon.json) für sias status.
+type Status struct {
+	PID   int       `json:"pid"`
+	Since time.Time `json:"since"`
+	Phase string    `json:"phase"` // wartet | Sitzung
+}
+
+// StatusFile liefert den Pfad der Statusdatei.
+func StatusFile() (string, error) {
+	d, err := state.RuntimeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "daemon.json"), nil
+}
+
+func writeStatus(phase string, since time.Time) {
+	p, err := StatusFile()
+	if err != nil {
+		return
+	}
+	b, _ := json.Marshal(Status{PID: os.Getpid(), Since: since, Phase: phase})
+	_ = os.WriteFile(p, b, 0o600)
+}
+
+// ReadStatus liest die Statusdatei; ok=false, wenn kein Daemon-Prozess dazu läuft.
+func ReadStatus() (Status, bool) {
+	p, err := StatusFile()
+	if err != nil {
+		return Status{}, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return Status{}, false
+	}
+	var s Status
+	if json.Unmarshal(b, &s) != nil || s.PID == 0 {
+		return Status{}, false
+	}
+	if _, err := os.Stat(fmt.Sprintf("/proc/%d", s.PID)); err != nil {
+		return Status{}, false
+	}
+	return s, true
+}
+
+// LoadCalibration liest die gespeicherten Verteilungen.
+func LoadCalibration() (calibrate.Stats, error) {
+	var st calibrate.Stats
+	d, err := state.Dir()
+	if err != nil {
+		return st, err
+	}
+	b, err := os.ReadFile(filepath.Join(d, "calibration.json"))
+	if err != nil {
+		return st, fmt.Errorf("keine Kalibrierung — erst 'sias calibrate': %w", err)
+	}
+	return st, json.Unmarshal(b, &st)
+}
+
+// Run läuft, bis ctx endet oder sias ausgeschaltet wird (dann Rückgabe nil, Exit-Code 0).
+func Run(ctx context.Context, c Config) error {
+	logf := c.Log
+	vlog := func(string, ...any) {}
+	if c.Verbose || c.Debug {
+		vlog = logf
+	}
+	var trace func(string, ...any)
+	if c.Debug {
+		trace = logf
+	}
+
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	if !st.Enabled {
+		logf("sias ist AUS — Daemon beendet sich (einschalten: sias enable)")
+		return nil
+	}
+	cal, err := LoadCalibration()
+	if err != nil {
+		return err
+	}
+	model, err := schedule.FromStats(cal)
+	if err != nil {
+		return err
+	}
+	mix := drive.MixFromStats(cal)
+	p, err := loadPersona(c.PersonaDir, c.PersonaID)
+	if err != nil {
+		return err
+	}
+	if errs := p.Validate(); len(errs) > 0 {
+		return fmt.Errorf("Persona %s ungültig: %v", p.Persona.ID, errs[0])
+	}
+	bin, err := brave.Binary()
+	if err != nil {
+		return err
+	}
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	mon, err := activity.Open()
+	if err != nil {
+		// Ohne X-Verbindung ist der Nutzer nie „aktiv“: parallel pausiert, gemischt läuft wie autonom.
+		logf("Aktivitätserkennung nicht verfügbar: %v", err)
+	}
+	defer mon.Close()
+
+	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.Mode)
+	defer logf("Daemon beendet")
+	defer func() {
+		if f, err := StatusFile(); err == nil {
+			_ = os.Remove(f)
+		}
+	}()
+
+	day, today, fails := "", 0, 0
+	now := time.Now()
+	for {
+		writeStatus("wartet", now)
+		wake := model.NextWake(rng, time.Now(), schedule.Boost)
+		if err := waitUntil(ctx, wake); err != nil {
+			if errors.Is(err, errOff) {
+				logf("sias wurde ausgeschaltet")
+				return nil
+			}
+			return nil // ctx beendet (SIGTERM)
+		}
+		now = time.Now()
+		st, err := state.Load()
+		if err != nil {
+			logf("Zustand nicht lesbar: %v", err)
+			continue
+		}
+		if !st.Active(now) {
+			continue // Pause
+		}
+		if d := now.Format("2006-01-02"); d != day {
+			day, today = d, 0
+		}
+		if today >= model.MaxPerDay {
+			continue
+		}
+		active := mon.UserActive()
+		if !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active), schedule.Boost) {
+			continue
+		}
+		// Vorbedingungen: Brave läuft (nie selbst starten), virtueller Monitor vorhanden (sonst
+		// würde Chromium das versteckte Fenster drosseln, Ergebnis P0).
+		if !drive.BraveRunning() {
+			vlog("Sitzung entfällt: Brave läuft nicht")
+			continue
+		}
+		dir, err := profileDir(p)
+		if err != nil {
+			logf("Sitzung entfällt: %v", err)
+			continue
+		}
+		dur := model.Duration(rng)
+		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
+		writeStatus("Sitzung", now)
+		var stop func() error
+		if st.Mode == schedule.Parallel {
+			stop = func() error {
+				if !mon.UserActive() {
+					return errUserGone
+				}
+				return nil
+			}
+		}
+		err = drive.Run(ctx, p, drive.Options{
+			BraveBin: bin, ProfileDir: dir, Duration: dur, DwellScale: 1, I3Config: c.I3Config,
+			Virt: true, BlocklistDir: filepath.Join(sd, "blocklists"), Mix: mix, Stop: stop, Rand: rng,
+			Log: vlog, Trace: trace,
+		})
+		switch {
+		case err == nil, errors.Is(err, errUserGone):
+			today++
+			fails = 0
+		case errors.Is(err, drive.ErrStopped):
+			if s, _ := state.Load(); !s.Enabled {
+				logf("sias wurde ausgeschaltet")
+				return nil
+			}
+		case ctx.Err() != nil:
+			return nil
+		case errors.Is(err, drive.ErrNoBrave), errors.Is(err, drive.ErrNoVirt):
+			vlog("Sitzung entfällt: %v", err)
+		default:
+			fails++
+			logf("Sitzung fehlgeschlagen: %v", err)
+			if fails >= 3 {
+				// Fehler führen zu Pause, nie zu Dauerschleifen (7.4).
+				back := time.Duration(20+rng.IntN(40)) * time.Minute
+				logf("%d Fehlschläge in Folge — Pause %s", fails, back.Round(time.Minute))
+				if err := waitUntil(ctx, time.Now().Add(back)); err != nil {
+					return nil
+				}
+			}
+		}
+	}
+}
+
+var (
+	errOff      = errors.New("ausgeschaltet")
+	errUserGone = errors.New("Nutzer nicht mehr aktiv (Modus parallel)")
+)
+
+// waitUntil schläft bis t und prüft dabei regelmäßig den Kill-Switch.
+func waitUntil(ctx context.Context, t time.Time) error {
+	for {
+		d := time.Until(t)
+		if d <= 0 {
+			return nil
+		}
+		timer := time.NewTimer(min(d, 3*time.Second))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+		if s, err := state.Load(); err == nil && !s.Enabled {
+			return errOff
+		}
+	}
+}
+
+func loadPersona(dir, id string) (*persona.Persona, error) {
+	ps, err := persona.LoadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range ps {
+		if p.Persona.ID == id {
+			return p, nil
+		}
+	}
+	return nil, fmt.Errorf("Persona %q nicht gefunden in %s", id, dir)
+}
+
+func profileDir(p *persona.Persona) (string, error) {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return "", err
+	}
+	profs, _, err := brave.Profiles(dd)
+	if err != nil {
+		return "", err
+	}
+	byDir := map[string]string{}
+	for _, pr := range profs {
+		byDir[pr.Dir] = pr.Name
+	}
+	return drive.ProfileDirFor(byDir, p.Persona.Profil)
+}

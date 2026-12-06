@@ -6,28 +6,33 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sias/internal/bridge"
-	"sias/internal/drive"
 	"strings"
 	"syscall"
 	"time"
 
 	"sias/internal/brave"
+	"sias/internal/bridge"
 	"sias/internal/calibrate"
+	"sias/internal/daemon"
+	"sias/internal/drive"
 	"sias/internal/persona"
 	"sias/internal/probe"
+	"sias/internal/schedule"
+	"sias/internal/service"
 	"sias/internal/state"
+	"sias/internal/wm"
 	"sias/internal/xvfb"
 )
 
 const usage = `sias – Browser-Traffic-Simulator
 
 Steuerung:
-  sias status                 Zustand anzeigen (AN / PAUSIERT / AUS)
-  sias enable                 einschalten
+  sias status                 Zustand anzeigen (AN / PAUSIERT / AUS) und Dienst
+  sias enable                 einschalten (startet den Dienst, falls eingerichtet)
   sias kill                   sofort alles beenden und dauerhaft ausschalten
   sias pause <dauer>          pausieren, z. B. 30m, 2h
   sias resume                 Pause aufheben
@@ -40,9 +45,18 @@ Personas & Brave:
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
 
-Phase P0 (Stufe S2, echtes Brave):
+Dienst (P1):
+  sias service install [-persona jonas]
+                              systemd-User-Dienst einrichten (Start beim Anmelden über i3)
+  sias service uninstall      Dienst stoppen und entfernen
+  sias virt setup             virtuellen Monitor + Workspace für Rausch-Fenster anlegen
+  sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
+  sias run [-persona jonas] [-v] [-debug]
+                              Daemon (startet der Dienst; -debug schreibt URLs ins Journal)
+
+Stufe S2 (echtes Brave):
   sias bridge install         Native-Messaging-Host für die Erweiterung registrieren
-  sias drive <id> [-steps N] [-fast]
+  sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search]
                               Test-Sitzung einer Persona in ihrem Brave-Profil (sias muss AN sein)
 
 Phase P0 (Testaufbau S1):
@@ -65,7 +79,7 @@ func main() {
 	case "status":
 		err = cmdStatus()
 	case "enable":
-		err = setEnabled(true)
+		err = cmdEnable()
 	case "kill", "disable", "stop":
 		err = cmdKill()
 	case "pause":
@@ -88,6 +102,14 @@ func main() {
 		err = cmdBridge(args)
 	case "drive":
 		err = cmdDrive(args)
+	case "run":
+		err = cmdRun(args)
+	case "service":
+		err = cmdService(args)
+	case "virt":
+		err = cmdVirt(args)
+	case "plan":
+		err = cmdPlan(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -105,17 +127,31 @@ func cmdStatus() error {
 		return err
 	}
 	fmt.Println("sias:", s.Describe(time.Now()))
+	switch ds, ok := daemon.ReadStatus(); {
+	case ok:
+		fmt.Printf("Dienst: läuft (PID %d, %s)\n", ds.PID, ds.Phase)
+	case service.Installed():
+		fmt.Println("Dienst: eingerichtet,", service.Active())
+	default:
+		fmt.Println("Dienst: nicht eingerichtet (sias service install)")
+	}
 	return nil
 }
 
-func setEnabled(on bool) error {
+func cmdEnable() error {
 	s, err := state.Load()
 	if err != nil {
 		return err
 	}
-	s.Enabled = on
+	s.Enabled = true
 	if err := state.Save(s); err != nil {
 		return err
+	}
+	if service.Installed() {
+		if err := service.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, "Warnung:", err)
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 	return cmdStatus()
 }
@@ -476,11 +512,13 @@ func cmdBridge(args []string) error {
 
 func cmdDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ExitOnError)
-	steps := fs.Int("steps", 8, "Anzahl Navigationen")
+	steps := fs.Int("steps", 8, "Anzahl Seiten (0 = nur -minutes)")
+	minutes := fs.Float64("minutes", 0, "Sitzungsdauer in Minuten (statt bzw. zusätzlich zu -steps)")
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
+	search := fs.Bool("search", false, "Sitzung immer mit getippter Suche beginnen (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	if len(args) == 0 {
-		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-fast]")
+		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
 	id := args[0]
 	_ = fs.Parse(args[1:])
@@ -529,12 +567,137 @@ func cmdDrive(args []string) error {
 	if *fast {
 		scale = 0.15
 	}
+	mix := drive.DefaultMix
+	if cal, err := daemon.LoadCalibration(); err == nil {
+		mix = drive.MixFromStats(cal)
+	}
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	if *search {
+		mix.StartSearch = 1
+	}
+	logf := func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) }
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return drive.Run(ctx, p, drive.Options{
-		BraveBin: bin, ProfileDir: dir, Steps: *steps, DwellScale: scale, Virt: *virt, I3Config: i3Config(),
-		Log: func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) },
+		BraveBin: bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
+		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
+		Mix: mix, Log: logf, Trace: logf,
 	})
+}
+
+func cmdRun(args []string) error {
+	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	id := fs.String("persona", "jonas", "Persona")
+	verbose := fs.Bool("v", false, "Sitzungsbeginn/-ende protokollieren (ohne URLs)")
+	debug := fs.Bool("debug", false, "alle Einzelheiten inkl. URLs protokollieren (nur zur Fehlersuche)")
+	_ = fs.Parse(args)
+	dir, err := filepath.Abs(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return daemon.Run(ctx, daemon.Config{
+		PersonaDir: dir, PersonaID: *id, I3Config: i3Config(), Verbose: *verbose, Debug: *debug,
+		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
+	})
+}
+
+func cmdService(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("Aufruf: sias service install [-persona jonas] | sias service uninstall")
+	}
+	switch args[0] {
+	case "install":
+		fs := flag.NewFlagSet("service install", flag.ExitOnError)
+		id := fs.String("persona", "jonas", "Persona")
+		_ = fs.Parse(args[1:])
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		exe, _ = filepath.EvalSymlinks(exe)
+		dir, err := filepath.Abs(persona.DirFromEnv())
+		if err != nil {
+			return err
+		}
+		if _, err := persona.LoadDir(dir); err != nil {
+			return err
+		}
+		p, err := service.Install(exe, dir, *id)
+		if err != nil {
+			return err
+		}
+		fmt.Println("Dienst eingerichtet:", p)
+		fmt.Printf("\nFür den Start beim Anmelden diese Zeile in %s eintragen:\n\n", i3Config())
+		fmt.Printf("  exec --no-startup-id sh -c '%q virt setup; %s'\n\n", exe, service.StartCmd)
+		fmt.Println("Jetzt starten: sias enable (der Dienst beendet sich von selbst, solange sias AUS ist).")
+		return nil
+	case "uninstall":
+		if err := service.Uninstall(); err != nil {
+			return err
+		}
+		fmt.Println("Dienst entfernt.")
+		return nil
+	default:
+		return fmt.Errorf("unbekannt: service %s", args[0])
+	}
+}
+
+func cmdVirt(args []string) error {
+	if len(args) != 1 || args[0] != "setup" {
+		return fmt.Errorf("Aufruf: sias virt setup")
+	}
+	made, err := wm.SetupVirt()
+	if err != nil {
+		return err
+	}
+	if made {
+		fmt.Printf("Virtueller Monitor %q mit Workspace %q angelegt.\n", wm.VirtOutput, wm.VirtWorkspace)
+	} else {
+		fmt.Printf("Virtueller Monitor %q mit Workspace %q ist bereits eingerichtet.\n", wm.VirtOutput, wm.VirtWorkspace)
+	}
+	return nil
+}
+
+func cmdPlan(args []string) error {
+	fs := flag.NewFlagSet("plan", flag.ExitOnError)
+	days := fs.Int("days", 7, "Tage")
+	mode := fs.String("mode", "", "Modus (Standard: aktueller)")
+	_ = fs.Parse(args)
+	cal, err := daemon.LoadCalibration()
+	if err != nil {
+		return err
+	}
+	m, err := schedule.FromStats(cal)
+	if err != nil {
+		return err
+	}
+	if *mode == "" {
+		st, _ := state.Load()
+		*mode = st.Mode
+	}
+	// Vorschau: Nutzeraktivität aus dem Profil geschätzt (aktiv, wo du sonst surfst).
+	active := func(t time.Time) bool { return m.RateAt(t) > 0.3*m.MaxRate }
+	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	from := time.Now()
+	ss := m.Simulate(rng, from, from.AddDate(0, 0, *days), *mode, active)
+	fmt.Printf("Modus %s · Beispiel-Plan für %d Tage (jeder Aufruf zieht neu; höchstens %d Sitzungen/Tag)\n", *mode, *days, m.MaxPerDay)
+	day := ""
+	var sum time.Duration
+	for _, s := range ss {
+		if d := s.Start.Format("Mon 02.01."); d != day {
+			day = d
+			fmt.Printf("\n%s ", d)
+		}
+		fmt.Printf(" %s (%d min)", s.Start.Format("15:04"), int(s.Dauer.Minutes()))
+		sum += s.Dauer
+	}
+	fmt.Printf("\n\n%d Sitzungen, im Mittel %.1f pro Tag und %.0f min pro Tag\n", len(ss), float64(len(ss))/float64(*days), sum.Minutes()/float64(*days))
+	return nil
 }
 
 func i3Config() string {

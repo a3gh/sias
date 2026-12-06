@@ -3,6 +3,8 @@ package wm
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
@@ -201,4 +203,64 @@ func MoveToVirt(ids []int64) int {
 		}
 	}
 	return n
+}
+
+// Größe des virtuellen Monitors.
+const virtW, virtH = 1366, 768
+
+// SetupVirt legt den virtuellen Monitor rechts neben allen echten Monitoren an und den
+// Workspace VirtWorkspace darauf (Ergebnis P0: dort gilt das Fenster als sichtbar und wird nicht
+// gedrosselt; der Mauszeiger erreicht die Fläche nicht). Ist alles schon da, passiert nichts.
+// Rückgabe: true, wenn etwas angelegt wurde.
+func SetupVirt() (bool, error) {
+	if VirtReady() {
+		return false, nil
+	}
+	out, err := exec.Command("xrandr", "--listmonitors").Output()
+	if err != nil {
+		return false, fmt.Errorf("xrandr: %w", err)
+	}
+	right, height, primary, haveVirt := 0, 0, "", false
+	for _, line := range strings.Split(string(out), "\n")[1:] {
+		f := strings.Fields(line)
+		if len(f) < 3 {
+			continue
+		}
+		name := strings.TrimLeft(f[1], "+*")
+		if name == VirtOutput {
+			haveVirt = true
+			continue
+		}
+		var w, wmm, h, hmm, x, y int
+		if _, err := fmt.Sscanf(f[2], "%d/%dx%d/%d+%d+%d", &w, &wmm, &h, &hmm, &x, &y); err != nil {
+			continue
+		}
+		right = max(right, x+w)
+		height = max(height, y+h)
+		if primary == "" || strings.HasPrefix(f[1], "+*") {
+			primary = f[len(f)-1]
+		}
+	}
+	if right == 0 {
+		return false, errors.New("kein echter Monitor gefunden")
+	}
+	if !haveVirt {
+		fb := fmt.Sprintf("%dx%d", right+virtW, max(height, virtH))
+		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
+			return false, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))
+		}
+		geo := fmt.Sprintf("%d/1x%d/1+%d+0", virtW, virtH, right)
+		if out, err := exec.Command("xrandr", "--setmonitor", VirtOutput, geo, "none").CombinedOutput(); err != nil {
+			return false, fmt.Errorf("xrandr --setmonitor: %v: %s", err, strings.TrimSpace(string(out)))
+		}
+	}
+	// Workspace auf dem virtuellen Monitor anlegen, Fokus zurück auf den echten Monitor.
+	cmd := "focus output " + VirtOutput + ", workspace " + VirtWorkspace + ", focus output " + primary
+	if out, err := exec.Command("i3-msg", cmd).CombinedOutput(); err != nil {
+		return false, fmt.Errorf("i3-msg: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	if !VirtReady() {
+		return false, fmt.Errorf("Workspace %q liegt nach dem Anlegen nicht auf %q", VirtWorkspace, VirtOutput)
+	}
+	return true, nil
 }

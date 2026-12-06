@@ -1,6 +1,10 @@
-// Package drive führt eine Test-Sitzung einer Persona im echten Brave (Stufe S2) aus.
-// P0-Prototyp: Link-Folgen nur innerhalb der Startseiten-Domains der Persona, weil die
-// Prüfkette für neue Domains (Pflichtenheft F-D7) noch nicht existiert.
+// Package drive führt eine Sitzung einer Persona im echten Brave aus (Stufe S2): Einstieg über
+// Startseite oder getippte Suche, Lesen (Scrollen, Verweilen), Link-Folgen, Zurück.
+// Der Daemon (sias run) und die Test-Sitzung (sias drive) nutzen denselben Ablauf.
+//
+// Jedes Ziel läuft vorher durch den Safety-Filter (internal/safety), jede geladene Seite danach
+// noch einmal (End-URL nach Weiterleitungen, Titel). Zusätzlich setzt die Erweiterung die
+// Positivliste im Browser durch.
 package drive
 
 import (
@@ -15,29 +19,116 @@ import (
 	"time"
 
 	"sias/internal/bridge"
+	"sias/internal/calibrate"
 	"sias/internal/persona"
+	"sias/internal/safety"
 	"sias/internal/state"
+	"sias/internal/typing"
 	"sias/internal/wm"
 )
 
 type Options struct {
-	BraveBin   string
-	ProfileDir string // z. B. "Profile 1"
-	Steps      int
-	DwellScale float64 // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
-	I3Config   string  // Pfad der i3-Konfiguration (Regel für Rausch-Fenster)
-	Virt       bool    // Fenster auf den virtuellen Monitor legen statt im Scratchpad lassen
-	Log        func(format string, a ...any)
+	BraveBin     string
+	ProfileDir   string        // z. B. "Profile 1"
+	Steps        int           // Anzahl Seiten; 0 = nur Duration
+	Duration     time.Duration // Sitzungsdauer; 0 = nur Steps
+	DwellScale   float64       // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
+	I3Config     string        // Pfad der i3-Konfiguration (Regel für Rausch-Fenster)
+	Virt         bool          // Fenster auf den virtuellen Monitor legen statt im Scratchpad lassen
+	BlocklistDir string        // optionale Sperrlisten
+	Mix          Mix
+	// Log: Betriebsmeldungen ohne URLs, Titel oder Suchbegriffe (landen im Journal).
+	Log func(format string, a ...any)
+	// Trace: Einzelheiten mit URLs – nur für Tests (sias drive) oder ausdrücklich -debug.
+	Trace func(format string, a ...any)
+	// Stop: zusätzliche Abbruchbedingung, z. B. Nutzer im Modus parallel nicht mehr aktiv.
+	Stop func() error
+	Rand *rand.Rand
 }
 
-// Run führt eine Sitzung aus. Sie endet bei ctx-Abbruch oder Kill-Switch sofort; in jedem Fall
-// werden die Fenster der Erweiterung geschlossen.
-func Run(ctx context.Context, p *persona.Persona, o Options) error {
-	logf := o.Log
-	if logf == nil {
-		logf = func(string, ...any) {}
+// Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
+type Mix struct {
+	Search float64 // neue Suche (getippt)
+	Entry  float64 // neuer Einstieg über eine Startseite (getippt/Lesezeichen)
+	Back   float64 // zurück
+	// StartSearch: Anteil der Sitzungen, die mit einer Suche statt einer Startseite beginnen.
+	StartSearch float64
+}
+
+// DefaultMix gilt ohne Kalibrierung.
+var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25}
+
+// MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
+// (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
+func MixFromStats(st calibrate.Stats) Mix {
+	m := DefaultMix
+	if st.Besuche == 0 {
+		return m
 	}
-	allowed := allowedHosts(p)
+	u := st.Uebergaenge
+	m.Search = clamp(u["formular"]+u["suche_adressleiste"], 0.02, 0.15)
+	m.Entry = clamp(u["getippt"]+u["lesezeichen"], 0.04, 0.2)
+	return m
+}
+
+func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
+
+type session struct {
+	o        Options
+	p        *persona.Persona
+	srv      *bridge.Server
+	f        *safety.Filter
+	rng      *rand.Rand
+	tab      any
+	depth    int
+	badMach  map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
+	searches int
+	pages    int
+	blocked  int
+}
+
+// Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
+// Pause sofort; in jedem Fall werden die Fenster der Erweiterung geschlossen.
+func Run(ctx context.Context, p *persona.Persona, o Options) error {
+	if o.Log == nil {
+		o.Log = func(string, ...any) {}
+	}
+	if o.Trace == nil {
+		o.Trace = func(string, ...any) {}
+	}
+	if o.Rand == nil {
+		o.Rand = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	}
+	if o.Mix == (Mix{}) {
+		o.Mix = DefaultMix
+	}
+	if o.Steps <= 0 && o.Duration <= 0 {
+		return errors.New("Sitzung ohne Steps und Duration")
+	}
+	logf := o.Log
+
+	unlock, err := state.LockSession()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	f, err := safety.New(p, o.BlocklistDir)
+	if err != nil {
+		return fmt.Errorf("Safety-Filter: %w", err)
+	}
+	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
+		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
+	}
+	// Läuft Brave nicht, würde der Aufruf unten Brave selbst starten – mit der Park-Seite in der
+	// Kommandozeile des Hauptprozesses, sichtbar für jeden, der die Prozessliste liest, und in
+	// der cgroup von sias (sias kill würde dein Brave mitbeenden).
+	if !BraveRunning() {
+		return ErrNoBrave
+	}
+	if o.Virt && !wm.VirtReady() {
+		return fmt.Errorf("%w: Workspace %q liegt nicht auf %q", ErrNoVirt, wm.VirtWorkspace, wm.VirtOutput)
+	}
 
 	srv, err := bridge.Listen()
 	if err != nil {
@@ -50,17 +141,6 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		srv.Close()
 	}()
 
-	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
-		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
-	}
-	// Läuft Brave nicht, würde der Aufruf unten Brave selbst starten – mit der Park-Seite in der
-	// Kommandozeile des Hauptprozesses, sichtbar für jeden, der die Prozessliste liest.
-	if exec.Command("pgrep", "-x", "brave").Run() != nil {
-		return errors.New("Brave läuft nicht — Test-Sitzungen nur bei laufendem Brave")
-	}
-	if o.Virt && !wm.VirtReady() {
-		return fmt.Errorf("virtueller Monitor fehlt: Workspace %q liegt nicht auf %q", wm.VirtWorkspace, wm.VirtOutput)
-	}
 	before, err := wm.Windows()
 	if err != nil {
 		return fmt.Errorf("i3: %w", err)
@@ -73,11 +153,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			logf("%d zurückgebliebene(s) Startfenster geschlossen", n)
 		}
 	}()
-	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
 	// Prozess (--new-window: sonst landet die Park-Seite als Tab in einem offenen Fenster des
-	// Profils, das Brave dabei nach vorn holt); die Erweiterung wacht dabei auf und verbindet sich. Die Park-Seite (fester Titel)
-	// lässt i3 das Fenster sofort verstecken und nicht fokussieren.
+	// Profils, das Brave dabei nach vorn holt); die Erweiterung wacht dabei auf und verbindet
+	// sich. Die Park-Seite (fester Titel) lässt i3 das Fenster sofort verstecken.
 	park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
 	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, "--new-window", park).Start(); err != nil {
 		return err
@@ -88,8 +167,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if build != bridge.ExtensionBuild {
 		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", build, bridge.ExtensionBuild)
-		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr
-		// (Brave ersetzt die Park-Seite dann durch einen leeren Tab).
+		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr.
 		_, _ = srv.Call("closeOthers", nil, 5*time.Second)
 		_, _ = srv.Call("reload", nil, 5*time.Second)
 		if build, err = srv.WaitHello(30 * time.Second); err != nil {
@@ -101,15 +179,27 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	logf("Erweiterung verbunden (Build %d)", build)
 
-	start := pickSeed(p)
-	r, err := srv.Call("open", map[string]any{"url": "https://" + start}, 45*time.Second)
+	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}}
+	startSearch := s.rng.Float64() < o.Mix.StartSearch
+	first := "https://" + s.pickSeed()
+	if startSearch {
+		if m := s.pickEngine(); m != "" {
+			first = "https://" + m + "/"
+		} else {
+			startSearch = false
+		}
+	}
+	if err := f.CheckURL(first); err != nil {
+		return fmt.Errorf("Einstieg %w", err)
+	}
+	_ = f.Take(first, time.Now())
+	r, err := srv.Call("open", map[string]any{"url": first, "allow": f.AllowedHosts()}, 45*time.Second)
 	if err != nil {
 		return err
 	}
-	tab := r["tabId"]
+	s.tab = r["tabId"]
 	win := r["windowId"]
 	// Das Startfenster kann der Erweiterung kurz nach dem Start noch unbekannt sein: kurz nachfassen.
-	// (Von außen per i3 lässt Brave sich das Fenster nicht schließen.)
 	closed := 0.0
 	for i := 0; i < 6 && closed == 0; i++ {
 		if i > 0 {
@@ -119,70 +209,266 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			closed, _ = c["closed"].(float64)
 		}
 	}
-	logf("Startfenster geschlossen: %v", closed)
+	o.Trace("Startfenster geschlossen: %v", closed)
+	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")
 	}
 	if o.Virt {
-		logf("Auf virtuellen Monitor gelegt: %d", wm.MoveToVirt(hidden))
+		wm.MoveToVirt(hidden)
 	}
 	if f := wm.Focused(); f != focus {
 		logf("Fokus hatte sich verschoben — zurückgegeben")
 		wm.FocusBack(focus)
 	}
 	foreign := func() bool {
-		select {
-		case ev := <-srv.Events():
-			if ev["event"] == "foreign" {
-				n := wm.Show(hidden)
-				logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
-				return true
+		for {
+			select {
+			case ev := <-srv.Events():
+				if ev["event"] == "foreign" {
+					n := wm.Show(hidden)
+					logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
+					return true
+				}
+			default:
+				return false
+			}
+		}
+	}
+	o.Trace("Start: %s (geladen: %v)", first, r["loaded"])
+	if startSearch {
+		s.typeSearch(ctx, strings.TrimSuffix(strings.TrimPrefix(first, "https://"), "/"))
+	}
+
+	start := time.Now()
+	for step := 1; ; step++ {
+		if o.Steps > 0 && step > o.Steps {
+			break
+		}
+		if o.Duration > 0 && time.Since(start) >= o.Duration {
+			break
+		}
+		if err := s.checkStop(ctx); err != nil {
+			s.summary(start)
+			return err
+		}
+		if foreign() {
+			return nil
+		}
+		page, err := s.page()
+		if err != nil {
+			// Seite nicht lesbar (Ladefehler, von der Positivliste blockiert): neu einsteigen.
+			o.Trace("[%d] Seite nicht lesbar: %v", step, err)
+			if err := s.recover(ctx); err != nil {
+				s.summary(start)
+				return err
+			}
+			continue
+		}
+		if err := f.CheckPage(page.Page); err != nil {
+			s.blocked++
+			logf("Seite verlassen: %v", err)
+			o.Trace("    verlassen: %s", page.URL)
+			if err := s.recover(ctx); err != nil {
+				s.summary(start)
+				return err
+			}
+			continue
+		}
+		s.pages++
+		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
+
+		// Lesen: scrollen und verweilen
+		_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+		if err := sleep(ctx, dwellTime(s.rng, o.DwellScale), s.checkStop); err != nil {
+			s.summary(start)
+			return err
+		}
+		if foreign() {
+			return nil
+		}
+
+		x := s.rng.Float64()
+		switch {
+		case x < o.Mix.Search:
+			s.search(ctx)
+		case x < o.Mix.Search+o.Mix.Entry || s.depth >= max(1, p.Entdeckung.MaxTiefe):
+			s.entry()
+		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.depth > 0:
+			o.Trace("    zurück")
+			if _, err := srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second); err == nil {
+				s.depth--
 			}
 		default:
+			s.follow(page)
 		}
+	}
+	s.summary(start)
+	_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
+	return nil
+}
+
+func (s *session) summary(start time.Time) {
+	s.o.Log("Sitzung beendet nach %s: %d Seiten, %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.searches, s.blocked)
+}
+
+// Fehler, bei denen der Daemon die Sitzung einfach ausfallen lässt.
+var (
+	ErrNoBrave = errors.New("Brave läuft nicht")
+	ErrNoVirt  = errors.New("virtueller Monitor fehlt")
+)
+
+// BraveRunning meldet, ob Brave läuft.
+func BraveRunning() bool { return exec.Command("pgrep", "-x", "brave").Run() == nil }
+
+type pageInfo struct {
+	safety.Page
+	Visibility string
+	Links      []link
+}
+
+type link struct{ Href, Text, Rel string }
+
+func (s *session) page() (pageInfo, error) {
+	lr, err := s.srv.Call("links", map[string]any{"tabId": s.tab}, 20*time.Second)
+	if err != nil {
+		return pageInfo{}, err
+	}
+	str := func(k string) string { v, _ := lr[k].(string); return v }
+	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility")}
+	ls, _ := lr["links"].([]any)
+	for _, l := range ls {
+		m, _ := l.(map[string]any)
+		h, _ := m["href"].(string)
+		t, _ := m["text"].(string)
+		r, _ := m["rel"].(string)
+		pi.Links = append(pi.Links, link{h, t, r})
+	}
+	return pi, nil
+}
+
+// navigate prüft das Ziel und ruft es auf. false: gesperrt oder Rate-Limit.
+func (s *session) navigate(target string) bool {
+	if err := s.f.CheckURL(target); err != nil {
+		s.o.Trace("    nicht aufgerufen (%v): %s", err, shortURL(target))
 		return false
 	}
-	logf("Start: %s (geladen: %v)", start, r["loaded"])
-
-	for step := 1; step <= o.Steps; step++ {
-		if err := checkStop(ctx); err != nil {
-			return err
-		}
-		if foreign() {
-			return nil
-		}
-		// Lesen: scrollen und verweilen
-		dwell := dwellTime(o.DwellScale)
-		steps := 2 + rand.IntN(6)
-		_, _ = srv.Call("scroll", map[string]any{"tabId": tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-		if err := sleep(ctx, dwell); err != nil {
-			return err
-		}
-		if foreign() {
-			return nil
-		}
-
-		lr, err := srv.Call("links", map[string]any{"tabId": tab}, 20*time.Second)
-		if err != nil {
-			logf("Links lesen fehlgeschlagen: %v", err)
-			continue
-		}
-		logf("    Sichtbarkeit: %v, Fokus: %v", lr["visibility"], lr["focus"])
-		next := chooseLink(p, lr, allowed)
-		if next == "" {
-			seed := pickSeed(p)
-			logf("[%d] kein passender Link, neuer Einstieg: %s", step, seed)
-			_, _ = srv.Call("navigate", map[string]any{"tabId": tab, "url": "https://" + seed}, 45*time.Second)
-			continue
-		}
-		cr, err := srv.Call("click", map[string]any{"tabId": tab, "href": next}, 45*time.Second)
-		if err != nil || cr["clicked"] != true {
-			_, _ = srv.Call("navigate", map[string]any{"tabId": tab, "url": next}, 45*time.Second)
-		}
-		logf("[%d] %s", step, shortURL(next))
+	if err := s.f.Take(target, time.Now()); err != nil {
+		s.o.Trace("    später (%v): %s", err, shortURL(target))
+		return false
 	}
-	_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
-	logf("Sitzung beendet")
+	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
+	return true
+}
+
+// recover: kurz innehalten (wie ein Mensch vor einer Fehlerseite), dann neu einsteigen. Die
+// Pause verhindert, dass wiederholte Fehler zu schnellen Folgeaufrufen führen.
+func (s *session) recover(ctx context.Context) error {
+	if err := sleep(ctx, time.Duration(2000+s.rng.IntN(4000))*time.Millisecond, s.checkStop); err != nil {
+		return err
+	}
+	s.entry()
+	return nil
+}
+
+// entry: neuer Einstieg über eine Startseite.
+func (s *session) entry() {
+	for i := 0; i < 5; i++ {
+		seed := "https://" + s.pickSeed()
+		if s.navigate(seed) {
+			s.depth = 0
+			s.o.Trace("    neuer Einstieg: %s", seed)
+			return
+		}
+	}
+}
+
+// follow folgt einem passenden Link der aktuellen Seite, sonst neuer Einstieg.
+func (s *session) follow(pg pageInfo) {
+	onSearch := false
+	if u, err := url.Parse(pg.URL); err == nil {
+		onSearch = s.f.IsSearchHost(u.Hostname())
+	}
+	for i := 0; i < 3; i++ {
+		next := chooseLink(s.rng, s.p, s.f, pg, onSearch)
+		if next == "" {
+			break
+		}
+		if err := s.f.Take(next, time.Now()); err != nil {
+			continue
+		}
+		cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
+		if err != nil || cr["clicked"] != true {
+			_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
+		}
+		s.depth++
+		s.o.Trace("    → %s", shortURL(next))
+		return
+	}
+	s.entry()
+}
+
+// search öffnet eine Suchmaschine der Persona und tippt eine Anfrage.
+func (s *session) search(ctx context.Context) {
+	m := s.pickEngine()
+	if m == "" || !s.navigate("https://"+m+"/") {
+		s.entry()
+		return
+	}
+	s.typeSearch(ctx, m)
+}
+
+// typeSearch tippt auf der geladenen Startseite der Suchmaschine engine (Schlüssel aus der
+// Persona) eine Anfrage und schickt sie ab. Scheitert das, wird engine für den Rest der
+// Sitzung gemieden.
+func (s *session) typeSearch(ctx context.Context, engine string) {
+	pg, err := s.page()
+	host := ""
+	if err == nil {
+		if u, e := url.Parse(pg.URL); e == nil {
+			host = u.Hostname()
+		}
+	}
+	if err != nil || !s.f.IsSearchHost(host) {
+		// z. B. Zustimmungsseite (consent.google.com), von der Positivliste blockiert
+		s.badMach[engine] = true
+		s.o.Trace("    Suchmaschine %s nicht nutzbar (gelandet auf %q)", engine, host)
+		s.entry()
+		return
+	}
+	q := s.pickQuery()
+	if q == "" {
+		s.entry()
+		return
+	}
+	keys := typing.Plan(s.rng, q, typing.Default)
+	tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true}, 120*time.Second)
+	if err != nil || tr["found"] != true {
+		s.o.Trace("    kein Suchfeld gefunden (%v)", err)
+		s.badMach[engine] = true
+		s.entry()
+		return
+	}
+	s.searches++
+	s.depth = 0
+	s.o.Trace("    getippt: %q (%d Tasten, %v Vorschlags-Anfragen, abgeschickt %v)", q, len(keys), tr["suggest"], tr["submitted"])
+	if tr["submitted"] != true {
+		// Kein GET-Suchformular gefunden: Ergebnisseite direkt aufrufen.
+		path := "/search?q="
+		if strings.Contains(host, "duckduckgo") {
+			path = "/?q="
+		}
+		s.navigate("https://" + host + path + url.QueryEscape(q))
+	}
+}
+
+func (s *session) checkStop(ctx context.Context) error {
+	if err := checkStop(ctx); err != nil {
+		return err
+	}
+	if s.o.Stop != nil {
+		return s.o.Stop()
+	}
 	return nil
 }
 
@@ -190,17 +476,20 @@ func checkStop(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	s, err := state.Load()
+	st, err := state.Load()
 	if err != nil {
 		return err
 	}
-	if !s.Active(time.Now()) {
-		return errors.New("sias ist aus oder pausiert — Sitzung abgebrochen")
+	if !st.Active(time.Now()) {
+		return ErrStopped
 	}
 	return nil
 }
 
-func sleep(ctx context.Context, d time.Duration) error {
+// ErrStopped: Kill-Switch oder Pause während der Sitzung.
+var ErrStopped = errors.New("sias ist aus oder pausiert — Sitzung abgebrochen")
+
+func sleep(ctx context.Context, d time.Duration, check func(context.Context) error) error {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	tick := time.NewTicker(2 * time.Second)
@@ -212,64 +501,124 @@ func sleep(ctx context.Context, d time.Duration) error {
 		case <-t.C:
 			return nil
 		case <-tick.C:
-			if err := checkStop(ctx); err != nil {
+			if err := check(ctx); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-// dwellTime: Log-Normal-Verteilung, Median ~25 s (Kalibrierung ersetzt das in P1).
-func dwellTime(scale float64) time.Duration {
+// dwellTime: Log-Normal-Verteilung, Median ~25 s. Die kalibrierte Verweildauer ist durch Tabs,
+// Weiterleitungen und Reloads verzerrt (Median wenige Sekunden) und wird nicht übernommen.
+func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := math.Exp(math.Log(25) + 0.9*rand.NormFloat64())
-	sec = math.Min(math.Max(sec, 3), 600) * scale
+	sec := math.Exp(math.Log(25) + 0.9*rng.NormFloat64())
+	sec = math.Min(math.Max(sec, 4), 600) * scale
 	return time.Duration(sec * float64(time.Second))
 }
 
-func allowedHosts(p *persona.Persona) []string {
-	var hs []string
-	for _, b := range p.Bereiche {
-		for _, s := range b.Seiten {
-			h := strings.SplitN(s, "/", 2)[0]
-			hs = append(hs, strings.TrimPrefix(h, "www."))
-		}
-	}
-	return hs
-}
-
-func hostAllowed(h string, allowed []string) bool {
-	h = strings.TrimPrefix(strings.ToLower(h), "www.")
-	for _, a := range allowed {
-		if h == a || strings.HasSuffix(h, "."+a) {
-			return true
-		}
-	}
-	return false
-}
-
 // pickSeed wählt eine Startseite gewichtet nach Bereich.
-func pickSeed(p *persona.Persona) string {
-	x := rand.Float64()
-	for _, b := range p.Bereiche {
+func (s *session) pickSeed() string {
+	x := s.rng.Float64()
+	for _, b := range s.p.Bereiche {
 		x -= b.Gewicht
 		if x <= 0 && len(b.Seiten) > 0 {
-			return b.Seiten[rand.IntN(len(b.Seiten))]
+			return b.Seiten[s.rng.IntN(len(b.Seiten))]
 		}
 	}
-	b := p.Bereiche[0]
-	return b.Seiten[rand.IntN(len(b.Seiten))]
+	b := s.p.Bereiche[0]
+	return b.Seiten[s.rng.IntN(len(b.Seiten))]
 }
 
-var skipWords = []string{"login", "logout", "signin", "sign-in", "register", "anmelden", "abmelden", "konto", "account", "cart", "warenkorb", "checkout", "kasse", "subscribe", "abo", "download", "privacy", "datenschutz", "impressum", "cookie"}
+// pickEngine wählt eine Suchmaschine nach Gewicht, ohne die in dieser Sitzung gescheiterten.
+func (s *session) pickEngine() string {
+	var total float64
+	for m, w := range s.p.Persona.Suchmaschinen {
+		if !s.badMach[m] {
+			total += w
+		}
+	}
+	if total == 0 {
+		return ""
+	}
+	x := s.rng.Float64() * total
+	var last string
+	for _, m := range sortedKeys(s.p.Persona.Suchmaschinen) {
+		if s.badMach[m] {
+			continue
+		}
+		last = m
+		x -= s.p.Persona.Suchmaschinen[m]
+		if x <= 0 {
+			return m
+		}
+	}
+	return last
+}
 
-// chooseLink wählt einen sichtbaren Link: erlaubte Domain, keine Konto-/Kauf-Links,
-// bevorzugt Links, deren Text oder URL zu den Themen der Persona passt.
-func chooseLink(p *persona.Persona, lr map[string]any, allowed []string) string {
-	links, _ := lr["links"].([]any)
-	cur, _ := lr["url"].(string)
+// pickQuery wählt einen Suchbegriff: Bereich nach Gewicht (nur Bereiche mit Suchen), Sprache
+// nach dem Sprachprofil der Persona (nur Sprachen, für die der Bereich Begriffe hat).
+func (s *session) pickQuery() string {
+	var bs []persona.Bereich
+	var total float64
+	for _, b := range s.p.Bereiche {
+		if len(b.Suchen) > 0 {
+			bs = append(bs, b)
+			total += b.Gewicht
+		}
+	}
+	if len(bs) == 0 {
+		return ""
+	}
+	x := s.rng.Float64() * total
+	b := bs[len(bs)-1]
+	for _, c := range bs {
+		x -= c.Gewicht
+		if x <= 0 {
+			b = c
+			break
+		}
+	}
+	var lt float64
+	langs := sortedKeys(b.Suchen)
+	for _, l := range langs {
+		lt += s.p.Persona.Sprachen[l] + 0.01
+	}
+	y := s.rng.Float64() * lt
+	lang := langs[len(langs)-1]
+	for _, l := range langs {
+		y -= s.p.Persona.Sprachen[l] + 0.01
+		if y <= 0 {
+			lang = l
+			break
+		}
+	}
+	qs := b.Suchen[lang]
+	if len(qs) == 0 {
+		return ""
+	}
+	return qs[s.rng.IntN(len(qs))]
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	for i := 1; i < len(ks); i++ {
+		for j := i; j > 0 && ks[j] < ks[j-1]; j-- {
+			ks[j], ks[j-1] = ks[j-1], ks[j]
+		}
+	}
+	return ks
+}
+
+// chooseLink wählt einen sichtbaren Link, den der Safety-Filter erlaubt, und bevorzugt Links,
+// deren Text oder URL zu den Themen der Persona passt. Auf Ergebnisseiten einer Suchmaschine
+// nur Treffer außerhalb der Suchmaschine.
+func chooseLink(rng *rand.Rand, p *persona.Persona, f *safety.Filter, pg pageInfo, onSearch bool) string {
 	var themen []string
 	for _, b := range p.Bereiche {
 		themen = append(themen, b.Themen...)
@@ -280,30 +629,22 @@ func chooseLink(p *persona.Persona, lr map[string]any, allowed []string) string 
 	}
 	var cs []cand
 	var total float64
-	for _, l := range links {
-		m, _ := l.(map[string]any)
-		href, _ := m["href"].(string)
-		text, _ := m["text"].(string)
-		u, err := url.Parse(href)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !hostAllowed(u.Host, allowed) {
+	cur := strings.SplitN(pg.URL, "#", 2)[0]
+	for _, l := range pg.Links {
+		if strings.SplitN(l.Href, "#", 2)[0] == cur {
 			continue
 		}
-		if strings.SplitN(href, "#", 2)[0] == strings.SplitN(cur, "#", 2)[0] {
+		if f.CheckLink(l.Href, l.Text, l.Rel) != nil {
 			continue
 		}
-		lower := strings.ToLower(href + " " + text)
-		skip := false
-		for _, w := range skipWords {
-			if strings.Contains(lower, w) {
-				skip = true
-				break
+		if onSearch {
+			if u, err := url.Parse(l.Href); err != nil || f.IsSearchHost(u.Hostname()) {
+				continue
 			}
 		}
-		if skip || len(href) > 300 {
-			continue
-		}
+		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
-		if len(text) > 15 {
+		if len(l.Text) > 15 {
 			w += 1 // Artikel-/Thread-Titel eher als Icons
 		}
 		for _, t := range themen {
@@ -311,13 +652,13 @@ func chooseLink(p *persona.Persona, lr map[string]any, allowed []string) string 
 				w += 3
 			}
 		}
-		cs = append(cs, cand{href, w})
+		cs = append(cs, cand{l.Href, w})
 		total += w
 	}
 	if len(cs) == 0 {
 		return ""
 	}
-	x := rand.Float64() * total
+	x := rng.Float64() * total
 	for _, c := range cs {
 		x -= c.w
 		if x <= 0 {

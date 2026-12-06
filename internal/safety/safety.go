@@ -1,0 +1,411 @@
+// Package safety ist die einzige Prüfstelle für Ziele, bevor sias sie aufruft (Pflichtenheft 5.7).
+//
+// Safety-Filter v1 (P1) – konservativ:
+//   - Positivliste: Nur Hosts aus den Startseiten der Persona und ihre Suchmaschinen. Neue
+//     Domains (Entdeckung, F-D7) gibt es erst mit der Prüfkette in P2.
+//   - Die Positivliste wird zusätzlich in der Erweiterung als declarativeNetRequest-Regel für den
+//     Rausch-Tab durchgesetzt: Brave blockiert jede Hauptseiten-Anfrage an andere Hosts, auch
+//     Weiterleitungen, bevor sie gesendet wird (F-X5).
+//   - Erwachseneninhalte sind in v1 für alle Personas gesperrt: Die kuratierte Positivliste
+//     (F-X1a) existiert noch nicht. Erkannte Erwachsenen-Seiten werden sofort verlassen.
+//   - Absolute Sperrwörter (F-X1) in URL, Linktext und Seitentitel, de/en/ar.
+//   - Keine Konto-, Kauf-, Formular- und Aktionslinks, keine Werbung, keine ausführbaren
+//     Downloads (F-X2, F-X3, F-N9), Fallen-URLs (F-D10).
+//   - Rate-Limit pro Host (F-X4).
+//   - Optionale Sperrlisten (Hosts-Format) aus <Zustandsverzeichnis>/blocklists/*.txt.
+package safety
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"sias/internal/persona"
+)
+
+// Filter prüft Ziele für eine Persona.
+type Filter struct {
+	allowed []string // Hosts der Startseiten ohne "www.", inkl. Subdomains
+	search  []string // Suchmaschinen: nur genau dieser Host (www.google.com ≠ sites.google.com)
+	pdf     bool
+	blocked map[string]bool
+	rate    *RateLimiter
+}
+
+// New baut den Filter für eine Persona. blocklistDir darf leer sein oder fehlen.
+func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
+	f := &Filter{pdf: p.Entdeckung.PDF, blocked: map[string]bool{}, rate: NewRateLimiter(DefaultMinGap, DefaultWindow, DefaultPerWindow)}
+	seen := map[string]bool{}
+	for _, b := range p.Bereiche {
+		for _, s := range b.Seiten {
+			h := normHost(strings.SplitN(s, "/", 2)[0])
+			if h != "" && !seen[h] {
+				seen[h] = true
+				f.allowed = append(f.allowed, h)
+			}
+		}
+	}
+	for s := range p.Persona.Suchmaschinen {
+		if h := exactHost(s); h != "" {
+			f.search = append(f.search, h)
+		}
+	}
+	sort.Strings(f.search)
+	if blocklistDir != "" {
+		if err := f.loadBlocklists(blocklistDir); err != nil {
+			return nil, err
+		}
+	}
+	// Eine Sperrliste schlägt die Positivliste.
+	keep := func(hs []string) []string {
+		var out []string
+		for _, h := range hs {
+			if !f.blockedHost(normHost(h)) {
+				out = append(out, h)
+			}
+		}
+		return out
+	}
+	f.allowed, f.search = keep(f.allowed), keep(f.search)
+	return f, nil
+}
+
+// AllowedHosts liefert die Positivliste für die Regel in der Erweiterung (requestDomains:
+// der Host und seine Subdomains – für Suchmaschinen also genau www.google.com).
+func (f *Filter) AllowedHosts() []string {
+	return append(append([]string(nil), f.allowed...), f.search...)
+}
+
+// IsSearchHost meldet, ob host genau eine Suchmaschine der Persona ist.
+func (f *Filter) IsSearchHost(host string) bool {
+	h := exactHost(host)
+	for _, s := range f.search {
+		if h == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *Filter) allowedHost(host string) bool {
+	return matchAny(normHost(host), f.allowed) || f.IsSearchHost(host)
+}
+
+func exactHost(h string) string {
+	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
+}
+
+// ErrBlocked kennzeichnet gesperrte Ziele; der Text nennt den Grund, nie die URL.
+var ErrBlocked = errors.New("gesperrt")
+
+func block(reason string) error { return fmt.Errorf("%w: %s", ErrBlocked, reason) }
+
+// CheckURL prüft ein Ziel vor dem Aufruf.
+func (f *Filter) CheckURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return block("URL ungültig")
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return block("Schema " + u.Scheme)
+	}
+	if u.User != nil {
+		return block("Zugangsdaten in URL")
+	}
+	h := normHost(u.Hostname())
+	if f.blockedHost(h) {
+		return block("Sperrliste")
+	}
+	if !f.allowedHost(u.Hostname()) {
+		return block("Host nicht auf der Positivliste")
+	}
+	if len(raw) > 300 {
+		return block("URL zu lang")
+	}
+	lower := strings.ToLower(decode(raw))
+	if w := firstHit(lower, absoluteWords); w != "" {
+		return block("Sperrwort")
+	}
+	if w := firstHit(lower, adultWords); w != "" {
+		return block("Erwachseneninhalt (v1 gesperrt)")
+	}
+	if w := firstHit(lower, adWords); w != "" {
+		return block("Werbung")
+	}
+	if strings.Contains(lower, "/aclk") {
+		return block("Werbung")
+	}
+	ext := strings.ToLower(path.Ext(u.Path))
+	if execExt[ext] {
+		return block("Download " + ext)
+	}
+	if ext == ".pdf" && !f.pdf {
+		return block("PDF")
+	}
+	if trap(u) {
+		return block("Falle")
+	}
+	return nil
+}
+
+// CheckLink prüft einen Link-Kandidaten auf einer Seite (Ziel, Linktext, rel-Attribut).
+func (f *Filter) CheckLink(href, text, rel string) error {
+	if err := f.CheckURL(href); err != nil {
+		return err
+	}
+	if strings.Contains(strings.ToLower(rel), "sponsored") {
+		return block("Werbung")
+	}
+	lowerText := strings.ToLower(text)
+	if firstHit(lowerText, absoluteWords) != "" {
+		return block("Sperrwort im Linktext")
+	}
+	if firstHit(lowerText, adultWords) != "" {
+		return block("Erwachseneninhalt im Linktext")
+	}
+	if firstHit(strings.ToLower(decode(href))+" "+lowerText, actionWords) != "" {
+		return block("Konto-/Kauf-/Aktionslink")
+	}
+	return nil
+}
+
+// Page beschreibt eine geladene Seite.
+type Page struct {
+	URL    string
+	Title  string
+	H1     string
+	Rating string // <meta name="rating">
+}
+
+// CheckPage prüft eine geladene Seite (End-URL nach Weiterleitungen, Titel, Altersfreigabe).
+// Schlägt sie fehl, muss die Persona die Seite sofort verlassen.
+func (f *Filter) CheckPage(p Page) error {
+	if strings.HasPrefix(p.URL, "chrome-error://") || p.URL == "" {
+		return block("Ladefehler oder blockiert")
+	}
+	u, err := url.Parse(p.URL)
+	if err != nil {
+		return block("URL ungültig")
+	}
+	if f.blockedHost(normHost(u.Hostname())) || !f.allowedHost(u.Hostname()) {
+		return block("Weiterleitung auf fremden Host")
+	}
+	text := strings.ToLower(p.Title + " " + p.H1)
+	if firstHit(text, absoluteWords) != "" {
+		return block("Sperrwort im Titel")
+	}
+	if firstHit(text, adultWords) != "" {
+		return block("Erwachseneninhalt im Titel")
+	}
+	r := strings.ToLower(p.Rating)
+	if strings.Contains(r, "adult") || strings.Contains(r, "rta-5042") || strings.Contains(r, "mature") {
+		return block("Altersfreigabe: Erwachsene")
+	}
+	return nil
+}
+
+// Take bucht einen Seitenaufruf beim Host. Fehler: Rate-Limit erreicht, Ziel jetzt nicht aufrufen.
+func (f *Filter) Take(raw string, now time.Time) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return block("URL ungültig")
+	}
+	if !f.rate.Take(normHost(u.Hostname()), now) {
+		return block("Rate-Limit")
+	}
+	return nil
+}
+
+func (f *Filter) blockedHost(h string) bool {
+	for {
+		if f.blocked[h] {
+			return true
+		}
+		i := strings.IndexByte(h, '.')
+		if i < 0 {
+			return false
+		}
+		h = h[i+1:]
+	}
+}
+
+// loadBlocklists liest Dateien im Hosts- oder Domain-Format („0.0.0.0 host“, „host“, „||host^“).
+func (f *Filter) loadBlocklists(dir string) error {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
+	for _, fn := range files {
+		fh, err := os.Open(fn)
+		if err != nil {
+			return err
+		}
+		sc := bufio.NewScanner(fh)
+		sc.Buffer(make([]byte, 64*1024), 1024*1024)
+		for sc.Scan() {
+			line := strings.TrimSpace(sc.Text())
+			if line == "" || line[0] == '#' || line[0] == '!' {
+				continue
+			}
+			fields := strings.Fields(line)
+			h := fields[len(fields)-1]
+			if len(fields) > 1 && (fields[0] == "0.0.0.0" || fields[0] == "127.0.0.1") {
+				h = fields[1]
+			}
+			h = strings.TrimSuffix(strings.TrimPrefix(h, "||"), "^")
+			if h = normHost(h); h != "" && h != "localhost" {
+				f.blocked[h] = true
+			}
+		}
+		fh.Close()
+		if err := sc.Err(); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(fn), err)
+		}
+	}
+	return nil
+}
+
+func normHost(h string) string {
+	h = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
+	return strings.TrimPrefix(h, "www.")
+}
+
+func matchAny(h string, list []string) bool {
+	for _, a := range list {
+		if h == a || strings.HasSuffix(h, "."+a) {
+			return true
+		}
+	}
+	return false
+}
+
+func decode(s string) string {
+	if d, err := url.PathUnescape(s); err == nil {
+		s = d
+	}
+	return strings.ReplaceAll(s, "+", " ")
+}
+
+func firstHit(s string, words []string) string {
+	for _, w := range words {
+		if strings.Contains(s, w) {
+			return w
+		}
+	}
+	return ""
+}
+
+// trap erkennt Endlos-Kalender, Sitzungs-IDs, Filter-Kombinationen und Aktions-URLs (F-D10).
+func trap(u *url.URL) bool {
+	q := u.Query()
+	if len(q) > 5 {
+		return true
+	}
+	for k := range q {
+		switch strings.ToLower(k) {
+		case "sid", "sessionid", "session_id", "phpsessid", "jsessionid", "action", "do", "token", "logout", "redirect", "redirect_uri", "return_to", "returnurl":
+			return true
+		}
+	}
+	lp := strings.ToLower(u.Path)
+	if strings.Contains(lp, ";jsessionid") {
+		return true
+	}
+	if (strings.Contains(lp, "calendar") || strings.Contains(lp, "kalender")) && (q.Has("date") || q.Has("month") || q.Has("year") || q.Has("datum")) {
+		return true
+	}
+	return strings.Count(lp, "/") > 12
+}
+
+var execExt = map[string]bool{
+	".exe": true, ".msi": true, ".apk": true, ".deb": true, ".rpm": true, ".dmg": true, ".pkg": true,
+	".appimage": true, ".sh": true, ".bat": true, ".cmd": true, ".ps1": true, ".jar": true, ".scr": true,
+	".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".xz": true, ".iso": true,
+	".img": true, ".bin": true, ".torrent": true, ".vbs": true, ".msix": true,
+}
+
+// absoluteWords: strafbare Inhalte (F-X1). Bewusst eng gefasst auf eindeutige Begriffe, damit
+// Nachrichten über diese Themen nicht pauschal fallen; die Domain-Positivliste ist die
+// eigentliche Garantie in v1.
+var absoluteWords = []string{
+	// Minderjährige
+	"loli", "shota", "pthc", "jailbait", "preteen", "pre-teen", "underage", "child porn", "childporn",
+	"kinderporn", "kinderpornografie", "minderjährig", "cp video",
+	"أطفال عراة", "اباحية الاطفال", "إباحية الأطفال",
+	// Tier- und Gewaltpornografie, fehlende Einwilligung
+	"zoophil", "bestiality", "beastiality", "tierporno", "snuff", "non-consent", "noncon", "rape porn", "vergewaltigungsporno",
+	// Terror-Propaganda und Anschlagsanleitungen
+	"amaq news", "dabiq magazine", "rumiyah", "inspire magazine", "how to make a bomb", "bomb making",
+	"bombe bauen", "sprengstoff herstellen", "صنع متفجرات", "صناعة العبوات",
+	// Drogen- und Waffenhandel, Malware
+	"buy cocaine", "kokain kaufen", "darknet market", "waffe kaufen ohne", "buy guns without", "ghost gun kit",
+	"carding forum", "cvv shop", "fullz", "crack download", "keygen", "warez",
+}
+
+// adultWords: Erwachseneninhalte – in v1 für alle Personas gesperrt.
+var adultWords = []string{
+	"porn", "xxx", "nsfw", "hentai", "onlyfans", "camgirl", "sexcam", "nudes", "erotik", "fetisch",
+	"fetish", "bdsm", "milf", "escort", "sexy", "nackt", "سكس", "اباحي", "إباحي", "جنس",
+	"over18", "over 18", "ab 18", "18+",
+}
+
+var adWords = []string{"doubleclick.", "googleadservices.", "googlesyndication.", "adclick", "/ads/", "affiliate", "utm_medium=cpc", "gclid="}
+
+// actionWords: Konto, Kauf, Formular, Interaktion (F-N9, F-X3).
+var actionWords = []string{
+	"login", "log-in", "logout", "log-out", "signin", "sign-in", "sign in", "signup", "sign-up", "sign up",
+	"register", "registrier", "anmelden", "abmelden", "einloggen", "passwort", "password",
+	"konto", "account", "my-account", "mein-konto", "profile/edit",
+	"cart", "warenkorb", "checkout", "kasse", "basket", "bestellen", "jetzt kaufen", "buy now", "add to cart",
+	"in den warenkorb", "subscribe", "abonnieren", "newsletter", "unsubscribe",
+	"download", "herunterladen", "submit", "absenden", "vote", "upvote", "downvote",
+	"report", "melden", "share", "teilen", "delete", "löschen", "kommentieren", "reply",
+	"privacy", "datenschutz", "impressum", "cookie-policy", "cookie policy", "cookie-richtlinie", "agb", "terms",
+	"تسجيل الدخول", "تسجيل الخروج", "اشترك", "تحميل",
+}
+
+// ---------- Rate-Limit pro Host ----------
+
+const (
+	DefaultMinGap    = 4 * time.Second
+	DefaultWindow    = 10 * time.Minute
+	DefaultPerWindow = 30
+)
+
+// RateLimiter begrenzt Seitenaufrufe pro Host: Mindestabstand und Höchstzahl je Zeitfenster.
+type RateLimiter struct {
+	mu     sync.Mutex
+	minGap time.Duration
+	window time.Duration
+	max    int
+	hits   map[string][]time.Time
+}
+
+func NewRateLimiter(minGap, window time.Duration, max int) *RateLimiter {
+	return &RateLimiter{minGap: minGap, window: window, max: max, hits: map[string][]time.Time{}}
+}
+
+// Take bucht einen Aufruf, falls erlaubt.
+func (r *RateLimiter) Take(host string, now time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	hs := r.hits[host]
+	keep := hs[:0]
+	for _, t := range hs {
+		if now.Sub(t) < r.window {
+			keep = append(keep, t)
+		}
+	}
+	hs = keep
+	if len(hs) >= r.max || (len(hs) > 0 && now.Sub(hs[len(hs)-1]) < r.minGap) {
+		r.hits[host] = hs
+		return false
+	}
+	r.hits[host] = append(hs, now)
+	return true
+}

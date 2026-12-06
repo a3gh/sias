@@ -3,7 +3,8 @@
 Erzeugt Web-Traffic mit echtem Brave, der von menschlichem Browsen nicht zu unterscheiden sein soll.
 Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [personas/](personas/README.md)
 
-**Stand: Phase P0 (Machbarkeit).** Es läuft noch kein Daemon, der selbstständig Traffic erzeugt.
+**Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
+Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
 
 ## Bauen und testen
 
@@ -16,8 +17,8 @@ go test ./...
 
 | Befehl | Zweck |
 |--------|-------|
-| `sias status` | AN / PAUSIERT / AUS |
-| `sias enable` · `sias kill` | Ein- bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
+| `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
+| `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
 | `sias personas check` | Persona-Dateien prüfen |
@@ -25,7 +26,11 @@ go test ./...
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
-| `sias drive <id> [-steps N] [-fast] [-hide]` | Test-Sitzung einer Persona in ihrem Profil (S2) |
+| `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
+| `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
+| `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
+| `sias virt setup` | Virtuellen Monitor `sias-virt` und Workspace `sias` anlegen (nichts, falls vorhanden) |
+| `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
 
@@ -49,7 +54,67 @@ Einmalig pro Rausch-Profil:
 2. In Brave ins Profil wechseln (z. B. „Freizeit“) → `brave://extensions` → Entwicklermodus an →
    „Entpackte Erweiterung laden“ → Ordner `extension/` wählen. Erwartete ID: `encejepfeoefekmmfcnpcaejjlhemdnb`.
 
-Test: `sias enable && sias drive jonas -fast -steps 5 -hide`
+Test: `sias enable && sias drive jonas -fast -steps 5 -virt`
+
+## Daemon (P1)
+
+Voraussetzungen: `sias calibrate` (Zeitmodell), Rausch-Profil „Freizeit“ mit Erweiterung (oben),
+i3-Regel für Rausch-Fenster, virtueller Monitor.
+
+```sh
+sias service install                 # Unit nach ~/.config/systemd/user/sias.service
+sias plan                            # Vorschau des Zeitplans aus deiner Kalibrierung
+sias enable                          # einschalten, Dienst startet
+sias kill                            # alles aus, kein Neustart bis 'sias enable'
+```
+
+Start beim Anmelden – `sias service install` gibt die passende Zeile für `~/.config/i3/config` aus:
+`exec --no-startup-id sh -c '"…/sias" virt setup; systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service'`.
+Ist sias AUS, beendet sich der Daemon sofort von selbst (`Restart=no`, F-U2).
+
+**Ablauf:** Der Daemon wacht nach exponentiell verteilten Pausen auf und beginnt mit der
+Wahrscheinlichkeit „Sitzungsrate jetzt / Höchstrate“ eine Sitzung (inhomogener Poisson-Prozess
+aus deinem Wochenprofil, geglättet über ±1 h; keine festen Takte, keine vollen Minuten).
+Sitzungsdauer: gezogen durch die Quantile deiner Sitzungsdauern (3–150 min). Modi:
+`autonom` folgt nur dem Profil, `gemischt` (Standard) surft während deiner Aktivität 1,5× häufiger,
+`parallel` nur, solange du aktiv bist (X11-Leerlauf < 5 min, Bildschirm nicht gesperrt).
+Läuft Brave nicht oder fehlt der virtuelle Monitor, fällt die Sitzung aus – sias startet Brave nie
+selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
+
+**Was aus der Kalibrierung kommt:** wann (Wochenprofil, Sitzungen/Tag) und wie lange
+(Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg. Verweildauer und Abstände im
+Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
+übernommen; Verweildauer pro Seite: Log-Normal, Median 25 s.
+
+**Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
+Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.
+
+## Safety-Filter v1
+
+`internal/safety`, jede URL vor dem Aufruf und jede geladene Seite danach:
+
+- **Positivliste:** nur Hosts der Startseiten der Persona (mit Subdomains) und ihre Suchmaschinen
+  (nur der genaue Host: `www.google.com`, nicht `sites.google.com` oder `consent.google.com`). Die Erweiterung
+  setzt sie zusätzlich als `declarativeNetRequest`-Regel *nur für den Rausch-Tab* durch: Brave
+  blockiert Hauptseiten-Anfragen an andere Hosts, auch Weiterleitungen, bevor sie gesendet werden.
+  Keine Entdeckung neuer Domains in v1 (kommt mit der Prüfkette F-D7).
+- **Erwachseneninhalte für alle Personas gesperrt**, bis die kuratierte Positivliste (F-X1a) steht
+  (Jonas' `erwachsen = 0.03` wirkt in P1 also nicht).
+- Sperrwörter (de/en/ar) in URL, Linktext, Seitentitel/H1, `<meta name="rating">`.
+- Keine Konto-, Kauf-, Formular-, Abo-, Teilen-/Melden-Links, keine Werbung (`rel=sponsored`,
+  Ad-Hosts), keine ausführbaren Downloads/Archive, PDF nur wenn die Persona es erlaubt.
+- Fallen: Sitzungs-IDs, Aktions-/Redirect-Parameter, > 5 Parameter, Kalender, sehr tiefe Pfade.
+- Rate-Limit pro Host: ≥ 4 s Abstand, ≤ 30 Aufrufe je 10 min.
+- Eigene Sperrlisten (Hosts-Format) in `~/.local/state/sias/blocklists/*.txt` schlagen die Positivliste.
+
+Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
+
+## Tippen
+
+Suchanfragen werden auf der Startseite der Suchmaschine Zeichen für Zeichen getippt
+(`internal/typing`: Log-Normal-Abstände, Pausen an Wortgrenzen, QWERTZ-Tippfehler mit
+Rücktaste). Jedes Zeichen löst `keydown`/`input`/`keyup` aus, damit die Suchmaschine
+Vorschläge abruft. Die Ereignisse stammen aus einem Content-Script (`isTrusted: false`).
 
 ## Aufbau
 
@@ -61,8 +126,14 @@ internal/brave/      Brave-Binary, Version, Profile (nur lesend)
 internal/calibrate/  Verlaufsauswertung (nur Verteilungen)
 internal/probe/      S1-Testaufbau (chromedp) und Fingerprint-Vergleich
 internal/bridge/     Native Messaging ⇄ Unix-Socket ⇄ Daemon
-internal/drive/      Test-Sitzung einer Persona (Link-Folgen, Scrollen, Verweilen)
-internal/wm/         i3: Rausch-Fenster ins Scratchpad
+internal/drive/      Sitzung einer Persona (Einstieg, Suche, Link-Folgen, Scrollen, Verweilen)
+internal/daemon/     Dauerbetrieb (sias run)
+internal/schedule/   Zeitmodell aus der Kalibrierung
+internal/safety/     Safety-Filter v1
+internal/typing/     Tastenfolgen für Suchanfragen
+internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
+internal/service/    systemd-User-Dienst
+internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
 internal/xvfb/       unsichtbares X-Display
 extension/           Erweiterung für die Rausch-Profile (Manifest V3)
 personas/            Persona-Dateien (TOML)

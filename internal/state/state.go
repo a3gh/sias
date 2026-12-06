@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -99,4 +100,32 @@ func (s State) Describe(now time.Time) string {
 	default:
 		return "AN (Modus: " + s.Mode + ")"
 	}
+}
+
+// RuntimeDir liefert $XDG_RUNTIME_DIR/sias (flüchtig, nur im RAM).
+func RuntimeDir() (string, error) {
+	rt := os.Getenv("XDG_RUNTIME_DIR")
+	if rt == "" {
+		return "", errors.New("XDG_RUNTIME_DIR nicht gesetzt")
+	}
+	d := filepath.Join(rt, "sias")
+	return d, os.MkdirAll(d, 0o700)
+}
+
+// LockSession sorgt dafür, dass immer nur eine Sitzung läuft (ein Rausch-Profil, ein
+// Bridge-Socket). Rückgabe: Freigabe-Funktion. Ist die Sperre belegt, kommt sofort ein Fehler.
+func LockSession() (func(), error) {
+	d, err := RuntimeDir()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(d, "session.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, errors.New("es läuft bereits eine Sitzung (Daemon oder sias drive)")
+	}
+	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }

@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 8; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 9; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -54,6 +54,32 @@ async function closeOwned() {
     owned.delete(id);
     ownedTab.delete(id);
   }
+  await clearGuards();
+}
+
+// --- Positivliste (Safety-Filter, F-X5) ---
+// Für den Tab, den sias steuert, blockiert Brave jede Hauptseiten-Anfrage an Hosts außerhalb der
+// Positivliste – auch Weiterleitungen –, bevor sie gesendet wird. Die Regeln gelten nur für
+// diesen Tab (Session-Regeln mit tabIds), Tabs des Nutzers sind nie betroffen.
+const guardIds = (tabId) => [tabId * 2 + 1, tabId * 2 + 2];
+async function setGuard(tabId, allow) {
+  const [blockId, allowId] = guardIds(tabId);
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [blockId, allowId],
+    addRules: [
+      { id: blockId, priority: 1, action: { type: "block" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId] } },
+      { id: allowId, priority: 2, action: { type: "allow" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId], requestDomains: allow } },
+    ],
+  });
+}
+async function clearGuard(tabId) {
+  try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: guardIds(tabId) }); } catch (_) {}
+}
+async function clearGuards() {
+  try {
+    const rules = await chrome.declarativeNetRequest.getSessionRules();
+    if (rules.length) await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: rules.map((x) => x.id) });
+  } catch (_) {}
 }
 
 // Schutz 1: Alte Park-Fenster (versteckt durch die i3-Regel, z. B. von Brave wiederhergestellt).
@@ -85,6 +111,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   owned.delete(wid);
   ownedTab.delete(wid);
   if (ours !== undefined) {
+    await clearGuard(ours);
     try { await chrome.tabs.remove(ours); } catch (_) {}
   }
   send({ event: "foreign", windowId: wid });
@@ -116,7 +143,11 @@ chrome.windows.onCreated.addListener((w) => {
     fixStrayParks();
   }, 800);
 });
-chrome.windows.onRemoved.addListener((id) => { owned.delete(id); ownedTab.delete(id); markLaunch(id, false); });
+chrome.windows.onRemoved.addListener((id) => {
+  const t = ownedTab.get(id);
+  if (t !== undefined) clearGuard(t);
+  owned.delete(id); ownedTab.delete(id); markLaunch(id, false);
+});
 
 function waitComplete(tabId, timeoutMs) {
   return new Promise((resolve) => {
@@ -149,10 +180,66 @@ function pageLinks() {
     const st = getComputedStyle(a);
     if (r.width < 2 || r.height < 2 || st.visibility === "hidden" || st.display === "none") continue;
     seen.add(href);
-    out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120) });
+    out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120), rel: a.rel || "" });
     if (out.length >= 400) break;
   }
-  return { url: location.href, title: document.title, links: out, lang: document.documentElement.lang || "", visibility: document.visibilityState, focus: document.hasFocus() };
+  const h1 = document.querySelector("h1");
+  const rating = document.querySelector('meta[name="rating" i]');
+  return {
+    url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
+    rating: rating ? rating.content : "", links: out, lang: document.documentElement.lang || "",
+    visibility: document.visibilityState, focus: document.hasFocus(),
+  };
+}
+
+// Tippt eine Suchanfrage nach Plan (Go: internal/typing) ins Suchfeld. Jedes Zeichen löst
+// keydown/input/keyup aus, damit die Suchmaschine Vorschläge abruft. Absenden nur über ein
+// GET-Formular desselben Hosts (Suchformular); sonst übernimmt sias die Navigation.
+async function pageType(keys, submit) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sel = 'textarea[name="q"], input[name="q"], input[type="search"], input[name="query"]';
+  const el = [...document.querySelectorAll(sel)].find((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 20 && r.height > 8 && !e.disabled && !e.readOnly;
+  });
+  if (!el) return { found: false };
+  el.scrollIntoView({ block: "center" });
+  for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true }));
+  el.focus();
+  el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const setValue = Object.getOwnPropertyDescriptor(proto, "value").set;
+  if (el.value) {
+    setValue.call(el, "");
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  }
+  performance.clearResourceTimings(); // Puffer fasst nur 250 Einträge
+  for (const k of keys) {
+    await sleep(k.d);
+    const bs = k.k === "\b";
+    const key = bs ? "Backspace" : k.k;
+    el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    if (!bs) el.dispatchEvent(new KeyboardEvent("keypress", { key, bubbles: true, cancelable: true }));
+    const inputType = bs ? "deleteContentBackward" : "insertText";
+    el.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType, data: bs ? null : k.k }));
+    setValue.call(el, bs ? el.value.slice(0, -1) : el.value + k.k);
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType, data: bs ? null : k.k }));
+    el.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
+  }
+  const suggest = performance.getEntriesByType("resource")
+    .filter((e) => /suggest|complete|autocomplete|[/]ac[/?]/i.test(e.name)).length;
+  let submitted = false;
+  if (submit) {
+    await sleep(300 + Math.random() * 900);
+    const f = el.form;
+    let sameHost = false;
+    try { sameHost = !!f && new URL(f.action || location.href).host === location.host; } catch (_) {}
+    if (f && (f.method || "get").toLowerCase() === "get" && sameHost) {
+      setTimeout(() => f.requestSubmit(), 30);
+      submitted = true;
+    }
+  }
+  return { found: true, value: el.value, suggest, submitted };
 }
 
 async function pageScroll(steps, minDelay, maxDelay) {
@@ -196,6 +283,7 @@ async function onCommand(msg) {
         owned.add(w.id);
         const tab = w.tabs[0];
         ownedTab.set(w.id, tab.id);
+        if (msg.allow) await setGuard(tab.id, msg.allow);
         await chrome.tabs.update(tab.id, { muted: true });
         await new Promise((r) => setTimeout(r, 400));
         await chrome.tabs.update(tab.id, { url: msg.url });
@@ -214,6 +302,12 @@ async function onCommand(msg) {
       }
       case "links":
         return reply(await inPage(msg.tabId, pageLinks));
+      case "type": {
+        const r = await inPage(msg.tabId, pageType, [msg.keys || [], !!msg.submit]);
+        if (!r || !r.submitted) return reply(r || { found: false });
+        await new Promise((res) => setTimeout(res, 800));
+        return reply({ ...r, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+      }
       case "scroll":
         return reply(await inPage(msg.tabId, pageScroll, [msg.steps || 5, msg.minDelay || 800, msg.maxDelay || 3000]));
       case "back":
@@ -242,6 +336,8 @@ async function onCommand(msg) {
       }
       case "close":
         if (owned.has(msg.windowId)) {
+          const t = ownedTab.get(msg.windowId);
+          if (t !== undefined) await clearGuard(t);
           await chrome.windows.remove(msg.windowId);
           owned.delete(msg.windowId);
           ownedTab.delete(msg.windowId);
@@ -267,4 +363,5 @@ async function onCommand(msg) {
   }
 }
 
+clearGuards(); // Reste nach Absturz des Service-Workers
 connect();
