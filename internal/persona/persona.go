@@ -22,6 +22,8 @@ type Meta struct {
 	AcceptLanguage string             `toml:"accept_language"`
 	Suchmaschinen  map[string]float64 `toml:"suchmaschinen"`
 	Erwachsen      float64            `toml:"erwachsen"`
+	// Cookies: Antwort auf Cookie-Banner (7.4): "ablehnen" (Standard) oder "akzeptieren".
+	Cookies string `toml:"cookies"`
 }
 
 type Entdeckung struct {
@@ -138,6 +140,9 @@ func (p *Persona) Validate() []error {
 		add("persona.accept_language fehlt")
 	} else if !acceptRe.MatchString(m.AcceptLanguage) {
 		add("persona.accept_language ungültig: %q", m.AcceptLanguage)
+	}
+	if m.Cookies != "" && m.Cookies != "ablehnen" && m.Cookies != "akzeptieren" {
+		add("persona.cookies muss \"ablehnen\" oder \"akzeptieren\" sein")
 	}
 	if m.Erwachsen < 0 || m.Erwachsen > 1 {
 		add("persona.erwachsen muss zwischen 0 und 1 liegen")

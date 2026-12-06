@@ -215,6 +215,16 @@ Fandom und Reddit (auch innerhalb eines Subreddits) die Ergebnisseite direkt auf
 zählen gegen das Rate-Limit des Hosts. Links, die nur eine Variante der aktuellen Seite sind
 (Reddit-Übersetzung `?tl=it`, Sortierung, `utm_…`), werden übersprungen.
 
+## Cookie-Banner (7.4)
+
+Auf jedem Host einmal je Sitzung beantwortet die Persona einen Cookie-Banner, auch in iframes:
+`cookies = "ablehnen"` (Standard) bzw. `"akzeptieren"` in der Persona. Geklickt wird nur ein Knopf,
+dessen ganze Beschriftung genau passt („Alle ablehnen“, „Reject all“, „Nur notwendige“, „رفض الكل“ …
+bzw. „Alle akzeptieren“, „Accept all“ …), mit Cookie-Bezug im Umfeld (cookie, consent, Datenschutz,
+privacy …). **Nie auf Seiten mit Altersabfrage** (18+, volljährig, age verification …): die werden
+nicht umgangen (F-X1c). Das ist neben Suchformularen der einzige Knopf, den sias drückt (F-N9);
+bei Google/YouTube (`consent.youtube.com`) schickt er deren Zustimmungsformular ab.
+
 ## Video (F-N6)
 
 Hat eine Seite ein großes Video (mindestens 320×180, länger als 20 s, kein Livestream), schaut die
@@ -222,7 +232,8 @@ Persona in 80 % der Fälle: ein knappes Drittel davon bricht nach 8–60 s ab, d
 (ein Viertel bis zum Ende), höchstens 25 Minuten am Stück und nie über das Sitzungsende hinaus.
 Wiedergabe stumm (der Tab ist stummgeschaltet) über `video.play()`; bei YouTube setzt sias die
 Qualität über die Player-Schnittstelle auf 480p, ab halb verbrauchtem Tagesbudget auf 360p
-(dafür läuft das Skript im Seitenkontext). Das Volumen wird geschätzt (480p ≈ 0,9 GB/h,
+(dafür läuft das Skript im Seitenkontext). Auf Startseiten (Aufmacher-Video) schaut sie nur
+8–58 s hinein. Das Volumen wird geschätzt (480p ≈ 0,9 GB/h,
 360p ≈ 0,55 GB/h) und ins Budget gezählt. Danach geht es meist über eine Empfehlung weiter.
 
 ## Suchen und Tippen

@@ -107,6 +107,7 @@ type session struct {
 	videos       int             // angesehene Videos
 	siteSearches int             // Suchen innerhalb von Seiten
 	seenVideo    map[string]bool // Seiten, deren Video schon lief
+	consented    map[string]bool // Hosts, auf denen der Cookie-Banner schon geprüft wurde
 	start        time.Time       // Beginn der Sitzung
 }
 
@@ -338,6 +339,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
+		// Cookie-Banner einmal je Host beantworten (7.4); danach die Seite neu lesen.
+		if s.consent(page.URL) {
+			continue
+		}
 		// Video ansehen oder lesen (scrollen und verweilen)
 		watched, err := s.watch(ctx, page.URL)
 		if err != nil {

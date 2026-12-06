@@ -140,3 +140,30 @@ func navWeight(href, cur string) float64 {
 	}
 	return 1
 }
+
+// consent beantwortet einen Cookie-Banner auf dem Host von page einmal je Sitzung, wie die
+// Persona es tut (cookies = ablehnen | akzeptieren). true: geklickt, Seite hat sich geändert.
+func (s *session) consent(page string) bool {
+	u, err := url.Parse(page)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	if s.consented[h] {
+		return false
+	}
+	if s.consented == nil {
+		s.consented = map[string]bool{}
+	}
+	s.consented[h] = true
+	mode := s.p.Persona.Cookies
+	if mode == "" {
+		mode = "ablehnen"
+	}
+	r, err := s.srv.Call("consent", map[string]any{"tabId": s.tab, "mode": mode}, 30*time.Second)
+	if err != nil || r["clicked"] != true {
+		return false
+	}
+	s.trace("    Cookie-Banner: %q auf %s", r["text"], h)
+	return true
+}

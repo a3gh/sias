@@ -752,6 +752,9 @@ func cmdDrive(args []string) error {
 		BraveBin: bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
+		// Testsitzungen sind echter Verkehr: ins Budget zählen.
+		OnPage:  func() { _ = budget.AddPages(sd, 1, time.Now()) },
+		OnVideo: func(n int64) { _ = budget.AddBytes(sd, n, time.Now()) },
 	})
 }
 

@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 18; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 19; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -276,6 +276,47 @@ async function pageType(keys, submit, site) {
   return { found: true, value: el.value, suggest, submitted };
 }
 
+// Cookie-Banner (Pflichtenheft 7.4, F-N9): Knopf mit genau passender Beschriftung klicken –
+// „Alle ablehnen“ bzw. „Alle akzeptieren“ je nach Persona. Nur Knöpfe, deren ganzer Text einer
+// der Formulierungen entspricht; sonst nichts. Läuft in allen Frames (Banner oft im iframe).
+function pageConsent(mode) {
+  const reject = ["reject all", "alle ablehnen", "ablehnen", "reject", "decline", "decline all",
+    "nur notwendige", "nur notwendige cookies", "only necessary", "necessary only", "use necessary cookies only",
+    "nur erforderliche", "nur erforderliche cookies", "رفض الكل", "رفض"];
+  const accept = ["accept all", "alle akzeptieren", "akzeptieren", "accept", "accept all cookies",
+    "alle zulassen", "alle annehmen", "alle cookies akzeptieren", "قبول الكل", "قبول"];
+  const want = mode === "akzeptieren" ? accept : reject;
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  // Nur mit Cookie-Bezug im Umfeld des Knopfs, nie bei Altersabfragen (F-X1c: nicht umgehen).
+  const cookieRe = /cookie|consent|datenschutz|privacy|tracking|ملفات تعريف الارتباط|الكوكيز/i;
+  const ageRe = /18\+|\b18 (years|jahre)|volljährig|age verification|altersverifikation|altersprüfung|alter bestätigen|confirm your age|are you (18|over)|adult content|erwachsene/i;
+  const context = (e) => {
+    for (let n = e.parentElement, i = 0; n && i < 8; n = n.parentElement, i++) {
+      const t = n.innerText || "";
+      if (t.length > 4000) break;
+      if (cookieRe.test(t)) return t;
+    }
+    return "";
+  };
+  const shown = (e) => {
+    const r = e.getBoundingClientRect();
+    const st = getComputedStyle(e);
+    return r.width >= 8 && r.height >= 8 && st.visibility !== "hidden" && st.display !== "none";
+  };
+  if (ageRe.test((document.body && document.body.innerText || "").slice(0, 5000))) return { clicked: false, age: true };
+  const cand = [...document.querySelectorAll('button, [role="button"], input[type="submit"], input[type="button"]')].filter(shown);
+  for (const w of want) {
+    const b = cand.find((e) => norm(e.innerText || e.value) === w || norm(e.getAttribute("aria-label")) === w);
+    if (b) {
+      const ctx = context(b);
+      if (!ctx || ageRe.test(ctx)) continue;
+      b.click();
+      return { clicked: true, text: w };
+    }
+  }
+  return { clicked: false };
+}
+
 // Video (F-N6): das größte sichtbare Video der Seite. probe liest nur; play startet es stumm in
 // der gewünschten Qualität (YouTube-Player-Schnittstelle, deshalb im Seitenkontext „MAIN“).
 function pageVideo(action, quality) {
@@ -374,6 +415,13 @@ async function onCommand(msg) {
       }
       case "links":
         return reply(await inPage(msg.tabId, pageLinks));
+      case "consent": {
+        const rs = await chrome.scripting.executeScript({ target: { tabId: msg.tabId, allFrames: true }, func: pageConsent, args: [msg.mode || "ablehnen"] });
+        const hit = rs.map((r) => r && r.result).find((r) => r && r.clicked);
+        if (!hit) return reply({ clicked: false });
+        await new Promise((r) => setTimeout(r, 1500));
+        return reply({ clicked: true, text: hit.text, loaded: await waitComplete(msg.tabId, 15000) });
+      }
       case "video":
         return reply(await inPage(msg.tabId, pageVideo, [msg.action || "probe", msg.quality || "large"], "MAIN"));
       case "type": {

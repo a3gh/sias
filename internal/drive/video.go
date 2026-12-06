@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
+	"net/url"
 	"strings"
 	"time"
 
@@ -80,6 +81,10 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	plan := watchPlan(s.rng, length, left)
 	if plan <= 0 {
 		return false, nil
+	}
+	// Video auf einer Startseite (Aufmacher): nur kurz hineinsehen.
+	if u, err := url.Parse(page); err == nil && strings.Trim(u.Path, "/") == "" {
+		plan = min(plan, time.Duration(8+s.rng.IntN(50))*time.Second)
 	}
 	quality, rate := "large", float64(budget.Video480)
 	if s.o.LowVideo != nil && s.o.LowVideo() {
