@@ -5,6 +5,7 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 
 **Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
 Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
+P2 (Personas) läuft: Themen-Cluster pro Sitzung und Blättern sind umgesetzt.
 
 ## Bauen und testen
 
@@ -160,6 +161,22 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
 - Eigene Sperrlisten (Hosts-Format) in `~/.local/state/sias/blocklists/*.txt` schlagen die Positivliste.
 
 Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
+
+## Sitzungsthema und Blättern
+
+**Themen-Cluster:** Jede Sitzung zieht nach den Gewichten der Persona einen Hauptbereich
+(z. B. „browsergames“). 70 % der Einstiege und Suchen bleiben dort, der Rest geht in einen
+anderen Bereich. Nach einem Ausflug wechselt in einem Viertel der Fälle das Thema der Sitzung,
+nach einer Abschweifung nie (die Sitzung kehrt zurück). Über viele Sitzungen entsprechen die
+Anteile den Gewichten. Beim Link-Folgen zählen die `themen` des Sitzungsbereichs viermal so
+stark wie die der übrigen Bereiche.
+
+**Blättern (F-N8):** Hat eine Seite eine nächste Seite (`rel=next`, `<link rel="next">` im
+Kopf, Linktext wie „Weiter“, „Next“, „التالي“, „›“, oder Seitenzahl in `page=`/`/page/N` genau um
+eins erhöht, nur derselbe Host), beginnt mit 35 % ein Blätter-Lauf. Seine Länge ist geometrisch
+verteilt, im Mittel 4 Seiten, höchstens 40 (`blaettern` in `[entdeckung]`, bei Ahmad 12). Geblättert
+wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_tiefe`. Auf Ergebnisseiten
+einer Suchmaschine geht es nur in 8 % der Fälle auf die nächste Seite und nie weiter.
 
 ## Suchen und Tippen
 

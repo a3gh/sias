@@ -30,6 +30,7 @@ type Entdeckung struct {
 	Abdriften    float64 `toml:"abdriften"`
 	MaxTiefe     int     `toml:"max_tiefe"`
 	PDF          bool    `toml:"pdf"`
+	Blaettern    float64 `toml:"blaettern"`    // mittlere Länge eines Blätter-Laufs in Seiten (0 = Standard 4)
 	Themenfilter *bool   `toml:"themenfilter"` // nil = Standard (an)
 }
 
@@ -142,6 +143,9 @@ func (p *Persona) Validate() []error {
 	e := p.Entdeckung
 	if s := e.Stammseiten + e.NeuImThema + e.Abdriften; math.Abs(s-1) > toleranz {
 		add("entdeckung: stammseiten+neu_im_thema+abdriften = %.2f statt 1", s)
+	}
+	if e.Blaettern != 0 && (e.Blaettern < 1 || e.Blaettern > 40) {
+		add("entdeckung.blaettern muss zwischen 1 und 40 liegen")
 	}
 	if e.MaxTiefe <= 0 {
 		add("entdeckung.max_tiefe muss > 0 sein")

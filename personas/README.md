@@ -35,6 +35,7 @@ neu_im_thema = 0.3    # neue Seiten passend zum Thema
 abdriften    = 0.1    # Ausflüge außerhalb des Profils
 max_tiefe    = 12     # maximale Klicks pro Sitzung vom Einstieg aus
 pdf          = true   # PDFs im Browser-Viewer öffnen erlaubt
+blaettern    = 4      # optional: mittlere Länge eines Blätter-Laufs in Seiten (1–40)
 
 [[bereich]]                                     # beliebig viele
 name, art  = "fokus" | "arbeit" | "alltag" | "abschweifung"

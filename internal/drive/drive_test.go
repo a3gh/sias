@@ -33,7 +33,7 @@ func TestChooseLinkRespectsFilter(t *testing.T) {
 		{"https://www.reddit.com/r/WebGames/#top", "", ""},
 	}}
 	for i := 0; i < 200; i++ {
-		got := chooseLink(rng, p, f, pg, false)
+		got := chooseLink(rng, p, -1, f, pg, false)
 		if got != "https://www.reddit.com/r/WebGames/comments/1/new_io_game/" {
 			t.Fatalf("unerlaubter Link gewählt: %q", got)
 		}
@@ -47,7 +47,7 @@ func TestChooseLinkSearchResults(t *testing.T) {
 		{"https://krunker.io/", "Krunker.io – Play now", ""},
 	}}
 	for i := 0; i < 50; i++ {
-		if got := chooseLink(rng, p, f, pg, true); got != "https://krunker.io/" {
+		if got := chooseLink(rng, p, -1, f, pg, true); got != "https://krunker.io/" {
 			t.Fatalf("auf Ergebnisseite gewählt: %q", got)
 		}
 	}
@@ -110,4 +110,3 @@ func TestOmnibox(t *testing.T) {
 		}
 	}
 }
-

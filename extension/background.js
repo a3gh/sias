@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 12; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 13; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -184,10 +184,12 @@ function pageLinks() {
     if (out.length >= 400) break;
   }
   const h1 = document.querySelector("h1");
+  // <link rel="next"> im Kopf: nur Hinweis, welcher sichtbare Link „nächste Seite“ ist.
+  const nextHead = document.querySelector('link[rel~="next" i][href]');
   const rating = document.querySelector('meta[name="rating" i]');
   return {
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
-    rating: rating ? rating.content : "", links: out, lang: document.documentElement.lang || "",
+    rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
     visibility: document.visibilityState, focus: document.hasFocus(),
   };
 }

@@ -93,6 +93,9 @@ type session struct {
 	searches int
 	pages    int
 	blocked  int
+	topic    int // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
+	paging   int // verbleibende Seiten des laufenden Blätter-Laufs
+	paged    int // geblätterte Seiten (Zusammenfassung)
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -190,7 +193,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	logf("Erweiterung verbunden (Build %d)", build)
 
-	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}}
+	s := newSession(o, p, f, srv)
 	startSearch := s.rng.Float64() < o.Mix.StartSearch
 	first := "https://" + s.pickSeed()
 	if startSearch {
@@ -309,6 +312,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			return nil
 		}
 
+		if next := s.wantPage(page); next != "" && s.turnPage(next) {
+			continue
+		}
 		x := s.rng.Float64()
 		switch {
 		case x < o.Mix.Search:
@@ -330,7 +336,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten, %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.searches, s.blocked)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.searches, s.blocked)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -362,6 +368,7 @@ type pageInfo struct {
 	safety.Page
 	Visibility string
 	Links      []link
+	Next       string // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
 }
 
 type link struct{ Href, Text, Rel string }
@@ -372,7 +379,7 @@ func (s *session) page() (pageInfo, error) {
 		return pageInfo{}, err
 	}
 	str := func(k string) string { v, _ := lr[k].(string); return v }
-	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility")}
+	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
 		m, _ := l.(map[string]any)
@@ -414,6 +421,7 @@ func (s *session) entry() {
 		seed := "https://" + s.pickSeed()
 		if s.navigate(seed) {
 			s.depth = 0
+			s.paging = 0
 			s.o.Trace("    neuer Einstieg: %s", seed)
 			return
 		}
@@ -426,8 +434,9 @@ func (s *session) follow(pg pageInfo) {
 	if u, err := url.Parse(pg.URL); err == nil {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
+	s.paging = 0
 	for i := 0; i < 3; i++ {
-		next := chooseLink(s.rng, s.p, s.f, pg, onSearch)
+		next := chooseLink(s.rng, s.p, s.topic, s.f, pg, onSearch)
 		if next == "" {
 			break
 		}
@@ -581,16 +590,9 @@ func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	return time.Duration(sec * float64(time.Second))
 }
 
-// pickSeed wählt eine Startseite gewichtet nach Bereich.
+// pickSeed wählt eine Startseite aus dem Bereich, in dem die Sitzung gerade ist (area).
 func (s *session) pickSeed() string {
-	x := s.rng.Float64()
-	for _, b := range s.p.Bereiche {
-		x -= b.Gewicht
-		if x <= 0 && len(b.Seiten) > 0 {
-			return b.Seiten[s.rng.IntN(len(b.Seiten))]
-		}
-	}
-	b := s.p.Bereiche[0]
+	b := s.p.Bereiche[s.area(false)]
 	return b.Seiten[s.rng.IntN(len(b.Seiten))]
 }
 
@@ -620,29 +622,14 @@ func (s *session) pickEngine() string {
 	return last
 }
 
-// pickQuery wählt einen Suchbegriff: Bereich nach Gewicht (nur Bereiche mit Suchen), Sprache
+// pickQuery wählt einen Suchbegriff: Bereich wie bei area (nur Bereiche mit Suchen), Sprache
 // nach dem Sprachprofil der Persona (nur Sprachen, für die der Bereich Begriffe hat).
 func (s *session) pickQuery() string {
-	var bs []persona.Bereich
-	var total float64
-	for _, b := range s.p.Bereiche {
-		if len(b.Suchen) > 0 {
-			bs = append(bs, b)
-			total += b.Gewicht
-		}
-	}
-	if len(bs) == 0 {
+	i := s.area(true)
+	if i < 0 {
 		return ""
 	}
-	x := s.rng.Float64() * total
-	b := bs[len(bs)-1]
-	for _, c := range bs {
-		x -= c.Gewicht
-		if x <= 0 {
-			b = c
-			break
-		}
-	}
+	b := s.p.Bereiche[i]
 	var lt float64
 	langs := sortedKeys(b.Suchen)
 	for _, l := range langs {
@@ -678,12 +665,26 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 // chooseLink wählt einen sichtbaren Link, den der Safety-Filter erlaubt, und bevorzugt Links,
-// deren Text oder URL zu den Themen der Persona passt. Auf Ergebnisseiten einer Suchmaschine
+// deren Text oder URL zu den Themen der Persona passt, vor allem zu denen des Sitzungsbereichs
+// topic (Index in p.Bereiche; -1 = keiner). Auf Ergebnisseiten einer Suchmaschine
 // nur Treffer außerhalb der Suchmaschine.
-func chooseLink(rng *rand.Rand, p *persona.Persona, f *safety.Filter, pg pageInfo, onSearch bool) string {
-	var themen []string
-	for _, b := range p.Bereiche {
-		themen = append(themen, b.Themen...)
+func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter, pg pageInfo, onSearch bool) string {
+	// Themen des Sitzungsbereichs zählen stark, die übrigen Bereiche der Persona schwach.
+	type thema struct {
+		wort string
+		w    float64
+	}
+	var themen []thema
+	for i, b := range p.Bereiche {
+		w := 1.0
+		if i == topic {
+			w = 4
+		}
+		for _, t := range b.Themen {
+			if t != "" {
+				themen = append(themen, thema{strings.ToLower(t), w})
+			}
+		}
 	}
 	type cand struct {
 		href string
@@ -710,8 +711,8 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, f *safety.Filter, pg pageInf
 			w += 1 // Artikel-/Thread-Titel eher als Icons
 		}
 		for _, t := range themen {
-			if t != "" && strings.Contains(lower, strings.ToLower(t)) {
-				w += 3
+			if strings.Contains(lower, t.wort) {
+				w += t.w
 			}
 		}
 		cs = append(cs, cand{l.Href, w})

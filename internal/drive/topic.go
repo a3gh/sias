@@ -1,0 +1,138 @@
+package drive
+
+import (
+	"net/url"
+	"time"
+
+	"sias/internal/bridge"
+	"sias/internal/persona"
+	"sias/internal/safety"
+)
+
+// Themen-Cluster pro Sitzung (Pflichtenheft 6): Eine Sitzung hat einen Hauptbereich, gezogen
+// nach den Gewichten der Persona. Einstiege und Suchen bleiben meist dort; gelegentlich geht es
+// in einen anderen Bereich – eine Abschweifung nur vorübergehend, sonst wechselt mit etwas
+// Wahrscheinlichkeit das Thema der Sitzung. Hauptbereich, Ausflüge und Wechsel folgen alle den
+// Gewichten, so dass die Anteile über viele Sitzungen den Gewichten der Persona entsprechen.
+const (
+	topicStay   = 0.7  // Anteil der Einstiege/Suchen im aktuellen Bereich
+	topicSwitch = 0.25 // Anteil der Ausflüge, nach denen das Thema der Sitzung wechselt
+)
+
+func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
+	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}}
+	s.topic = s.weighted(func(b persona.Bereich) bool { return len(b.Seiten) > 0 })
+	return s
+}
+
+// area wählt den Bereich für den nächsten Einstieg (search: für die nächste Suche, dann nur
+// Bereiche mit Suchbegriffen). -1, wenn kein Bereich passt.
+func (s *session) area(search bool) int {
+	ok := func(b persona.Bereich) bool {
+		if search {
+			return len(b.Suchen) > 0
+		}
+		return len(b.Seiten) > 0
+	}
+	if s.topic >= 0 && ok(s.p.Bereiche[s.topic]) && s.rng.Float64() < topicStay {
+		return s.topic
+	}
+	i := s.weighted(ok)
+	if i >= 0 && i != s.topic && s.p.Bereiche[i].Art != "abschweifung" && s.rng.Float64() < topicSwitch {
+		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Bereiche[i].Name)
+		s.topic = i
+	}
+	return i
+}
+
+// weighted zieht einen Bereich nach Gewicht unter denen, für die ok gilt; -1, wenn keiner.
+func (s *session) weighted(ok func(persona.Bereich) bool) int {
+	var total float64
+	last := -1
+	for i, b := range s.p.Bereiche {
+		if ok(b) {
+			total += b.Gewicht
+			last = i
+		}
+	}
+	if last < 0 || total <= 0 {
+		return last
+	}
+	x := s.rng.Float64() * total
+	for i, b := range s.p.Bereiche {
+		if !ok(b) {
+			continue
+		}
+		x -= b.Gewicht
+		if x <= 0 {
+			return i
+		}
+	}
+	return last
+}
+
+func (s *session) areaName(i int) string {
+	if i < 0 || i >= len(s.p.Bereiche) {
+		return "-"
+	}
+	return s.p.Bereiche[i].Name
+}
+
+// wantPage entscheidet nach dem Lesen, ob auf die nächste Seite geblättert wird, und liefert
+// deren Adresse oder "". Ein Lauf beginnt mit pageStart (Ergebnisseiten: pageStartSearch, dann
+// nur eine Seite) und dauert runLength Seiten.
+func (s *session) wantPage(pg pageInfo) string {
+	next := nextPage(pg)
+	if next == "" || s.f.CheckLink(next, "", "") != nil {
+		s.paging = 0
+		return ""
+	}
+	if s.paging > 0 {
+		s.paging--
+		return next
+	}
+	onSearch := false
+	if u, err := url.Parse(pg.URL); err == nil {
+		onSearch = s.f.IsSearchHost(u.Hostname())
+	}
+	if onSearch {
+		if s.rng.Float64() < pageStartSearch {
+			return next
+		}
+		return ""
+	}
+	if s.rng.Float64() < pageStart {
+		s.paging = runLength(s.rng, s.pageMean()) - 1
+		return next
+	}
+	return ""
+}
+
+func (s *session) pageMean() float64 {
+	if m := s.p.Entdeckung.Blaettern; m >= 1 {
+		return m
+	}
+	return pageMean
+}
+
+// turnPage blättert um (Klick auf den sichtbaren Link). Blättern zählt nicht gegen max_tiefe.
+// false: Rate-Limit des Hosts, dann geht die Sitzung normal weiter.
+func (s *session) turnPage(next string) bool {
+	if err := s.f.Take(next, time.Now()); err != nil {
+		s.paging = 0
+		return false
+	}
+	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
+	if err != nil || cr["clicked"] != true {
+		_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
+	}
+	s.paged++
+	s.trace("    geblättert (noch %d): %s", s.paging, shortURL(next))
+	return true
+}
+
+func (s *session) trace(format string, a ...any) {
+	if s.o.Trace != nil {
+		s.o.Trace(format, a...)
+	}
+}
