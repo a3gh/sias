@@ -158,6 +158,8 @@ func Run(ctx context.Context, c Config) error {
 		}()
 	}
 
+	go watchBrave(ctx, c.PersonaDir, vlog, logf)
+
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.Mode)
 	defer logf("Daemon beendet")
@@ -276,6 +278,71 @@ func waitUntil(ctx context.Context, t time.Time) error {
 		if s, err := state.Load(); err == nil && !s.Enabled {
 			return errOff
 		}
+	}
+}
+
+// RestoreStartProfile setzt bei beendetem Brave das Startprofil auf dein Profil zurück und
+// entfernt die Rausch-Profile aus der Liste der wiederherzustellenden Profile.
+func RestoreStartProfile(personaDir string) (bool, error) {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return false, err
+	}
+	profs, _, err := brave.Profiles(dd)
+	if err != nil {
+		return false, err
+	}
+	ps, err := persona.LoadDir(personaDir)
+	if err != nil {
+		return false, err
+	}
+	names := map[string]bool{}
+	for _, p := range ps {
+		names[p.Persona.Profil] = true
+	}
+	var noise []string
+	for _, pr := range profs {
+		if names[pr.Name] {
+			noise = append(noise, pr.Dir)
+		}
+	}
+	return brave.RestoreUserProfile(dd, noise)
+}
+
+// watchBrave korrigiert das Startprofil, sobald Brave beendet wurde (und beim Start des
+// Daemons, falls Brave nicht läuft).
+func watchBrave(ctx context.Context, personaDir string, vlog, logf func(string, ...any)) {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return
+	}
+	fix := func() {
+		if changed, err := RestoreStartProfile(personaDir); err != nil {
+			logf("Startprofil zurücksetzen: %v", err)
+		} else if changed {
+			vlog("Startprofil zurückgesetzt")
+		}
+	}
+	was := brave.RunningFor(dd)
+	if !was {
+		fix()
+	}
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		now := brave.RunningFor(dd)
+		if was && !now {
+			time.Sleep(1500 * time.Millisecond) // Brave schreibt Local State beim Beenden
+			if !brave.RunningFor(dd) {
+				fix()
+			}
+		}
+		was = now
 	}
 }
 

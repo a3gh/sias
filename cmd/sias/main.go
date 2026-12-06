@@ -162,6 +162,11 @@ func cmdKill() error {
 	if err != nil {
 		return err
 	}
+	if dir, err := filepath.Abs(persona.DirFromEnv()); err == nil {
+		if changed, _ := daemon.RestoreStartProfile(dir); changed {
+			fmt.Println("Brave-Startprofil auf dein Profil zurückgesetzt.")
+		}
+	}
 	// Falls der Daemon hart beendet wurde und nicht mehr selbst aufräumen konnte.
 	if removed, err := wm.TeardownVirt(); err != nil {
 		fmt.Fprintln(os.Stderr, "Warnung: virtueller Monitor:", err)
@@ -273,6 +278,11 @@ func cmdProfiles() error {
 		return err
 	}
 	fmt.Printf("Brave: %s (%s)\nDaten: %s\n\n", ver, bin, dd)
+	if dir, err := filepath.Abs(persona.DirFromEnv()); err == nil {
+		if changed, _ := daemon.RestoreStartProfile(dir); changed {
+			fmt.Println("Startprofil auf dein Profil zurückgesetzt (Brave lief nicht).")
+		}
+	}
 	profs, last, err := brave.Profiles(dd)
 	if err != nil {
 		return err
