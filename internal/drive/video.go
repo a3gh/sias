@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
+	"strings"
 	"time"
 
 	"sias/internal/budget"
@@ -53,6 +54,9 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	}
 	pr, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second)
 	if err != nil || pr["found"] != true {
+		if strings.Contains(page, "/watch") {
+			s.trace("    Video: kein Video-Element gefunden (%v)", err)
+		}
 		return false, nil
 	}
 	length, _ := pr["duration"].(float64)
