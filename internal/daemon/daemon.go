@@ -349,32 +349,74 @@ func waitUntil(ctx context.Context, t time.Time) error {
 	}
 }
 
-// RestoreStartProfile setzt bei beendetem Brave das Startprofil auf dein Profil zurück und
-// entfernt die Rausch-Profile aus der Liste der wiederherzustellenden Profile.
-func RestoreStartProfile(personaDir string) (bool, error) {
-	dd, err := brave.UserDataDir()
+// noiseProfiles liefert das Brave-Datenverzeichnis, dein Profil und die Rausch-Profile.
+func noiseProfiles(personaDir string) (dd, user string, noise []string, err error) {
+	dd, err = brave.UserDataDir()
 	if err != nil {
-		return false, err
+		return
 	}
-	profs, _, err := brave.Profiles(dd)
+	profs, lastUsed, err := brave.Profiles(dd)
 	if err != nil {
-		return false, err
+		return
 	}
 	ps, err := persona.LoadDir(personaDir)
 	if err != nil {
-		return false, err
+		return
 	}
 	names := map[string]bool{}
 	for _, p := range ps {
 		names[p.Persona.Profil] = true
 	}
-	var noise []string
 	for _, pr := range profs {
 		if names[pr.Name] {
 			noise = append(noise, pr.Dir)
 		}
 	}
+	user = brave.UserDir(profs, lastUsed, noise)
+	return
+}
+
+// RestoreStartProfile setzt bei beendetem Brave das Startprofil auf dein Profil zurück und
+// entfernt Rausch-Profile aus der Wiederherstellungsliste (Pflichtenheft 3.3).
+func RestoreStartProfile(personaDir string) (bool, error) {
+	dd, _, noise, err := noiseProfiles(personaDir)
+	if err != nil {
+		return false, err
+	}
 	return brave.RestoreUserProfile(dd, noise)
+}
+
+// SyncProfileSettings übernimmt bei beendetem Brave deine Datenschutz-Einstellungen in die
+// Rausch-Profile (F-B5). Rückgabe: Zahl geänderter Profile.
+func SyncProfileSettings(personaDir string) (int, error) {
+	dd, user, noise, err := noiseProfiles(personaDir)
+	if err != nil {
+		return 0, err
+	}
+	if user == "" {
+		return 0, errors.New("kein Nutzerprofil gefunden")
+	}
+	return brave.SyncSettings(dd, user, noise)
+}
+
+// ProfileDiffs vergleicht deine Einstellungen mit jedem Rausch-Profil (nur lesend).
+func ProfileDiffs(personaDir string) (map[string][]brave.Diff, error) {
+	dd, user, noise, err := noiseProfiles(personaDir)
+	if err != nil {
+		return nil, err
+	}
+	if user == "" {
+		return nil, errors.New("kein Nutzerprofil gefunden")
+	}
+	out := map[string][]brave.Diff{}
+	for _, n := range noise {
+		d, err := brave.CompareSettings(dd, user, n)
+		if err != nil {
+			return nil, err
+		}
+		out[n] = d
+	}
+	return out, nil
 }
 
 // watchBrave korrigiert das Startprofil, sobald Brave beendet wurde (und beim Start des
@@ -389,6 +431,11 @@ func watchBrave(ctx context.Context, personaDir string, vlog, logf func(string, 
 			logf("Startprofil zurücksetzen: %v", err)
 		} else if changed {
 			vlog("Startprofil zurückgesetzt")
+		}
+		if n, err := SyncProfileSettings(personaDir); err != nil {
+			logf("Einstellungen abgleichen: %v", err)
+		} else if n > 0 {
+			vlog("Einstellungen in %d Rausch-Profil(en) angeglichen", n)
 		}
 	}
 	was := brave.RunningFor(dd)

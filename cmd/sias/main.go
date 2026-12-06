@@ -154,6 +154,7 @@ func cmdStatus() error {
 	default:
 		fmt.Println("Wächter: frei")
 	}
+	printProfileDiffs(false)
 	return nil
 }
 
@@ -337,7 +338,44 @@ func cmdProfiles() error {
 			fmt.Printf("  %-12q → %-8s %s\n", p.Persona.Profil, p.Persona.ID, st)
 		}
 	}
+	printProfileDiffs(true)
 	return nil
+}
+
+// printProfileDiffs vergleicht deine Datenschutz-Einstellungen mit den Rausch-Profilen (F-B5)
+// und gleicht sie bei beendetem Brave an. DNS (F-B7) gilt in Brave für alle Profile gemeinsam.
+func printProfileDiffs(verbose bool) {
+	dir, err := filepath.Abs(persona.DirFromEnv())
+	if err != nil {
+		return
+	}
+	if n, err := daemon.SyncProfileSettings(dir); err == nil && n > 0 {
+		fmt.Printf("\nEinstellungen in %d Rausch-Profil(en) an dein Profil angeglichen.\n", n)
+	}
+	diffs, err := daemon.ProfileDiffs(dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Einstellungsvergleich:", err)
+		return
+	}
+	total := 0
+	for _, d := range diffs {
+		total += len(d)
+	}
+	if total == 0 {
+		fmt.Println("\nEinstellungen: Rausch-Profile gleich wie dein Profil (Shields, Cookies, Sprache, DNS).")
+		return
+	}
+	fmt.Printf("\nEinstellungen: %d Abweichung(en).", total)
+	if !verbose {
+		fmt.Println(" Details: sias profiles")
+		return
+	}
+	fmt.Println(" Werden beim nächsten Beenden von Brave angeglichen (Erweiterungen bitte selbst installieren):")
+	for dir, ds := range diffs {
+		for _, d := range ds {
+			fmt.Printf("  %s: %s\n", dir, d)
+		}
+	}
 }
 
 func cmdCalibrate(args []string) error {

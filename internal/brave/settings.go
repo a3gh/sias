@@ -1,0 +1,300 @@
+package brave
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
+)
+
+// SyncKeys sind die Einstellungen, die das Netzverhalten oder den Fingerabdruck betreffen und im
+// Rausch-Profil genau wie in deinem Profil sein müssen (F-B5). Fehlt ein Schlüssel in deinem
+// Profil, gilt dort der Brave-Standard – dann wird er auch im Rausch-Profil entfernt.
+// Ganze Teilbäume (z. B. die Standard-Shields) werden als Einheit verglichen.
+var SyncKeys = []string{
+	"brave.de_amp.enabled",
+	"brave.debounce.enabled",
+	"brave.reduce_language",
+	"brave.shields.stats_badge_visible",
+	"brave.shields.advanced_view_enabled",
+	"profile.cookie_controls_mode",
+	"profile.block_third_party_cookies",
+	"profile.default_content_setting_values",
+	"enable_do_not_track",
+	"net.network_prediction_options",
+	"webrtc.ip_handling_policy",
+	"webrtc.multiple_routes_enabled",
+	"webrtc.nonproxied_udp_enabled",
+	"intl.accept_languages",
+	"intl.selected_languages",
+	"https_only_mode_enabled",
+	"https_upgrades",
+	"safebrowsing.enabled",
+	"safebrowsing.enhanced",
+	"search.suggest_enabled",
+}
+
+// Diff ist eine abweichende Einstellung. Extension=true: Erweiterung, die nur in deinem Profil
+// installiert ist (kann sias nicht selbst installieren).
+type Diff struct {
+	Key       string
+	User      any
+	Noise     any
+	Extension bool
+}
+
+func (d Diff) String() string {
+	if d.Extension {
+		return fmt.Sprintf("Erweiterung %s fehlt im Rausch-Profil", d.Key)
+	}
+	return fmt.Sprintf("%s: dein Profil %s, Rausch-Profil %s", d.Key, show(d.User), show(d.Noise))
+}
+
+func show(v any) string {
+	if v == nil {
+		return "Standard"
+	}
+	b, _ := json.Marshal(v)
+	s := string(b)
+	if len(s) > 60 {
+		s = s[:57] + "..."
+	}
+	return s
+}
+
+// CompareSettings vergleicht die Datenschutz-Einstellungen von deinem Profil (userDir) mit
+// einem Rausch-Profil. Liest nur.
+func CompareSettings(dataDir, userDir, noiseDir string) ([]Diff, error) {
+	u, err := readPrefs(filepath.Join(dataDir, userDir, "Preferences"))
+	if err != nil {
+		return nil, err
+	}
+	n, err := readPrefs(filepath.Join(dataDir, noiseDir, "Preferences"))
+	if err != nil {
+		return nil, err
+	}
+	return compare(u, n), nil
+}
+
+func compare(u, n map[string]any) []Diff {
+	var out []Diff
+	for _, k := range SyncKeys {
+		uv, nv := get(u, k), get(n, k)
+		if !equal(uv, nv) {
+			out = append(out, Diff{Key: k, User: uv, Noise: nv})
+		}
+	}
+	ue, ne := userExtensions(u), userExtensions(n)
+	var missing []string
+	for id, name := range ue {
+		if _, ok := ne[id]; !ok {
+			missing = append(missing, id+" ("+name+")")
+		}
+	}
+	sort.Strings(missing)
+	for _, m := range missing {
+		out = append(out, Diff{Key: m, Extension: true})
+	}
+	return out
+}
+
+// SyncSettings übernimmt die SyncKeys aus deinem Profil in die Rausch-Profile. Nur bei
+// beendetem Brave (sonst überschreibt Brave die Datei). Rückgabe: Zahl geänderter Profile.
+func SyncSettings(dataDir, userDir string, noise []string) (int, error) {
+	if RunningFor(dataDir) {
+		return 0, errors.New("Brave läuft")
+	}
+	u, err := readPrefs(filepath.Join(dataDir, userDir, "Preferences"))
+	if err != nil {
+		return 0, err
+	}
+	changed := 0
+	for _, nd := range noise {
+		if nd == userDir {
+			continue
+		}
+		did := false
+		err := patchJSON(filepath.Join(dataDir, nd, "Preferences"), func(m map[string]any) error {
+			did = applySettings(u, m)
+			if !did {
+				return errUnchanged
+			}
+			return nil
+		})
+		if errors.Is(err, errUnchanged) {
+			continue
+		}
+		if err != nil {
+			return changed, fmt.Errorf("%s: %w", nd, err)
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+// applySettings überträgt die SyncKeys von u nach n. Rückgabe: true, wenn n geändert wurde.
+func applySettings(u, n map[string]any) bool {
+	did := false
+	for _, k := range SyncKeys {
+		uv, nv := get(u, k), get(n, k)
+		if equal(uv, nv) {
+			continue
+		}
+		set(n, k, deepCopy(uv))
+		did = true
+	}
+	return did
+}
+
+// UserDir wählt dein Profil: das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst
+// "Default" bzw. das erste Nicht-Rausch-Profil.
+func UserDir(profs []Profile, lastUsed string, noise []string) string {
+	isNoise := map[string]bool{}
+	for _, n := range noise {
+		isNoise[n] = true
+	}
+	if lastUsed != "" && !isNoise[lastUsed] {
+		return lastUsed
+	}
+	first := ""
+	for _, p := range profs {
+		if isNoise[p.Dir] {
+			continue
+		}
+		if p.Dir == "Default" {
+			return p.Dir
+		}
+		if first == "" {
+			first = p.Dir
+		}
+	}
+	return first
+}
+
+func readPrefs(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return m, nil
+}
+
+// userExtensions: vom Nutzer installierte Erweiterungen (ohne Komponenten, ohne entpackt
+// geladene wie die sias-Erweiterung). id → Name.
+func userExtensions(p map[string]any) map[string]string {
+	out := map[string]string{}
+	ext, _ := get(p, "extensions.settings").(map[string]any)
+	for id, v := range ext {
+		e, _ := v.(map[string]any)
+		loc, _ := e["location"].(json.Number)
+		switch loc.String() {
+		case "1", "6", "7", "8", "9": // intern/Policy/extern installiert
+		default:
+			continue // 4 = entpackt, 5/10 = Komponente
+		}
+		name := id
+		if m, ok := e["manifest"].(map[string]any); ok {
+			if s, ok := m["name"].(string); ok && !strings.HasPrefix(s, "__MSG_") {
+				name = s
+			}
+		}
+		out[id] = name
+	}
+	return out
+}
+
+func get(m map[string]any, key string) any {
+	var cur any = m
+	for _, part := range strings.Split(key, ".") {
+		mm, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur, ok = mm[part]
+		if !ok {
+			return nil
+		}
+	}
+	return cur
+}
+
+// set setzt key; v == nil entfernt ihn (Brave-Standard).
+func set(m map[string]any, key string, v any) {
+	parts := strings.Split(key, ".")
+	cur := m
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := cur[p].(map[string]any)
+		if !ok {
+			if v == nil {
+				return
+			}
+			next = map[string]any{}
+			cur[p] = next
+		}
+		cur = next
+	}
+	last := parts[len(parts)-1]
+	if v == nil {
+		delete(cur, last)
+	} else {
+		cur[last] = v
+	}
+}
+
+func equal(a, b any) bool {
+	return reflect.DeepEqual(norm(a), norm(b))
+}
+
+// norm macht Zahlen vergleichbar (1 und 1.0 gleich).
+func norm(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		f, err := x.Float64()
+		if err != nil {
+			return x.String()
+		}
+		return f
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[k] = norm(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = norm(e)
+		}
+		return out
+	}
+	return v
+}
+
+func deepCopy(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[k] = deepCopy(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = deepCopy(e)
+		}
+		return out
+	}
+	return v
+}

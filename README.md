@@ -107,6 +107,14 @@ genutzte Profil auf deins zurück und streicht die Rausch-Profile aus den wieder
 Profilen – sonst öffnete Brave beim nächsten Start „Freizeit“. Auch `sias kill` und `sias profiles`
 tun das, wenn Brave nicht läuft.
 
+**Gleiche Einstellungen (F-B5/F-B7):** Bei beendetem Brave übernimmt der Daemon (und
+`sias profiles`/`sias status`) die netzrelevanten Einstellungen deines Profils in die
+Rausch-Profile: De-AMP, Debounce, Cookie-Modus, Standard-Shields, Do-Not-Track, WebRTC,
+Sprachen, Vorschläge u. a. (Liste: `brave.SyncKeys`). Erweiterungen kann sias nicht installieren –
+fehlende werden in `sias profiles` gemeldet. DNS/DoH steht in Brave in `Local State` und gilt für
+alle Profile gemeinsam, ist also automatisch gleich. Pro-Seite-Ausnahmen (Shields aus für eine
+Seite) werden nicht übernommen.
+
 **Neukalibrierung (F-K3):** Ist `calibration.json` älter als 7 Tage, wertet der Daemon deinen
 Verlauf (Profil `Default`, 90 Tage) neu aus.
 
