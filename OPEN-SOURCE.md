@@ -1,0 +1,298 @@
+# sias als Open-Source-Projekt – was dafür nötig wäre
+
+Stand: 2026-12-06 · Status: Recherche/Entwurf · Umsetzung frühestens nach der Testphase (einige Wochen Dauerbetrieb)
+
+Heute ist sias auf **einen** Menschen, **einen** Rechner und **ein** Bedrohungsmodell zugeschnitten:
+Brave unter X11 mit i3, deutsches Tastaturlayout, das Profil `Default` als echtes Profil, ein fester
+Persona-Katalog, deutsche Bedienung, Doku in der Du-Form. Dieses Dokument sammelt, was sich ändern
+müsste, damit viele Leute sias für **ihre** Fälle nutzen können. Außerdem steht hier, wo Open Source dem
+eigentlichen Ziel schadet.
+
+Reihenfolge nach Gewicht: Die Kapitel 1 und 2 entscheiden, **ob** und **in welcher Form** eine
+Veröffentlichung sinnvoll ist. Die Kapitel 3 bis 9 beschreiben, **wie** sie ginge.
+
+---
+
+## 1. Der Zielkonflikt: Offener Code wird zur Signatur
+
+sias soll gegen einen Trojaner auf dem eigenen Gerät (G3, Pflichtenheft 2) und gegen Netzbeobachter
+(G1/G2) ununterscheidbares Rauschen erzeugen. Alles, was im öffentlichen Repo fest steht, kann ein
+Angreifer als Erkennungsmerkmal verwenden, und Malware-Autoren lesen GitHub mit. Ein Infostealer
+braucht dann nur eine Regel wie „Profil mit Erweiterung X → Rauschen, Verlauf verwerfen“.
+
+### 1.1 Feste Merkmale im heutigen Code
+
+| Merkmal | Fundstelle | Was ein Angreifer daraus macht |
+|---------|------------|--------------------------------|
+| Erweiterungs-ID `encejepfeoefekmmfcnpcaejjlhemdnb` (folgt aus dem festen `key` im Manifest) | `internal/bridge/bridge.go:36`, `extension/manifest.json:6` | Profile mit dieser Erweiterung im Ordner `Extensions/` sind Rauschen |
+| Name „Reading Helper“ und Native-Messaging-Host `local.reading.helper` | `extension/manifest.json:3`, `internal/bridge/bridge.go:25`, `extension/background.js:7` | Datei `NativeMessagingHosts/local.reading.helper.json` verrät die Installation |
+| Binary-, Dienst- und Verzeichnisname `sias` | `internal/state/state.go:28`, `internal/service/service.go:31`, `~/.local/state/sias/` | Prozessliste, `systemctl --user`, Dateisystem |
+| Virtueller Monitor `sias-virt`, i3-Workspace `sias` | `internal/wm/i3.go:168` | `xrandr --listmonitors` zeigt ihn |
+| Profilnamen „Freizeit“, „Projekte“, „Dokumente“ … samt Avataren | Pflichtenheft 3.4, `personas/*.toml` | Bekannte Liste, man vergleicht die Profilnamen mit `Local State` |
+| Persona-Katalog mit festen Startseiten und Suchbegriffen | `personas/*.toml` | Domain- und Suchbegriff-Mix aller Installationen ist gleich und bekannt (siehe 1.2) |
+| Verhaltenskonstanten (Log-Normal-Median 25 s, 35 % Blättern, 8 % Ergebnisseite 2, Video 80 % …) | `internal/drive/*` | Statistischer Fingerabdruck über viele Sitzungen |
+| Content-Script-Eingaben mit `isTrusted: false` | Pflichtenheft 3.3 | Für Websites (G5) erkennbar, im Code für jeden nachlesbar |
+
+Ein Teil davon ist auch bei geschlossenem Code auffindbar (Binary-Analyse). Offener Code senkt die
+Hürde aber von „gezielter Analyst“ (G4, ausdrücklich nicht abgedeckt) auf „jeder Malware-Autor mit
+einer Regex“, und das trifft genau G3.
+
+### 1.2 Gegenmaßnahme: Variation je Installation
+
+Grundsatz: **Was im Repo steht, ist Werkzeug. Was eine Installation auszeichnet, entsteht erst bei
+ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installationen sähen gleich aus“;
+12: „Nutzerindividuelle, wachsende Korpora statt fester Listen“).
+
+- **Erweiterung:** Jede Installation erzeugt ein eigenes Schlüsselpaar. Daraus folgt eine eigene
+  Erweiterungs-ID. Name, Beschreibung und Icon wählt sie aus einem großen Pool realistischer
+  Erweiterungsnamen oder lässt sie den Nutzer selbst setzen. Dasselbe gilt für den Namen des
+  Native-Messaging-Hosts. Technisch: `sias setup` schreibt `manifest.json` mit eigenem `key` und
+  passt `HostName`/`ExtensionID` zur Laufzeit an (heute Konstanten).
+- **Namen und Pfade:** Binary, systemd-Unit, Zustandsverzeichnis, virtueller Monitor und Workspace
+  frei wählbar. Der Projektname darf im laufenden System nirgends vorkommen. Anleitung: Binary unter
+  beliebigem Namen bauen (`go build -o ~/.local/bin/<name>`), alles andere aus der Konfiguration.
+- **Profilnamen:** Nicht aus dem Katalog übernehmen. Der Generator schlägt alltägliche Namen vor, der
+  Nutzer bestätigt sie.
+- **Personas:** Werden **je Nutzer erzeugt**, nicht ausgeliefert. F-P6 (Generator aus Stichworten)
+  wird damit von „Kann“ zur Voraussetzung. Mitgelieferte Personas dienen nur als Vorlage und Testdaten.
+  Zusätzlich hilft die vorhandene Entdeckung (F-D1–F-D5): Nach einigen Wochen hat jede Installation
+  ohnehin einen eigenen Seitenbestand.
+- **Verhaltensparameter:** Konstanten wie die Blätter- oder Video-Wahrscheinlichkeit werden je
+  Installation einmalig in plausiblen Bereichen gezogen und gespeichert (stabil für diese Installation,
+  verschieden zwischen Installationen). Das Zeitverhalten ist schon heute individuell (Kalibrierung).
+
+### 1.3 Was Variation nicht löst
+
+- Der **Mechanismus** bleibt öffentlich: Erweiterung mit `nativeMessaging` + `declarativeNetRequest`
+  in einem Nebenprofil, Fenster auf einem Monitor außerhalb des sichtbaren Bereichs, ein Daemon mit
+  Unix-Socket. Eine Heuristik auf diese Kombination ist schwerer als ein String-Vergleich, aber machbar.
+  Das muss offen dokumentiert werden (Ehrlichkeit wie in 2.1/3.2 des Pflichtenhefts).
+- **Netzseite:** Viele Installationen mit ähnlichen Startlisten erzeugen bei Zielseiten und Trackern
+  ein gemeinsames Muster („Clients, die genau diese 40 Nischenseiten besuchen“). Variation der
+  Startlisten ist deshalb nicht nur Kosmetik.
+- **Gesamtlast:** Das Rate-Limit (F-X4) gilt je Installation. Bei vielen Installationen addiert sich
+  die Last auf kleinen Nischen-Seiten. Gegenmittel: im Generator große, belastbare Seiten bevorzugen,
+  kleine Seiten nur selten und mit strengeren Limits, keine gemeinsamen „Geheimtipp“-Listen.
+
+### 1.4 Entscheidungsfrage
+
+Bevor umgebaut wird, zu entscheiden:
+
+1. **Vollständig offen** mit Variation je Installation (oben). Mehr Nutzer, mehr Prüfung des Codes,
+   aber das Schutzniveau gegen G3 sinkt für alle etwas.
+2. **Offener Kern, private Ausprägung:** Engine, Safety-Filter und Adapter offen. Personas, Namenspools
+   und Verhaltensparameter entstehen lokal und werden nie geteilt. (Empfehlung.)
+3. **Nicht veröffentlichen**, nur einzelne Bausteine (z. B. Safety-Filter, Kalibrierung) als
+   eigenständige Bibliotheken.
+
+---
+
+## 2. Persona-Katalog und Inhalte: Was ins öffentliche Repo gehört
+
+Der heutige Katalog passt zu **diesem** Haushalt und **diesem** Bedrohungsmodell. Öffentlich und als
+Standard ausgeliefert, bringt er Probleme mit:
+
+- **Erwachsenen- und Fetisch-Personas** (Karim, Elias, Nico; geringer Anteil bei Jonas, Daniel). Als
+  Standard in einem öffentlichen Repo ein Reputations- und Plattformrisiko (GitHub-Richtlinien,
+  Paketquellen). Für Nutzer in anderen Rechtsordnungen ein echtes Risiko.
+- **Ahmad ohne Themenfilter (F-X1d):** In Deutschland bewusst so entschieden. Für fremde Nutzer in anderen
+  Ländern kann dieselbe Lektüre heikel sein. Für Ahmad und Rana gilt zusätzlich: In anderen Ländern
+  können religiöse oder behördliche Inhalte die Nutzer gefährden, statt sie zu tarnen.
+- **Herkunfts- und Religionsbezug** (Rana, Ahmad, Karim): Für den eigenen Haushalt sinnvoll gewählt.
+  Als öffentliche Vorlage leicht als Klischee missverstanden, auch wenn es nicht so gemeint ist.
+- **Passung:** Ein Nutzer in Frankreich, ein Journalist, eine Familie in den USA brauchen eine
+  andere Mischung. Die beste Tarnung ist eine Persona, die zum **eigenen** Umfeld passt (F-P5).
+
+**Vorschlag:**
+
+- Im Hauptrepo nur **neutrale Beispiel-Personas** ohne Erwachsenenanteil, in mehreren Sprachen, als
+  Vorlage und für Tests.
+- Erwachseneninhalte, Positivlisten (F-X1a) und sensible Themenprofile als **opt-in**: getrennt
+  geladen (eigenes Verzeichnis oder eigenes Repo), mit klarer Warnung, nie Standard.
+- **Persona-Generator** (F-P6) als Hauptweg: Stichworte, Sprachen und Land eingeben, Startseiten aus
+  Suchergebnissen erzeugen, Prüfkette F-D7 durchlaufen, Ergebnis vom Nutzer bestätigen lassen.
+- Tests nicht mehr am echten Katalog aufhängen (`internal/persona/persona_test.go:11`,
+  `internal/daemon/mix_test.go:35` lesen `../../personas`), sondern an eigenen Testdaten
+  (`testdata/`).
+
+---
+
+## 3. Fest eingebaute Annahmen → Adapter
+
+Was heute fest auf diesen Rechner passt, muss hinter Schnittstellen. Schnitt nach Achsen:
+
+| Achse | Heute | Fundstellen | Nötig für andere Nutzer |
+|-------|-------|-------------|-------------------------|
+| **Fenstermanager** | nur i3 (`i3-msg`) | `internal/wm/i3.go`, Vollbild-Prüfung `internal/guard/guard.go:131` | Schnittstelle `WindowManager` (verstecken, Workspace, Vollbild erkennen). Kandidaten: Sway (gleiche IPC wie i3, wenig Aufwand), KDE/KWin, GNOME/Mutter (schwierig, kaum Fenstersteuerung von außen). |
+| **Anzeige** | X11: virtueller Monitor per `xrandr --setmonitor`, Leerlauf per `xgb` | `internal/wm/i3.go:165–219`, `internal/activity/activity.go:13` | Wayland: Sway kann headless outputs anlegen (`swaymsg create_output`), Leerlauf über `ext-idle-notify`. Ob Chromium dort `visibilityState: visible` meldet, **ist zu prüfen** (P0-Test aus 3.3 wiederholen). |
+| **Xvfb** | 1920×1080 fest | `internal/xvfb/xvfb.go:32` | Auflösung aus dem echten Bildschirm übernehmen (sonst Fingerprint-Abweichung). |
+| **Browser** | nur Brave; Programmnamen | `internal/brave/brave.go:17`, Profilordner `internal/brave/brave.go:50,114` | Andere Chromium-Browser (Chrome, Chromium, Edge, Vivaldi) wären mit demselben Ansatz möglich: Profilpfade, `Local State`-Schlüssel und Shields-Abgleich (`brave.SyncKeys`) sind Brave-spezifisch. Firefox bräuchte eine eigene Erweiterung (WebExtensions, `nativeMessaging` geht). Flatpak/Snap-Installationen haben andere Pfade und Sandbox-Grenzen für Native Messaging. |
+| **Echtes Profil** | immer `Default` | `internal/daemon/daemon.go:100`, `cmd/sias/main.go:454`, `internal/brave/restore.go:65`, `internal/brave/settings.go:315` | Konfigurierbar; viele Nutzer arbeiten in `Profile 1` o. ä. |
+| **Tastatur** | QWERTZ-Nachbartasten für Tippfehler | `internal/typing/typing.go:92` | Layout aus dem System lesen (`setxkbmap -query`/XKB) oder konfigurieren; QWERTY, AZERTY, arabisches Layout. |
+| **Wächter** | `/proc/asound`, `/sys/class/power_supply` | `internal/guard/guard.go:74,99` | Für Linux allgemein brauchbar. PipeWire-Erkennung von Mikrofonnutzung wäre robuster. |
+| **Netz** | Ping zum Standard-Gateway | `internal/netwatch/netwatch.go:22,105` | Manche Router antworten nicht auf Ping → Rückfall auf ein anderes Ziel oder Wächter abschaltbar. |
+| **Dienst** | systemd-User-Dienst | `internal/service/service.go` | Ohne systemd (Alpine, Void …) eine Alternative oder klare Anforderung. |
+| **Betriebssystem** | nur Linux | überall | macOS/Windows sind ein eigenes Projekt (anderes Fenster- und Prozessmodell). Erst einmal ausdrücklich „nur Linux“. |
+
+Leitlinie: Pro Achse eine kleine Go-Schnittstelle, eine Implementierung je Umgebung, Auswahl über
+Erkennung plus Konfiguration. Was nicht unterstützt wird, meldet `sias doctor` deutlich, statt
+stillschweigend schlechter zu tarnen.
+
+---
+
+## 4. Einrichtung: von Handarbeit zu einem geführten Ablauf
+
+Heute braucht die Einrichtung viele Handgriffe aus der README: `bridge install`, Erweiterung in jedem
+Rausch-Profil entpackt laden (Entwicklermodus), i3-Regel, i3-Bar auf echte Ausgänge beschränken,
+Startzeile in der i3-Konfiguration, Kalibrierung, `profile create` bei geschlossenem Brave.
+
+Nötig:
+
+- **`sias setup`** (interaktiv): Umgebung erkennen, Namen und Schlüssel erzeugen (Kapitel 1.2),
+  Kalibrierung starten, Profile anlegen, Native-Messaging-Host registrieren, Konfigurationsschnipsel
+  für den Fenstermanager ausgeben oder (mit Zustimmung) eintragen.
+- **`sias doctor`**: prüft alles und sagt, was fehlt (Erweiterung geladen? Monitor sichtbar? Bar
+  richtig? Sperrlisten aktuell? Fingerprint gleich?). Teile davon gibt es schon (`sias persona`
+  zeigt die Bereitschaft, `sias profiles` fehlende Erweiterungen).
+- **Erweiterung verteilen:** Der Entwicklermodus ist für Laien eine Hürde. Ob Brave unter Linux
+  wegen entpackter Erweiterungen Warnhinweise zeigt, ist zu prüfen. Optionen:
+  - Chrome Web Store: bequem, aber **ein Store-Eintrag macht die Erweiterung für alle auffindbar** und
+    widerspricht Kapitel 1. Außerdem prüft der Store, ob die Erweiterung zu seinen Regeln passt.
+  - Installation per Richtlinie (`ExtensionInstallForcelist` in `/etc/…/policies/managed`): braucht
+    Root und zeigt nach bisherigem Kenntnisstand „Von deiner Organisation verwaltet“. Das fällt auf.
+    Zu prüfen.
+  - Externe Erweiterung über eine JSON-Datei in `/usr/share/…`: braucht Root und unter Linux meist
+    eine Update-URL, in der Regel also doch den Store. Ob ein Hinweis erscheint, ist zu prüfen.
+  - Entpackt laden wie heute, aber mit Anleitung und Prüfung durch `doctor`. **Realistisch der
+    Standardweg**, zu prüfen ist, wie sich Brave mit entpackten Erweiterungen über Updates verhält.
+- **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
+  wahlweise die Rausch-Profile.
+
+---
+
+## 5. Konfiguration und Sprache
+
+- **Eine dokumentierte Konfigurationsdatei** (TOML, `$XDG_CONFIG_HOME/<name>/config.toml`) statt
+  verteilter Einstellungen: Modus, Budgets (heute `budget_day_mb` in `state.json`), Wächter-Schwellen,
+  echtes Profil, Fenstermanager, Namen. `state.json` bleibt reiner Laufzeitzustand.
+- **Sprache der Bedienung:** CLI-Ausgaben, Fehlermeldungen, Persona-Schlüssel (`sprachen`, `bereich`,
+  `seiten`, `suchen`, `themen`, `art = "fokus"|"alltag"`), Befehlsparameter und Doku sind deutsch.
+  Für ein internationales Publikum:
+  - Persona-Format mit englischen Schlüsseln, deutsche als Alias weiter lesbar (Abwärtskompatibilität,
+    `sias personas migrate`).
+  - Ausgaben über einen kleinen Übersetzungskatalog (Englisch als Standard, Deutsch weiter verfügbar).
+  - Code-Kommentare: Neue Beiträge kommen meist auf Englisch. Für die Zusammenarbeit muss entschieden
+    werden, ob Kommentare umgestellt werden.
+- **Sprachen der Personas:** Heute de/en/ar mit festen Sperrwortlisten in diesen drei Sprachen
+  (`internal/safety`). Für weitere Sprachen müssen Sperrwörter, Cookie-Banner-Beschriftungen
+  („Alle ablehnen“ …), Blätter-Linktexte („Weiter“, „Next“, „التالي“) und Tastaturlayouts erweiterbar
+  sein, am besten als Datendateien je Sprache statt im Code.
+
+---
+
+## 6. Recht, Safety und Missbrauch
+
+Alles in diesem Kapitel ist **juristisch zu prüfen**. Hier stehen nur die Fragen, keine Antworten.
+
+- **Lizenz:**
+  - *GPL-3.0/AGPL-3.0*: Abwandlungen müssen offen bleiben. Bei einem Werkzeug, das jemand zu einem
+    Ad-Fraud- oder Traffic-Bot umbauen könnte, verhindert das den Missbrauch nicht, erschwert aber
+    geschlossene kommerzielle Ableger.
+  - *MIT/Apache-2.0*: maximale Verbreitung, keine Pflicht zur Offenlegung von Änderungen.
+  - Tendenz: GPL-3.0, weil Privatsphäre-Werkzeuge vom Prüfen durch andere leben. Abhängigkeiten
+    prüfen: chromedp (MIT), BurntSushi/toml (MIT), modernc.org/sqlite (BSD-3) sind mit allen Optionen
+    verträglich. Die hagezi-Liste wird zur Laufzeit geladen, nicht mitgeliefert (Lizenz der Liste
+    trotzdem prüfen).
+- **F-X0 ist auf deutsches Recht zugeschnitten.** „Nichts Strafbares“ heißt in jedem Land etwas
+  anderes (Erwachseneninhalte, religiöse und politische Inhalte, VPN-/Tarnwerkzeuge an sich). Mindestens:
+  deutlicher Hinweis in der README, dass jeder Nutzer selbst prüfen muss. Besser: konservative
+  Standards, Erweiterungen nur ausdrücklich.
+- **Nicht abschaltbare Sperren:** Welche Teile des Safety-Filters bleiben im Code fest (F-X1:
+  Darstellungen Minderjähriger, Terrorpropaganda, Malware/Phishing) und welche sind konfigurierbar?
+  Bei offenem Code kann jeder alles entfernen. Fest im Code heißt dann nur „nicht per Konfiguration“.
+  Trotzdem sinnvoll, weil es den Standard und die Verantwortung klar macht.
+- **Missbrauch:** Wer Safety-Filter und Rate-Limits ausbaut, hat einen realistisch wirkenden
+  Browser-Bot (Ad-Fraud, Fake-Traffic, SEO-Manipulation, Scraping). Gegenmittel im Rahmen des
+  Möglichen: keine Werbeklicks als Architekturgrundsatz (F-X2), kein Fernsteuerungs- oder
+  Mehrfachinstanzbetrieb, kein „Ziel-URL“-Modus, Rate-Limits fest im Kern. In der README klar sagen,
+  wofür das Projekt da ist und wofür nicht.
+- **Nutzungsbedingungen** einzelner Seiten (automatisierter Zugriff) und Verhältnis zur Rücksicht
+  (F-D11, `robots.txt`): zu prüfen, ob „Hinweis berücksichtigen“ öffentlich ausreicht.
+- **Haftungsausschluss** und klare Grenzen (Nicht-Ziele aus Pflichtenheft 1.1) prominent in der README.
+
+---
+
+## 7. Dokumentation verallgemeinern
+
+README und Pflichtenheft sprechen einen Menschen an und enthalten Werte dieses Rechners:
+„dein Laptop hat 26 GB“, „bei dir etwa 44 : 56“, „Dein Rechner läuft unter X11“, Ausgänge
+`HDMI-A-0`/`eDP`, Brave-Profil „Freizeit“, Datumsangaben zu P0-Ergebnissen.
+
+Nötig:
+
+- **README** für Fremde: Was ist das, für wen, Bedrohungsmodell in Kurzform, Grenzen, Installation,
+  erste Schritte, Deinstallation.
+- **Pflichtenheft** teilen: allgemeines Design-Dokument (Bedrohungsmodell, Architektur, Abnahme)
+  und ein privates Betriebsprotokoll dieses Rechners (P0-Ergebnisse mit Werten, eigene Entscheidungen).
+- **Bedrohungsmodell als eigenes Dokument** mit ehrlichen Grenzen, auch Kapitel 1.3 von hier.
+- **Persona-Anleitung:** wie man eine passende Persona baut, was F-P5 (Überlappung mit den eigenen
+  Themen) bedeutet und warum man keine fremden Personas übernehmen sollte.
+
+---
+
+## 8. Projektpflege und Veröffentlichung
+
+- **Git-Historie prüfen, bevor das Repo öffentlich wird.** Suchlauf über `git log -p` nach
+  Heimatverzeichnis, Rechnername und E-Mail-Adressen (Stand 2026-12-06): nur Testpfade
+  (`/home/a b/…` in `internal/service/service_test.go`). Alle Commits laufen unter einer
+  GitHub-noreply-Adresse. Vor der Veröffentlichung erneut prüfen, auch auf Inhalte wie Messwerte
+  dieses Rechners in der Doku. Erst bei echten Funden entscheiden: Historie bereinigen
+  (`git filter-repo`) oder mit einem frischen Repo starten.
+  Kalibrierungsdaten, `state.json`, Sperrlisten und Persona-Gedächtnis dürfen nie ins Repo
+  (`.gitignore` ergänzen, heute steht dort nur `bin/`).
+- **Pflichtdateien:** `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, **`SECURITY.md`** mit
+  vertraulichem Meldeweg (bei einem Privatsphäre-Werkzeug wichtig: Eine Schwachstelle kann Nutzer
+  enttarnen), Issue-Vorlagen.
+- **CI:** `go vet`, `go test ./...`, `staticcheck`, Build für amd64/arm64; Tests dürfen weder Brave
+  noch X brauchen (heute ist das größtenteils schon so). Optional ein nächtlicher Integrationstest
+  mit Brave unter Xvfb gegen neue Brave-Versionen (Risiko „Brave-Updates brechen Steuerung“,
+  Pflichtenheft 12).
+- **Releases:** signierte Binaries (z. B. goreleaser + cosign/minisign), Pakete (.deb, AUR), aber
+  Hinweis, dass der Paketname auf dem System sichtbar ist (Kapitel 1). Bauen aus dem Quelltext unter
+  eigenem Namen bleibt der empfohlene Weg.
+- **Versionierung des Persona-Formats** (`format = 1`), damit ältere Dateien weiter funktionieren.
+- **Vergleichsprojekte** (Pflichtenheft 13: TrackMeNot, AdNauseam, Noiszy …) in der README nennen und
+  Unterschiede erklären. Prüfen, ob es inzwischen ähnliche, aktive Projekte gibt, mit denen man
+  zusammenarbeiten kann.
+
+---
+
+## 9. Fahrplan
+
+### 9.1 Jetzt schon, während der Entwicklung (billig, kein Umbau)
+
+- Keine neuen festen Namen, Pfade, Ausgänge oder Layouts mehr in den Code schreiben. Neue Werte gleich
+  über Konfiguration oder Erkennung.
+- Neue Tests auf `testdata/` statt auf `personas/` aufbauen.
+- Konstanten mit Verhaltenswirkung (Wahrscheinlichkeiten, Verteilungen) an einer Stelle sammeln, damit
+  sie später je Installation gezogen werden können.
+- Persönliche Messwerte und Datumsangaben in der Doku als solche kennzeichnen.
+
+### 9.2 Nach der Testphase (der eigentliche Umbau)
+
+| Schritt | Inhalt | Abhängig von |
+|---------|--------|--------------|
+| 0 | Entscheidung aus 1.4 und Lizenz | Testphase abgeschlossen |
+| 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei | – |
+| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` | 1 |
+| 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
+| 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in | 1 |
+| 5 | Verhaltensparameter je Installation ziehen | 1 |
+| 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien | 4 |
+| 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
+| 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
+| später | Wayland-Prüfung, weitere Chromium-Browser, KDE, Firefox | Rückmeldungen |
+
+Kleinster sinnvoller erster Release: **Linux, i3 oder Sway, Brave, neutrale Beispiel-Personas mit
+Generator, alles Erkennbare je Installation variiert.** Alles darüber hinaus erst, wenn es Nutzer gibt,
+die es brauchen.
