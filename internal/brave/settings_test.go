@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +71,34 @@ func TestUserDir(t *testing.T) {
 	}
 	if UserDir(profs, "Profile 2", []string{"Profile 1"}) != "Profile 2" {
 		t.Fatal("zuletzt genutztes ignoriert")
+	}
+}
+
+func TestSetLanguages(t *testing.T) {
+	dd := t.TempDir()
+	dir := filepath.Join(dd, "Profile 1")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	prefs := filepath.Join(dir, "Preferences")
+	if err := os.WriteFile(prefs, []byte(`{"intl":{"selected_languages":"en-US,en"},"x":12345678901234567890}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := CompareLanguages(dd, "Profile 1", "ar,de-DE,de,en")
+	if err != nil || len(d) != 2 {
+		t.Fatalf("Abweichungen %v, %v", d, err)
+	}
+	if n, err := SetLanguages(dd, map[string]string{"Profile 1": "ar,de-DE,de,en"}); n != 1 || err != nil {
+		t.Fatalf("SetLanguages %d, %v", n, err)
+	}
+	if d, _ := CompareLanguages(dd, "Profile 1", "ar,de-DE,de,en"); len(d) != 0 {
+		t.Fatalf("danach noch %v", d)
+	}
+	b, _ := os.ReadFile(prefs)
+	if !strings.Contains(string(b), "12345678901234567890") {
+		t.Fatalf("andere Werte verändert: %s", b)
+	}
+	if n, _ := SetLanguages(dd, map[string]string{"Profile 1": "ar,de-DE,de,en"}); n != 0 {
+		t.Fatal("unveränderte Datei erneut geschrieben")
 	}
 }

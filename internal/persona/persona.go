@@ -63,6 +63,7 @@ var (
 	gueltigeArten    = map[string]bool{"fokus": true, "arbeit": true, "alltag": true, "abschweifung": true}
 	gueltigeSprachen = map[string]bool{"de": true, "en": true, "ar": true}
 	// Host mit optionalem Pfad, ohne Schema.
+	acceptRe = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?(;q=0\.\d+)?(,[a-z]{2}(-[A-Z]{2})?(;q=0\.\d+)?)*$`)
 	seitenRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/\S*)?$`)
 )
 
@@ -135,6 +136,8 @@ func (p *Persona) Validate() []error {
 	}
 	if m.AcceptLanguage == "" {
 		add("persona.accept_language fehlt")
+	} else if !acceptRe.MatchString(m.AcceptLanguage) {
+		add("persona.accept_language ungültig: %q", m.AcceptLanguage)
 	}
 	if m.Erwachsen < 0 || m.Erwachsen > 1 {
 		add("persona.erwachsen muss zwischen 0 und 1 liegen")
@@ -207,6 +210,19 @@ func ValidateSet(ps []*Persona) []error {
 		profile[p.Persona.Profil] = f
 	}
 	return errs
+}
+
+// BraveLanguages: accept_language im Format der Brave-Einstellung (ohne Gewichte), z. B.
+// „de-DE,de;q=0.9,en;q=0.8“ → „de-DE,de,en“.
+func (p *Persona) BraveLanguages() string {
+	var out []string
+	for _, part := range strings.Split(p.Persona.AcceptLanguage, ",") {
+		tag, _, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if tag = strings.TrimSpace(tag); tag != "" {
+			out = append(out, tag)
+		}
+	}
+	return strings.Join(out, ",")
 }
 
 // AnzahlSeiten zählt alle Startseiten.

@@ -118,7 +118,9 @@ tun das, wenn Brave nicht läuft.
 `sias profiles`/`sias status`) die netzrelevanten Einstellungen deines Profils in die
 Rausch-Profile: De-AMP, Debounce, Cookie-Modus, globale Shields-Stufen (Tracker/Werbung,
 Fingerprinting, HTTPS – Brave speichert sie als Wildcard-Ausnahmen `*,*`), Do-Not-Track, WebRTC,
-Sprachen, Vorschläge u. a. (Liste: `brave.SyncKeys`). Erweiterungen kann sias nicht installieren –
+Vorschläge u. a. (Liste: `brave.SyncKeys`). **Sprachen** (`intl.accept_languages`,
+`intl.selected_languages`) kommen dagegen aus der Persona (`accept_language`, F-P7), z. B. Rana
+`ar,de-DE,de,en` – sie bestimmen den `Accept-Language`-Header des Profils. Erweiterungen kann sias nicht installieren –
 fehlende werden in `sias profiles` gemeldet. DNS/DoH steht in Brave in `Local State` und gilt für
 alle Profile gemeinsam, ist also automatisch gleich. Pro-Seite-Ausnahmen (Shields aus für eine
 Seite) werden nicht übernommen.

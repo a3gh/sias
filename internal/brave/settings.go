@@ -18,7 +18,7 @@ import (
 // Ganze Teilbäume werden als Einheit verglichen. Die globalen Shields-Stufen (Tracker, Werbung,
 // Fingerprinting, Cookies, HTTPS) speichert Brave dagegen als Wildcard-Ausnahmen – siehe
 // globalExceptions. Rein optische Einstellungen gehören nicht hierher.
-// intl.accept_languages: in P2 je Persona eigene Sprache – dann hier herausnehmen.
+// Die Sprachen (intl.*) kommen nicht aus deinem Profil, sondern aus der Persona: LangKeys.
 var SyncKeys = []string{
 	"brave.de_amp.enabled",
 	"brave.debounce.enabled",
@@ -31,13 +31,75 @@ var SyncKeys = []string{
 	"webrtc.ip_handling_policy",
 	"webrtc.multiple_routes_enabled",
 	"webrtc.nonproxied_udp_enabled",
-	"intl.accept_languages",
-	"intl.selected_languages",
 	"https_only_mode_enabled",
 	"https_upgrades",
 	"safebrowsing.enabled",
 	"safebrowsing.enhanced",
 	"search.suggest_enabled",
+}
+
+// LangKeys: Spracheinstellungen, die Brave für Accept-Language nutzt. Sie werden je Rausch-Profil
+// auf die Sprachen seiner Persona gesetzt (F-P7), Format „de-DE,de,en“.
+var LangKeys = []string{"intl.accept_languages", "intl.selected_languages"}
+
+// CompareLanguages meldet, wo die Sprachen eines Rausch-Profils von langs abweichen. Liest nur.
+func CompareLanguages(dataDir, dir, langs string) ([]Diff, error) {
+	n, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
+	if err != nil {
+		return nil, err
+	}
+	var out []Diff
+	for _, k := range LangKeys {
+		if nv := get(n, k); !equal(nv, langs) {
+			out = append(out, Diff{Key: k, User: langs, Noise: nv, Persona: true})
+		}
+	}
+	return out, nil
+}
+
+// SetLanguages setzt die LangKeys der Rausch-Profile (Ordner → Sprachen). Nur bei beendetem
+// Brave. Rückgabe: Zahl geänderter Profile.
+func SetLanguages(dataDir string, langs map[string]string) (int, error) {
+	if RunningFor(dataDir) {
+		return 0, errors.New("Brave läuft")
+	}
+	changed := 0
+	for _, dir := range sortedDirs(langs) {
+		l := langs[dir]
+		if l == "" {
+			continue
+		}
+		err := patchJSON(filepath.Join(dataDir, dir, "Preferences"), func(m map[string]any) error {
+			did := false
+			for _, k := range LangKeys {
+				if !equal(get(m, k), l) {
+					set(m, k, l)
+					did = true
+				}
+			}
+			if !did {
+				return errUnchanged
+			}
+			return nil
+		})
+		if errors.Is(err, errUnchanged) {
+			continue
+		}
+		if err != nil {
+			return changed, fmt.Errorf("%s: %w", dir, err)
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+func sortedDirs(m map[string]string) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
 }
 
 // Diff ist eine abweichende Einstellung. Extension=true: Erweiterung, die nur in deinem Profil
@@ -47,11 +109,15 @@ type Diff struct {
 	User      any
 	Noise     any
 	Extension bool
+	Persona   bool // Sollwert kommt aus der Persona, nicht aus deinem Profil
 }
 
 func (d Diff) String() string {
 	if d.Extension {
 		return fmt.Sprintf("Erweiterung %s fehlt im Rausch-Profil", d.Key)
+	}
+	if d.Persona {
+		return fmt.Sprintf("%s: Persona %s, Rausch-Profil %s", d.Key, show(d.User), show(d.Noise))
 	}
 	return fmt.Sprintf("%s: dein Profil %s, Rausch-Profil %s", d.Key, show(d.User), show(d.Noise))
 }

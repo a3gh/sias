@@ -83,3 +83,15 @@ func TestUnknownFieldRejected(t *testing.T) {
 		t.Fatalf("unbekanntes Feld nicht erkannt: %v", err)
 	}
 }
+
+func TestBraveLanguages(t *testing.T) {
+	for in, want := range map[string]string{
+		"de-DE,de;q=0.9,en;q=0.8":          "de-DE,de,en",
+		"ar,en-US;q=0.9,en;q=0.8,de;q=0.7": "ar,en-US,en,de",
+	} {
+		p := &Persona{Persona: Meta{AcceptLanguage: in}}
+		if got := p.BraveLanguages(); got != want {
+			t.Errorf("%s → %s, erwartet %s", in, got, want)
+		}
+	}
+}

@@ -381,6 +381,13 @@ func waitUntil(ctx context.Context, t time.Time) error {
 
 // noiseProfiles liefert das Brave-Datenverzeichnis, dein Profil und die Rausch-Profile.
 func noiseProfiles(personaDir string) (dd, user string, noise []string, err error) {
+	dd, user, noise, _, err = noiseProfilesLangs(personaDir)
+	return
+}
+
+// noiseProfilesLangs wie noiseProfiles, dazu die Sprachen je Rausch-Profil (Ordner → Sprachen
+// der Persona im Brave-Format).
+func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, langs map[string]string, err error) {
 	dd, err = brave.UserDataDir()
 	if err != nil {
 		return
@@ -393,13 +400,15 @@ func noiseProfiles(personaDir string) (dd, user string, noise []string, err erro
 	if err != nil {
 		return
 	}
-	names := map[string]bool{}
+	names := map[string]*persona.Persona{}
 	for _, p := range ps {
-		names[p.Persona.Profil] = true
+		names[p.Persona.Profil] = p
 	}
+	langs = map[string]string{}
 	for _, pr := range profs {
-		if names[pr.Name] {
+		if p := names[pr.Name]; p != nil {
 			noise = append(noise, pr.Dir)
+			langs[pr.Dir] = p.BraveLanguages()
 		}
 	}
 	user = brave.UserDir(profs, lastUsed, noise)
@@ -418,20 +427,26 @@ func RestoreStartProfile(personaDir string) (bool, error) {
 
 // SyncProfileSettings übernimmt bei beendetem Brave deine Datenschutz-Einstellungen in die
 // Rausch-Profile (F-B5). Rückgabe: Zahl geänderter Profile.
+// Dazu setzt es die Sprachen jedes Rausch-Profils auf die seiner Persona (F-P7).
 func SyncProfileSettings(personaDir string) (int, error) {
-	dd, user, noise, err := noiseProfiles(personaDir)
+	dd, user, noise, langs, err := noiseProfilesLangs(personaDir)
 	if err != nil {
 		return 0, err
 	}
 	if user == "" {
 		return 0, errors.New("kein Nutzerprofil gefunden")
 	}
-	return brave.SyncSettings(dd, user, noise)
+	n, err := brave.SyncSettings(dd, user, noise)
+	if err != nil {
+		return n, err
+	}
+	m, err := brave.SetLanguages(dd, langs)
+	return max(n, m), err
 }
 
 // ProfileDiffs vergleicht deine Einstellungen mit jedem Rausch-Profil (nur lesend).
 func ProfileDiffs(personaDir string) (map[string][]brave.Diff, error) {
-	dd, user, noise, err := noiseProfiles(personaDir)
+	dd, user, noise, langs, err := noiseProfilesLangs(personaDir)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +459,11 @@ func ProfileDiffs(personaDir string) (map[string][]brave.Diff, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[n] = d
+		ld, err := brave.CompareLanguages(dd, n, langs[n])
+		if err != nil {
+			return nil, err
+		}
+		out[n] = append(d, ld...)
 	}
 	return out, nil
 }

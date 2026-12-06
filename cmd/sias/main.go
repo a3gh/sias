@@ -361,7 +361,7 @@ func printProfileDiffs(verbose bool) {
 		return
 	}
 	if n, err := daemon.SyncProfileSettings(dir); err == nil && n > 0 {
-		fmt.Printf("\nEinstellungen in %d Rausch-Profil(en) an dein Profil angeglichen.\n", n)
+		fmt.Printf("\nEinstellungen in %d Rausch-Profil(en) angeglichen (dein Profil, Sprachen der Persona).\n", n)
 	}
 	diffs, err := daemon.ProfileDiffs(dir)
 	if err != nil {
@@ -373,7 +373,7 @@ func printProfileDiffs(verbose bool) {
 		total += len(d)
 	}
 	if total == 0 {
-		fmt.Println("\nEinstellungen: Rausch-Profile gleich wie dein Profil (Shields, Cookies, Sprache, DNS).")
+		fmt.Println("\nEinstellungen: Rausch-Profile gleich wie dein Profil (Shields, Cookies, DNS), Sprachen wie ihre Persona.")
 		return
 	}
 	fmt.Printf("\nEinstellungen: %d Abweichung(en).", total)
