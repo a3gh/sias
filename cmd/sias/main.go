@@ -629,6 +629,7 @@ func cmdRun(args []string) error {
 	id := fs.String("persona", "jonas", "Persona")
 	verbose := fs.Bool("v", false, "Sitzungsbeginn/-ende protokollieren (ohne URLs)")
 	debug := fs.Bool("debug", false, "alle Einzelheiten inkl. URLs protokollieren (nur zur Fehlersuche)")
+	now := fs.Bool("now", false, "erste Sitzung sofort beginnen (Test)")
 	_ = fs.Parse(args)
 	dir, err := filepath.Abs(persona.DirFromEnv())
 	if err != nil {
@@ -637,7 +638,7 @@ func cmdRun(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return daemon.Run(ctx, daemon.Config{
-		PersonaDir: dir, PersonaID: *id, I3Config: i3Config(), Verbose: *verbose, Debug: *debug,
+		PersonaDir: dir, PersonaID: *id, I3Config: i3Config(), Verbose: *verbose, Debug: *debug, Now: *now,
 		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
 	})
 }

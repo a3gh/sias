@@ -35,6 +35,7 @@ type Config struct {
 	I3Config   string
 	Verbose    bool
 	Debug      bool
+	Now        bool // erste Sitzung sofort (Test), danach nach Zeitplan
 	Log        func(format string, a ...any)
 }
 
@@ -217,6 +218,11 @@ func Run(ctx context.Context, c Config) error {
 		}
 		writeStatus("wartet", now)
 		wake := model.NextWake(rng, time.Now(), schedule.Boost)
+		forced := c.Now
+		if forced {
+			c.Now = false
+			wake = time.Now()
+		}
 		if err := waitUntil(ctx, wake); err != nil {
 			if errors.Is(err, errOff) {
 				logf("sias wurde ausgeschaltet")
@@ -241,7 +247,7 @@ func Run(ctx context.Context, c Config) error {
 		}
 		active := mon.UserActive()
 		why, gfac := g.Blocked()
-		if !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active)*gfac, schedule.Boost) {
+		if why != "" || (!forced && !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active)*gfac, schedule.Boost)) {
 			if why != "" {
 				vlog("Sitzung entfällt: %s", why)
 			}
