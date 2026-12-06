@@ -61,7 +61,18 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		return false, nil
 	}
 	length, _ := pr["duration"].(float64)
-	// Länge noch nicht geladen (YouTube wechselt Videos ohne Neuladen der Seite): kurz warten.
+	// Länge noch nicht geladen: YouTube lädt die Videodaten erst beim Abspielen und startet
+	// ohne echten Klick nicht selbst. Also stumm starten und auf die Länge warten; will die
+	// Persona dann nicht schauen, wird wieder angehalten.
+	started := false
+	if length == 0 {
+		quality := "large"
+		if s.o.LowVideo != nil && s.o.LowVideo() {
+			quality = "medium"
+		}
+		_, _ = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "play", "quality": quality}, 15*time.Second)
+		started = true
+	}
 	for i := 0; i < 6 && length == 0; i++ {
 		if err := sleep(ctx, 1500*time.Millisecond, s.checkStop); err != nil {
 			return false, err
@@ -80,6 +91,9 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	}
 	plan := watchPlan(s.rng, length, left)
 	if plan <= 0 {
+		if started {
+			_, _ = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "pause"}, 15*time.Second)
+		}
 		return false, nil
 	}
 	// Video auf einer Startseite (Aufmacher): nur kurz hineinsehen.

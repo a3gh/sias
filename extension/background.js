@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 19; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 21; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -75,7 +75,34 @@ async function closeOwned() {
     owned.delete(id);
     ownedTab.delete(id);
   }
+  await closeRemembered();
   await clearGuards();
+}
+
+// Rausch-Fenster werden zusätzlich gespeichert (Fenster-ID → Tab-ID): Startet der Service-Worker
+// neu oder wird die Erweiterung neu geladen, sind owned/ownedTab leer – ohne Gedächtnis bliebe
+// das Fenster beim Abbruch stehen. Geschlossen wird ein gemerktes Fenster nur, wenn es noch genau
+// den einen gemerkten Tab enthält (Fenster-IDs beginnen nach einem Brave-Neustart von vorn).
+async function rememberOwned() {
+  try { await chrome.storage.local.set({ ownedWins: [...ownedTab.entries()] }); } catch (_) {}
+}
+async function closeRemembered() {
+  let n = 0;
+  let list = [];
+  try { list = (await chrome.storage.local.get("ownedWins")).ownedWins || []; } catch (_) {}
+  for (const [wid, tid] of list) {
+    if (owned.has(wid)) continue;
+    try {
+      const w = await chrome.windows.get(wid, { populate: true });
+      if ((w.tabs || []).length === 1 && w.tabs[0].id === tid) {
+        await clearGuard(tid);
+        await chrome.windows.remove(wid);
+        n++;
+      }
+    } catch (_) {}
+  }
+  await rememberOwned();
+  return n;
 }
 
 // --- Positivliste (Safety-Filter, F-X5) ---
@@ -133,6 +160,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   const ours = ownedTab.get(wid);
   owned.delete(wid);
   ownedTab.delete(wid);
+  rememberOwned();
   if (ours !== undefined) {
     await clearGuard(ours);
     try { await chrome.tabs.remove(ours); } catch (_) {}
@@ -169,7 +197,8 @@ chrome.windows.onCreated.addListener((w) => {
 chrome.windows.onRemoved.addListener((id) => {
   const t = ownedTab.get(id);
   if (t !== undefined) clearGuard(t);
-  owned.delete(id); ownedTab.delete(id); markLaunch(id, false);
+  if (ownedTab.has(id)) { owned.delete(id); ownedTab.delete(id); rememberOwned(); }
+  owned.delete(id); markLaunch(id, false);
 });
 
 function waitComplete(tabId, timeoutMs) {
@@ -335,6 +364,7 @@ function pageVideo(action, quality) {
     }
     if (v.paused) v.play().catch(() => {});
   }
+  if (action === "pause" && !v.paused) v.pause();
   // duration: 0 = noch nicht geladen (NaN), -1 = Livestream (Infinity)
   const d = v.duration;
   return { found: true, duration: Number.isNaN(d) ? 0 : Number.isFinite(d) ? d : -1, current: v.currentTime, paused: v.paused, ended: v.ended };
@@ -385,6 +415,7 @@ async function onCommand(msg) {
         owned.add(w.id);
         const tab = w.tabs[0];
         ownedTab.set(w.id, tab.id);
+        await rememberOwned();
         if (msg.allow) await setGuard(tab.id, msg.allow);
         await chrome.tabs.update(tab.id, { muted: true });
         await new Promise((r) => setTimeout(r, 400));
@@ -445,7 +476,7 @@ async function onCommand(msg) {
         const empty = (u) => isPark(u) || u === "" || u === "about:blank" || /^(chrome|brave):\/\/newtab\/?$/.test(u);
         const launch = await launchWindows();
         const mine = (u) => isPark(u) && (msg.since ? launchTime(u) >= msg.since : freshLaunch(u));
-        let n = 0;
+        let n = msg.orphans ? await closeRemembered() : 0;
         for (const w of ws) {
           if (owned.has(w.id)) continue;
           const tabs = w.tabs || [];
@@ -466,6 +497,7 @@ async function onCommand(msg) {
           await chrome.windows.remove(msg.windowId);
           owned.delete(msg.windowId);
           ownedTab.delete(msg.windowId);
+          await rememberOwned();
         }
         return reply({});
       case "reload":
