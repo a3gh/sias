@@ -200,6 +200,11 @@ func (f *Filter) CheckPage(p Page) error {
 	if f.blockedHost(normHost(u.Hostname())) || !f.allowedHost(u.Hostname()) {
 		return block("Weiterleitung auf fremden Host")
 	}
+	// Gelandet auf einer Anmelde-/Registrierungsseite (z. B. Weiterleitung von einem
+	// Mitgliederprofil): sofort verlassen wie ein Mensch ohne Konto (F-X1c, F-N9).
+	if loginPage(u) {
+		return block("Anmeldeseite")
+	}
 	text := strings.ToLower(p.Title + " " + p.H1)
 	if firstHit(text, absoluteWords) != "" {
 		return block("Sperrwort im Titel")
@@ -300,6 +305,27 @@ func firstHit(s string, words []string) string {
 		}
 	}
 	return ""
+}
+
+var loginLabels = map[string]bool{
+	"login": true, "signin": true, "sign-in": true, "sign_in": true, "anmelden": true, "anmeldung": true,
+	"register": true, "registrieren": true, "registrierung": true, "signup": true, "sign-up": true,
+	"auth": true, "sso": true, "accounts": true, "account": true, "einloggen": true,
+}
+
+// loginPage: Host oder ein Pfadabschnitt weist auf Anmeldung/Registrierung hin
+// (login.example.org, /login/, /account/signin, /wp-login.php).
+func loginPage(u *url.URL) bool {
+	if first, _, ok := strings.Cut(strings.ToLower(u.Hostname()), "."); ok && loginLabels[first] {
+		return true
+	}
+	for _, seg := range strings.Split(strings.ToLower(u.Path), "/") {
+		seg = strings.TrimSuffix(strings.TrimSuffix(seg, ".php"), ".html")
+		if loginLabels[seg] || seg == "wp-login" {
+			return true
+		}
+	}
+	return false
 }
 
 // trap erkennt Endlos-Kalender, Sitzungs-IDs, Filter-Kombinationen und Aktions-URLs (F-D10).

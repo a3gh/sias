@@ -374,6 +374,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		case x < o.Mix.Search:
 			s.search(ctx)
 		case x < o.Mix.Search+o.Mix.Entry || s.depth >= max(1, p.Entdeckung.MaxTiefe):
+			o.Trace("    Lust auf etwas anderes (Tiefe %d)", s.depth)
 			s.entry()
 		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.depth > 0:
 			o.Trace("    zurück")
@@ -528,6 +529,13 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		return
 	}
 	// Keine passende Verknüpfung: auf der Seite suchen, sonst neu einsteigen.
+	allowed := 0
+	for _, l := range pg.Links {
+		if s.f.CheckLink(l.Href, l.Text, l.Rel) == nil {
+			allowed++
+		}
+	}
+	s.trace("    kein passender Link (%d Links, %d erlaubt, %d mit Titel)", len(pg.Links), allowed, contentLinks(pg))
 	if !s.siteSearch(ctx, pg) {
 		s.entry()
 	}

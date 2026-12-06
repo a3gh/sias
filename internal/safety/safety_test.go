@@ -1,6 +1,7 @@
 package safety
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -145,5 +146,22 @@ func TestRateLimiter(t *testing.T) {
 	}
 	if !r.Take("a", t0.Add(11*time.Minute)) {
 		t.Fatal("Fenster läuft nicht ab")
+	}
+}
+
+func TestLoginPage(t *testing.T) {
+	for u, want := range map[string]bool{
+		"https://login.pcgameshardware.de/login/":           true,
+		"https://www.example.org/account/signin":            true,
+		"https://blog.example.org/wp-login.php":             true,
+		"https://accounts.google.com/v3/signin":             true,
+		"https://www.pcgameshardware.de/Artikel-Archiv/":    false,
+		"https://www.example.org/news/login-probleme-heute": false,
+		"https://extreme.pcgameshardware.de/forums/x.12/":   false,
+	} {
+		p, _ := url.Parse(u)
+		if got := loginPage(p); got != want {
+			t.Errorf("%s: %v", u, got)
+		}
 	}
 }
