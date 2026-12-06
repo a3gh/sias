@@ -43,7 +43,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if err != nil {
 		return err
 	}
+	launched := time.Now().UnixMilli() // Kennung der Startfenster dieser Sitzung (park.html?t=…)
 	defer func() {
+		_, _ = srv.Call("closeOthers", map[string]any{"since": launched}, 5*time.Second)
 		_, _ = srv.Call("closeAll", nil, 5*time.Second)
 		srv.Close()
 	}()
@@ -73,10 +75,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}()
 	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
-	// Prozess; die Erweiterung wacht dabei auf und verbindet sich. Die Park-Seite (fester Titel)
+	// Prozess (--new-window: sonst landet die Park-Seite als Tab in einem offenen Fenster des
+	// Profils, das Brave dabei nach vorn holt); die Erweiterung wacht dabei auf und verbindet sich. Die Park-Seite (fester Titel)
 	// lässt i3 das Fenster sofort verstecken und nicht fokussieren.
-	park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, time.Now().UnixMilli())
-	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, park).Start(); err != nil {
+	park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
+	if err := exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, "--new-window", park).Start(); err != nil {
 		return err
 	}
 	build, err := srv.WaitHello(30 * time.Second)
@@ -85,6 +88,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if build != bridge.ExtensionBuild {
 		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", build, bridge.ExtensionBuild)
+		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr
+		// (Brave ersetzt die Park-Seite dann durch einen leeren Tab).
+		_, _ = srv.Call("closeOthers", nil, 5*time.Second)
 		_, _ = srv.Call("reload", nil, 5*time.Second)
 		if build, err = srv.WaitHello(30 * time.Second); err != nil {
 			return fmt.Errorf("nach Neuladen: %w", err)
@@ -102,9 +108,18 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	tab := r["tabId"]
 	win := r["windowId"]
-	if c, err := srv.Call("closeOthers", nil, 10*time.Second); err == nil {
-		logf("Startfenster geschlossen: %v", c["closed"])
+	// Das Startfenster kann der Erweiterung kurz nach dem Start noch unbekannt sein: kurz nachfassen.
+	// (Von außen per i3 lässt Brave sich das Fenster nicht schließen.)
+	closed := 0.0
+	for i := 0; i < 6 && closed == 0; i++ {
+		if i > 0 {
+			time.Sleep(500 * time.Millisecond)
+		}
+		if c, err := srv.Call("closeOthers", map[string]any{"since": launched}, 10*time.Second); err == nil {
+			closed, _ = c["closed"].(float64)
+		}
 	}
+	logf("Startfenster geschlossen: %v", closed)
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")
 	}

@@ -26,7 +26,7 @@ const HostName = "local.reading.helper"
 
 // ExtensionBuild muss mit BUILD in extension/background.js übereinstimmen. Meldet sich eine
 // ältere Erweiterung, lädt sias sie neu.
-const ExtensionBuild = 3
+const ExtensionBuild = 6
 
 // ParkTitle ist der Fenstertitel der Startseite der Erweiterung (park.html); die i3-Regel
 // legt Fenster mit diesem Titel sofort ins Scratchpad.

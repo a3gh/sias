@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 3; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 6; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -16,13 +16,16 @@ const ownedTab = new Map(); // Fenster-ID → der eine Tab, den die Erweiterung 
 const isPark = (u) => !!u && u.startsWith(PARK);
 // sias startet das Profil mit park.html?t=<Zeitstempel>. Ältere Park-Seiten stammen aus einer
 // wiederhergestellten Sitzung und gehören dem Nutzer.
-function freshLaunch(u) {
+function launchTime(u) {
   try {
-    const t = Number(new URL(u).searchParams.get("t"));
-    return t > 0 && Math.abs(Date.now() - t) < 60000;
+    return Number(new URL(u).searchParams.get("t")) || 0;
   } catch (_) {
-    return false;
+    return 0;
   }
+}
+function freshLaunch(u) {
+  const t = launchTime(u);
+  return t > 0 && Math.abs(Date.now() - t) < 60000;
 }
 
 function connect() {
@@ -53,15 +56,19 @@ async function closeOwned() {
   }
 }
 
-// Schutz 1: Wiederhergestellte Park-Fenster (versteckt durch die i3-Regel) durch ein normales,
-// sichtbares Fenster ersetzen — der Nutzer wollte das Profil öffnen.
+// Schutz 1: Alte Park-Fenster (versteckt durch die i3-Regel, z. B. von Brave wiederhergestellt).
+// Öffnet der Nutzer das Profil, werden sie durch ein normales, sichtbares Fenster ersetzt.
+// Startet gerade sias (es gibt eine frische Park-Seite), werden sie nur still geschlossen –
+// ein sichtbares Fenster würde dem Nutzer mitten in der Arbeit den Fokus nehmen.
 async function fixStrayParks() {
   const ws = await chrome.windows.getAll({ populate: true });
+  const urlsOf = (w) => (w.tabs || []).map((t) => t.pendingUrl || t.url || "");
+  const siasStarting = ws.some((w) => urlsOf(w).some((u) => isPark(u) && freshLaunch(u)));
   for (const w of ws) {
-    if (owned.has(w.id) || !w.tabs || w.tabs.length === 0) continue;
-    const urls = w.tabs.map((t) => t.pendingUrl || t.url || "");
+    const urls = urlsOf(w);
+    if (owned.has(w.id) || urls.length === 0) continue;
     if (urls.every(isPark) && !urls.some(freshLaunch)) {
-      await chrome.windows.create({ url: "chrome://newtab/", focused: true });
+      if (!siasStarting) await chrome.windows.create({ url: "chrome://newtab/", focused: true });
       try { await chrome.windows.remove(w.id); } catch (_) {}
     }
   }
@@ -71,6 +78,7 @@ async function fixStrayParks() {
 // (z. B. ein externer Link), gehört das Fenster ab sofort dem Nutzer: eigenen Tab schließen,
 // Fenster freigeben und sias melden, damit es das Fenster sichtbar macht.
 chrome.tabs.onCreated.addListener(async (tab) => {
+  if (isPark(tab.pendingUrl || tab.url)) connect(); // sias startet (auch als Tab in offenem Fenster)
   const wid = tab.windowId;
   if (!owned.has(wid) || ownedTab.get(wid) === tab.id) return;
   const ours = ownedTab.get(wid);
@@ -82,11 +90,33 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   send({ event: "foreign", windowId: wid });
 });
 
+// Startfenster von sias (mit frischer Park-Seite entstanden) – gemerkt über Neustarts des
+// Service-Workers hinweg, weil Brave die Park-Seite später durch eine andere Seite ersetzen kann.
+async function launchWindows() {
+  const r = await chrome.storage.session.get("launch");
+  return new Set(r.launch || []);
+}
+async function markLaunch(id, on) {
+  const set = await launchWindows();
+  if (on) set.add(id); else set.delete(id);
+  await chrome.storage.session.set({ launch: [...set] });
+}
+
 // Aufwachen: beim Start des Profils und wenn ein Fenster geöffnet wird (sias öffnet das Profil).
 chrome.runtime.onStartup.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
 chrome.runtime.onInstalled.addListener(connect);
-chrome.windows.onCreated.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
-chrome.windows.onRemoved.addListener((id) => { owned.delete(id); ownedTab.delete(id); });
+chrome.windows.onCreated.addListener((w) => {
+  connect();
+  setTimeout(async () => {
+    try {
+      const tabs = await chrome.tabs.query({ windowId: w.id });
+      const urls = tabs.map((t) => t.pendingUrl || t.url || "");
+      if (!owned.has(w.id) && urls.length > 0 && urls.every(isPark) && urls.some(freshLaunch)) await markLaunch(w.id, true);
+    } catch (_) {}
+    fixStrayParks();
+  }, 800);
+});
+chrome.windows.onRemoved.addListener((id) => { owned.delete(id); ownedTab.delete(id); markLaunch(id, false); });
 
 function waitComplete(tabId, timeoutMs) {
   return new Promise((resolve) => {
@@ -190,16 +220,22 @@ async function onCommand(msg) {
         await chrome.tabs.goBack(msg.tabId);
         return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       case "closeOthers": {
-        // Schließt nur Startfenster, die sias selbst geöffnet hat (frische Park-Seite).
-        // Fenster des Nutzers bleiben unangetastet.
+        // Schließt nur, was sias selbst geöffnet hat: Park-Seiten, gestartet ab msg.since
+        // (Startzeitpunkt der Sitzung), und gemerkte Startfenster. Besteht ein Fenster nur
+        // daraus, wird es ganz geschlossen, sonst nur die Park-Tabs. Fenster und Tabs des
+        // Nutzers bleiben unangetastet.
         const ws = await chrome.windows.getAll({ populate: true });
+        const launch = await launchWindows();
+        const mine = (u) => isPark(u) && (msg.since ? launchTime(u) >= msg.since : freshLaunch(u));
         let n = 0;
         for (const w of ws) {
           if (owned.has(w.id)) continue;
-          const urls = (w.tabs || []).map((t) => t.pendingUrl || t.url || "");
-          if (urls.length > 0 && urls.every(isPark) && urls.some(freshLaunch)) {
-            await chrome.windows.remove(w.id);
-            n++;
+          const tabs = w.tabs || [];
+          const parks = tabs.filter((t) => mine(t.pendingUrl || t.url || ""));
+          if (launch.has(w.id) || (tabs.length > 0 && parks.length === tabs.length)) {
+            try { await chrome.windows.remove(w.id); n++; } catch (_) {}
+          } else if (parks.length > 0) {
+            try { await chrome.tabs.remove(parks.map((t) => t.id)); n++; } catch (_) {}
           }
         }
         return reply({ closed: n });
