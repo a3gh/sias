@@ -60,9 +60,11 @@ func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
 	}
 	sort.Strings(f.search)
 	if blocklistDir != "" {
-		if err := f.loadBlocklists(blocklistDir); err != nil {
+		m, err := loadCached(blocklistDir) // nur lesend geteilt
+		if err != nil {
 			return nil, err
 		}
+		f.blocked = m
 	}
 	// Eine Sperrliste schlägt die Positivliste.
 	keep := func(hs []string) []string {
@@ -237,9 +239,9 @@ func (f *Filter) blockedHost(h string) bool {
 	}
 }
 
-// loadBlocklists liest Dateien im Hosts- oder Domain-Format („0.0.0.0 host“, „host“, „||host^“).
-func (f *Filter) loadBlocklists(dir string) error {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
+// readLists liest Dateien im Hosts- oder Domain-Format („0.0.0.0 host“, „host“, „||host^“,
+// „*.host“) nach m.
+func readLists(files []string, m map[string]bool) error {
 	for _, fn := range files {
 		fh, err := os.Open(fn)
 		if err != nil {
@@ -257,9 +259,9 @@ func (f *Filter) loadBlocklists(dir string) error {
 			if len(fields) > 1 && (fields[0] == "0.0.0.0" || fields[0] == "127.0.0.1") {
 				h = fields[1]
 			}
-			h = strings.TrimSuffix(strings.TrimPrefix(h, "||"), "^")
-			if h = normHost(h); h != "" && h != "localhost" {
-				f.blocked[h] = true
+			h = strings.TrimPrefix(strings.TrimSuffix(strings.TrimPrefix(h, "||"), "^"), "*.")
+			if h = normHost(h); h != "" && h != "localhost" && strings.Contains(h, ".") {
+				m[h] = true
 			}
 		}
 		fh.Close()

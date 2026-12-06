@@ -26,6 +26,7 @@ import (
 	"sias/internal/guard"
 	"sias/internal/netwatch"
 	"sias/internal/persona"
+	"sias/internal/safety"
 	"sias/internal/schedule"
 	"sias/internal/state"
 	"sias/internal/wm"
@@ -206,6 +207,7 @@ func Run(ctx context.Context, c Config) error {
 
 	g := &guard.Check{}
 	day, today, fails := "", 0, 0
+	var listsTried time.Time
 	now := time.Now()
 	for {
 		// Neukalibrierung (F-K3): wöchentlich, gleitendes 90-Tage-Fenster.
@@ -216,6 +218,17 @@ func Run(ctx context.Context, c Config) error {
 			} else if nm, err := schedule.FromStats(nc); err == nil {
 				cal, model, mix = nc, nm, drive.MixFromStats(nc)
 				vlog("Neu kalibriert")
+			}
+		}
+		// Sperrlisten (F-D7): wöchentlich neu laden; fehlgeschlagen erst nach 12 h wieder.
+		if bl := filepath.Join(sd, "blocklists"); time.Since(listsTried) > 12*time.Hour {
+			if age, ok := safety.Age(bl); !ok || age > safety.UpdateAfter {
+				listsTried = time.Now()
+				if err := safety.Update(ctx, bl); err != nil {
+					logf("Sperrlisten nicht aktualisiert: %v", err)
+				} else {
+					vlog("Sperrlisten aktualisiert")
+				}
 			}
 		}
 		writeStatus("wartet", now)

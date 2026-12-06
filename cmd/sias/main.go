@@ -24,6 +24,7 @@ import (
 	"sias/internal/guard"
 	"sias/internal/persona"
 	"sias/internal/probe"
+	"sias/internal/safety"
 	"sias/internal/schedule"
 	"sias/internal/service"
 	"sias/internal/state"
@@ -52,6 +53,8 @@ Personas & Brave:
                               Verlauf auswerten (nur Verteilungen, keine URLs)
 
 Dienst (P1):
+  sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
+                              Personas offline dagegen prüfen (der Daemon lädt sie wöchentlich)
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
@@ -99,6 +102,8 @@ func main() {
 		err = cmdPersonas(args)
 	case "profiles":
 		err = cmdProfiles()
+	case "blocklists":
+		err = cmdBlocklists(args)
 	case "profile":
 		err = cmdProfile(args)
 	case "calibrate":
@@ -164,9 +169,61 @@ func cmdStatus() error {
 			}
 			fmt.Println()
 		}
+		dir := filepath.Join(sd, "blocklists")
+		if age, ok := safety.Age(dir); !ok {
+			fmt.Println("Sperrlisten: fehlen – sias blocklists update")
+		} else if age > safety.UpdateAfter {
+			fmt.Printf("Sperrlisten: %d Tage alt – sias blocklists update\n", int(age.Hours()/24))
+		}
 	}
 	printProfileDiffs(false)
 	return nil
+}
+
+func cmdBlocklists(args []string) error {
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(sd, "blocklists")
+	sub := ""
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	switch sub {
+	case "update":
+		for _, s := range safety.Sources {
+			fmt.Printf("Lade %s (%s) …\n", s.Name, s.Info)
+		}
+		if err := safety.Update(context.Background(), dir); err != nil {
+			return err
+		}
+		fallthrough
+	case "check", "":
+		ps, err := persona.LoadDir(persona.DirFromEnv())
+		if err != nil {
+			return err
+		}
+		if _, ok := safety.Age(dir); !ok {
+			return fmt.Errorf("Sperrlisten fehlen in %s – erst: sias blocklists update", dir)
+		}
+		hits, hosts, entries, err := safety.CheckPersonas(ps, dir)
+		if err != nil {
+			return err
+		}
+		age, _ := safety.Age(dir)
+		fmt.Printf("%d Hosts aus %d Personas gegen %d Sperreinträge geprüft (Listen %s alt, nur lokal).\n",
+			hosts, len(ps), entries, age.Round(time.Minute))
+		for _, h := range hits {
+			fmt.Printf("  ✗ %-8s %-16s %s  (gesperrt: %s)\n", h.Persona, h.Bereich, h.Seite, h.Eintrag)
+		}
+		if len(hits) > 0 {
+			return fmt.Errorf("%d Startseite(n) auf Sperrlisten – werden nie aufgerufen; bitte ersetzen", len(hits))
+		}
+		fmt.Println("Keine Startseite auf einer Sperrliste.")
+		return nil
+	}
+	return fmt.Errorf("Aufruf: sias blocklists [update|check]")
 }
 
 func cmdEnable() error {

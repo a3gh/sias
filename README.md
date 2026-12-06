@@ -5,7 +5,8 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 
 **Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
 Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
-P2 (Personas) läuft: Themen-Cluster pro Sitzung und Blättern sind umgesetzt.
+P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona und
+Sperrlisten-Prüfung sind umgesetzt.
 
 ## Bauen und testen
 
@@ -26,6 +27,7 @@ go test ./...
 | `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
+| `sias blocklists [update\|check]` | Sperrlisten laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
@@ -160,7 +162,12 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   Ad-Hosts), keine ausführbaren Downloads/Archive, PDF nur wenn die Persona es erlaubt.
 - Fallen: Sitzungs-IDs, Aktions-/Redirect-Parameter, > 5 Parameter, Kalender, sehr tiefe Pfade.
 - Rate-Limit pro Host: ≥ 4 s Abstand, ≤ 30 Aufrufe je 10 min.
-- Eigene Sperrlisten (Hosts-Format) in `~/.local/state/sias/blocklists/*.txt` schlagen die Positivliste.
+- **Sperrlisten** in `~/.local/state/sias/blocklists/*.txt` (Hosts-/Domain-Format) schlagen die
+  Positivliste. `sias blocklists update` lädt die hagezi-Liste „Threat Intelligence Feeds“
+  (Malware, Phishing, Betrug, rund 830 000 Domains, F-D7 Schritt 1), der Daemon wiederholt das
+  wöchentlich (ein Download von GitHub, nicht über Brave). `sias blocklists check` prüft alle
+  Startseiten und Suchmaschinen aller Personas offline dagegen. URLhaus verlangt seit Oktober 2026
+  einen API-Schlüssel und ist nicht dabei; eigene Listen einfach dazulegen. Im Speicher ~70 MB.
 
 Einzige Ausnahme von „nie absenden“: das GET-Suchformular einer Suchmaschine der Persona.
 
