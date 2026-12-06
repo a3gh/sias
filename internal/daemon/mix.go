@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"sort"
+	"time"
 
 	"sias/internal/brave"
 	"sias/internal/bridge"
+	"sias/internal/budget"
 	"sias/internal/persona"
+	"sias/internal/state"
 )
 
 // Mehrere Personas (F-P2): Gewichte in state.json, Wechsel pro Sitzung, jede im eigenen Profil.
@@ -93,4 +96,18 @@ func PickPersona(rng *rand.Rand, personaDir string, weights map[string]float64, 
 	}
 	c := cs[len(cs)-1]
 	return c.p, c.dir, nil
+}
+
+// lowVideo: Videos in 360p, sobald die Hälfte des Tagesbudgets verbraucht ist (7.1).
+func lowVideo(sd string, st state.State) bool {
+	u, err := budget.Load(sd)
+	if err != nil {
+		return true
+	}
+	day := st.BudgetDayMB
+	if day <= 0 {
+		day = budget.DefaultDayMB
+	}
+	used, _ := u.Today(time.Now())
+	return used*2 >= day
 }

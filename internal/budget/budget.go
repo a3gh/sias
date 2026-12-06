@@ -98,6 +98,22 @@ func Save(dir string, u Usage) error {
 	return os.Rename(tmp, path(dir))
 }
 
+// Geschätzte Videorate je Qualität (Pflichtenheft 7.1: 480p ≈ 0,7–1 GB/h).
+const (
+	Video360 = 160 << 10 // Bytes/s, ≈ 0,55 GB/h
+	Video480 = 260 << 10 // Bytes/s, ≈ 0,9 GB/h
+)
+
+// AddBytes zählt n Bytes zum gespeicherten Stand dazu.
+func AddBytes(dir string, n int64, now time.Time) error {
+	u, err := Load(dir)
+	if err != nil {
+		return err
+	}
+	u.Add(n, now)
+	return Save(dir, u)
+}
+
 // AddPages zählt Seitenaufrufe zum gespeicherten Stand dazu.
 func AddPages(dir string, pages int, now time.Time) error {
 	u, err := Load(dir)

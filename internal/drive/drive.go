@@ -48,7 +48,11 @@ type Options struct {
 	Stop func() error
 	// OnPage: nach jeder gelesenen Seite (Budget-Zählung).
 	OnPage func()
-	Rand   *rand.Rand
+	// OnVideo: geschätzte Bytes nach jedem angesehenen Video (Budget-Zählung).
+	OnVideo func(bytes int64)
+	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
+	LowVideo func() bool
+	Rand     *rand.Rand
 }
 
 // Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
@@ -100,6 +104,8 @@ type session struct {
 	paging   int             // verbleibende Seiten des laufenden Blätter-Laufs
 	usedQ    map[string]bool // Suchbegriffe dieser Sitzung
 	paged    int             // geblätterte Seiten (Zusammenfassung)
+	videos   int             // angesehene Videos
+	start    time.Time       // Beginn der Sitzung
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -289,6 +295,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 
 	start := time.Now()
+	s.start = start
 	for step := 1; ; step++ {
 		if o.Steps > 0 && step > o.Steps {
 			break
@@ -329,11 +336,21 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
-		// Lesen: scrollen und verweilen
-		_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-		if err := sleep(ctx, dwellTime(s.rng, o.DwellScale), s.checkStop); err != nil {
+		// Video ansehen oder lesen (scrollen und verweilen)
+		watched, err := s.watch(ctx)
+		if err != nil {
 			s.summary(start)
 			return err
+		}
+		if watched {
+			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+		} else {
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+			if err := sleep(ctx, dwellTime(s.rng, o.DwellScale), s.checkStop); err != nil {
+				s.summary(start)
+				return err
+			}
 		}
 		if foreign() {
 			return nil
@@ -363,7 +380,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.searches, s.blocked)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches, s.blocked)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der

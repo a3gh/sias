@@ -395,7 +395,7 @@ Die Erweiterung für S2 ist zwangsläufig JavaScript/TypeScript (Manifest V3).
 |-------|--------|----------|
 | **P0 – Machbarkeit** (1–2 Wo.) | Brave per CDP-Pipe auf unsichtbarem Display steuern (S1); Mitschnitt echte vs. gesteuerte Sitzung; JA4/HTTP2-Vergleich; Prototyp Erweiterung + Native Messaging (S2); Klärung `chrome.debugger` | Fingerprints identisch; S2 machbar ja/nein |
 | **P1 – MVP** (3–4 Wo.) | Go-Daemon, Kill-Switch, Scheduler, Kalibrierung aus History, 1 Persona, Link-Folgen, Scrollen, Tippen, Safety-Filter v1, systemd | Läuft 24 h stabil, Kill verifiziert. **Stand 06.12.2026:** umgesetzt (Persona Jonas, siehe README); 24-h-Test steht aus |
-| **P2 – Personas** (4–6 Wo.) | Persona-Format, Katalog aus 5.3.1, Alltag/Abschweifung, Basis-Persona, Video, Bibliotheks-Blättern (Ahmad), Foren, Browser-Games | **Stand 06.12.2026:** Themen-Cluster pro Sitzung, Blättern (Foren, Bücher, Ergebnisseite 2), Sprachen je Persona (F-P7), Sperrlisten-Abgleich der Seitenlisten (F-D7 Schritt 1), Persona-Mischung pro Sitzung (F-P2) |
+| **P2 – Personas** (4–6 Wo.) | Persona-Format, Katalog aus 5.3.1, Alltag/Abschweifung, Basis-Persona, Video, Bibliotheks-Blättern (Ahmad), Foren, Browser-Games | **Stand 06.12.2026:** Themen-Cluster pro Sitzung, Blättern (Foren, Bücher, Ergebnisseite 2), Sprachen je Persona (F-P7), Sperrlisten-Abgleich der Seitenlisten (F-D7 Schritt 1), Persona-Mischung pro Sitzung (F-P2), Video (F-N6) |
 | **P3 – S2 + Gerät** | Erweiterungs-Steuerung im echten Brave, versteckter Workspace, Spurenminimierung | Schutz gegen G3 |
 | **P4 – Validierung** (laufend) | Klassifikator-Tests (Abschnitt 10) | Messbare Ununterscheidbarkeit |
 | **P5 – Optional Pi** | Siehe Abschnitt 11 | |

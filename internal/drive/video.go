@@ -1,0 +1,104 @@
+package drive
+
+import (
+	"context"
+	"math"
+	"math/rand/v2"
+	"time"
+
+	"sias/internal/budget"
+)
+
+// Video (F-N6): Auf einer Seite mit einem großen Video (YouTube, Nachrichtenvideos) schaut die
+// Persona meist eine Weile zu: manche brechen nach Sekunden ab, andere sehen einen Teil oder
+// das ganze Video. Wiedergabe stumm (der Tab ist stummgeschaltet) und in niedriger Qualität;
+// das geschätzte Volumen geht ins Budget (7.1).
+const (
+	videoMinLen   = 20.0             // kürzere Clips (Vorschauen, Hintergrundvideos) zählen nicht
+	videoWatch    = 0.8              // Anteil der Videoseiten, auf denen geschaut wird
+	videoBounce   = 0.3              // davon: Abbruch nach kurzer Zeit
+	videoMax      = 25 * time.Minute // längstes Zuschauen am Stück
+	videoCheckMin = 20 * time.Second // Abstand der Zustandsabfragen
+	videoCheckMax = 45 * time.Second
+)
+
+// watchPlan: wie lange eine Persona ein Video der Länge length (Sekunden) ansieht, höchstens
+// left. 0: nicht schauen.
+func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration {
+	if length < videoMinLen || rng.Float64() >= videoWatch {
+		return 0
+	}
+	var sec float64
+	if rng.Float64() < videoBounce {
+		sec = 8 + rng.Float64()*50 // reingeschaut, weg
+	} else {
+		// Teil oder ganz: Anteil gleichverteilt zwischen 20 % und 100 %, ein Viertel bis zum Ende.
+		f := 0.2 + 0.8*rng.Float64()
+		if rng.Float64() < 0.25 {
+			f = 1
+		}
+		sec = f * length
+	}
+	d := time.Duration(math.Min(sec, length) * float64(time.Second))
+	return min(d, videoMax, max(left, 0))
+}
+
+// watch schaut das Video der aktuellen Seite, falls es eines gibt und die Persona will.
+// Rückgabe: true, wenn geschaut wurde (dann entfällt das normale Verweilen).
+func (s *session) watch(ctx context.Context) (bool, error) {
+	pr, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second)
+	if err != nil || pr["found"] != true {
+		return false, nil
+	}
+	length, _ := pr["duration"].(float64)
+	left := videoMax
+	if s.o.Duration > 0 {
+		left = s.o.Duration - time.Since(s.start)
+	}
+	plan := watchPlan(s.rng, length, left)
+	if plan <= 0 {
+		return false, nil
+	}
+	quality, rate := "large", float64(budget.Video480)
+	if s.o.LowVideo != nil && s.o.LowVideo() {
+		quality, rate = "medium", float64(budget.Video360)
+	}
+	if _, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "play", "quality": quality}, 15*time.Second); err != nil {
+		return false, nil
+	}
+	s.videos++
+	s.trace("    Video: %.0f s lang, schaue %s (%s)", length, plan.Round(time.Second), quality)
+	scale := s.o.DwellScale
+	if scale <= 0 {
+		scale = 1
+	}
+	start := time.Now()
+	watched := func() time.Duration { return time.Since(start) }
+	defer func() {
+		// Geschätztes Volumen: Zuschauzeit mal Rate (Puffer ignoriert).
+		if s.o.OnVideo != nil {
+			s.o.OnVideo(int64(watched().Seconds() * rate))
+		}
+	}()
+	end := time.Duration(float64(plan) * scale)
+	retried := false
+	for watched() < end {
+		step := videoCheckMin + time.Duration(s.rng.Int64N(int64(videoCheckMax-videoCheckMin)))
+		step = min(step, end-watched())
+		if err := sleep(ctx, step, s.checkStop); err != nil {
+			return true, err
+		}
+		st, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second)
+		if err != nil || st["found"] != true || st["ended"] == true {
+			break // Seite gewechselt (Autoplay des nächsten Videos o. Ä.) oder Video zu Ende
+		}
+		if st["paused"] == true {
+			if retried {
+				break
+			}
+			retried = true
+			_, _ = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "play", "quality": quality}, 15*time.Second)
+		}
+	}
+	return true, nil
+}

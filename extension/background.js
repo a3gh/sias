@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 14; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 15; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -267,6 +267,28 @@ async function pageType(keys, submit) {
   return { found: true, value: el.value, suggest, submitted };
 }
 
+// Video (F-N6): das größte sichtbare Video der Seite. probe liest nur; play startet es stumm in
+// der gewünschten Qualität (YouTube-Player-Schnittstelle, deshalb im Seitenkontext „MAIN“).
+function pageVideo(action, quality) {
+  const area = (v) => { const r = v.getBoundingClientRect(); return r.width * r.height; };
+  const vs = [...document.querySelectorAll("video")].filter((v) => {
+    const r = v.getBoundingClientRect();
+    return r.width >= 320 && r.height >= 180;
+  }).sort((a, b) => area(b) - area(a));
+  const v = vs[0];
+  if (!v) return { found: false };
+  if (action === "play") {
+    v.muted = true;
+    const mp = document.getElementById("movie_player");
+    if (mp && typeof mp.setPlaybackQualityRange === "function") {
+      try { mp.setPlaybackQualityRange(quality, quality); } catch (_) {}
+    }
+    if (v.paused) v.play().catch(() => {});
+  }
+  const d = v.duration;
+  return { found: true, duration: Number.isFinite(d) ? d : -1, current: v.currentTime, paused: v.paused, ended: v.ended };
+}
+
 async function pageScroll(steps, minDelay, maxDelay) {
   for (let i = 0; i < steps; i++) {
     const dy = Math.round(window.innerHeight * (0.3 + Math.random() * 0.6));
@@ -289,8 +311,8 @@ function pageClick(href) {
   return false;
 }
 
-async function inPage(tabId, func, args = []) {
-  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+async function inPage(tabId, func, args = [], world = "ISOLATED") {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args, world });
   return res ? res.result : null;
 }
 
@@ -327,6 +349,8 @@ async function onCommand(msg) {
       }
       case "links":
         return reply(await inPage(msg.tabId, pageLinks));
+      case "video":
+        return reply(await inPage(msg.tabId, pageVideo, [msg.action || "probe", msg.quality || "large"], "MAIN"));
       case "type": {
         const r = await inPage(msg.tabId, pageType, [msg.keys || [], !!msg.submit]);
         if (!r || !r.submitted) return reply(r || { found: false });

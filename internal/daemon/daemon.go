@@ -347,6 +347,12 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
+			OnVideo: func(n int64) {
+				if err := budget.AddBytes(sd, n, time.Now()); err != nil {
+					logf("Budget speichern: %v", err)
+				}
+			},
+			LowVideo: func() bool { return lowVideo(sd, st) },
 		})
 		cancelWatch()
 		switch {

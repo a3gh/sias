@@ -6,7 +6,7 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 **Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
 Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
 P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona,
-Sperrlisten-Prüfung und Mischung mehrerer Personas sind umgesetzt.
+Sperrlisten-Prüfung, Mischung mehrerer Personas und Video sind umgesetzt.
 
 ## Bauen und testen
 
@@ -107,8 +107,8 @@ Last (5-min-Last > 0,85 je CPU) und Akku unter 30 %. Im Akkubetrieb halb so viel
 200 GB/Monat; `budget_day_mb`/`budget_month_mb` in `state.json`) und misst 10 s lang die
 Empfangsrate – über 4 MB/s (großer Download) entfällt die Sitzung. Während der Sitzung pingt er alle
 20–40 s den Router (Median aus 3 Pings); liegt die Latenz zweimal hintereinander deutlich über dem
-Wert von vor der Sitzung, endet sie. Nur Verhalten, keine Paketdrosselung. Das Volumen ist in v1
-geschätzt (3 MB je Seite, `usage.json`, nur Zahlen); echte Messung lohnt erst mit Video (P2). Ob
+Wert von vor der Sitzung, endet sie. Nur Verhalten, keine Paketdrosselung. Das Volumen ist
+geschätzt (3 MB je Seite, Video nach Zuschauzeit, `usage.json`, nur Zahlen). Ob
 deine Ladezeiten um höchstens 10–20 % leiden, zeigt erst der Langzeittest.
 
 **Startprofil (3.3):** Sobald Brave beendet ist, setzt der Daemon in `Local State` das zuletzt
@@ -201,6 +201,16 @@ werden nie durchgeblättert (F-D10). Seine Länge ist geometrisch
 verteilt, im Mittel 4 Seiten, höchstens 40 (`blaettern` in `[entdeckung]`, bei Ahmad 12). Geblättert
 wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_tiefe`. Auf Ergebnisseiten
 einer Suchmaschine geht es nur in 8 % der Fälle auf die nächste Seite und nie weiter.
+
+## Video (F-N6)
+
+Hat eine Seite ein großes Video (mindestens 320×180, länger als 20 s, kein Livestream), schaut die
+Persona in 80 % der Fälle: ein knappes Drittel davon bricht nach 8–60 s ab, der Rest sieht 20–100 %
+(ein Viertel bis zum Ende), höchstens 25 Minuten am Stück und nie über das Sitzungsende hinaus.
+Wiedergabe stumm (der Tab ist stummgeschaltet) über `video.play()`; bei YouTube setzt sias die
+Qualität über die Player-Schnittstelle auf 480p, ab halb verbrauchtem Tagesbudget auf 360p
+(dafür läuft das Skript im Seitenkontext). Das Volumen wird geschätzt (480p ≈ 0,9 GB/h,
+360p ≈ 0,55 GB/h) und ins Budget gezählt. Danach geht es meist über eine Empfehlung weiter.
 
 ## Suchen und Tippen
 
