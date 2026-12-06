@@ -22,7 +22,8 @@ func TestCompareAndApply(t *testing.T) {
 	u := parse(t, `{"brave":{"de_amp":{"enabled":false},"debounce":{"enabled":false}},
 		"profile":{"cookie_controls_mode":1,"name":"Personal","content_settings":{"exceptions":{
 			"fingerprintingV2":{"*,*":{"last_modified":"1","setting":3}},
-			"braveShields":{"example.org,*":{"setting":2}}}}},
+			"braveShields":{"example.org,*":{"setting":2}},
+			"cookies":{"*,https://example.org/*":{"setting":2}}}}},
 		"extensions":{"settings":{
 			"aaa":{"location":1,"manifest":{"name":"uBlock"}},
 			"web":{"location":5,"manifest":{"name":"Web Store"}}}}}`)

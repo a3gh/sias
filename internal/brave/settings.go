@@ -193,12 +193,19 @@ func globalExceptions(p map[string]any) map[string]any {
 			continue
 		}
 		for pattern, e := range m {
-			if _, ok := e.(map[string]any); ok && strings.HasPrefix(pattern, "*,") {
+			if _, ok := e.(map[string]any); ok && isGlobalPattern(pattern) {
 				out[name+"\x00"+pattern] = e
 			}
 		}
 	}
 	return out
+}
+
+// isGlobalPattern: „*,*“ oder „*,https://firstparty/*“ (Brave-Markierung für Erstanbieter);
+// „*,https://example.org/*“ wäre eine Ausnahme für eine einzelne Seite.
+func isGlobalPattern(p string) bool {
+	first, second, ok := strings.Cut(strings.ToLower(p), ",")
+	return ok && first == "*" && (second == "*" || second == "https://firstparty/*")
 }
 
 // setting: der Wert einer Ausnahme ohne Zeitstempel.

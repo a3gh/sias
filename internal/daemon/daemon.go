@@ -297,7 +297,7 @@ func Run(ctx context.Context, c Config) error {
 		sctx, cancelWatch := context.WithCancel(ctx)
 		var nw *netwatch.Watch
 		if nerr == nil {
-			nw = netwatch.StartWatch(sctx, gw, rng)
+			nw = netwatch.StartWatch(sctx, gw, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) // eigener Zufall: läuft nebenläufig
 		}
 		stop := func() error {
 			if err := nw.Err(); err != nil {
