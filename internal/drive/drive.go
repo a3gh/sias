@@ -167,8 +167,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if build != bridge.ExtensionBuild {
 		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", build, bridge.ExtensionBuild)
-		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr.
-		_, _ = srv.Call("closeOthers", nil, 5*time.Second)
+		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr,
+		// es bliebe als verwaistes Fenster stehen.
+		if closeLaunch(srv, launched) == 0 {
+			logf("Startfenster vor dem Neuladen nicht gefunden")
+		}
 		_, _ = srv.Call("reload", nil, 5*time.Second)
 		if build, err = srv.WaitHello(30 * time.Second); err != nil {
 			return fmt.Errorf("nach Neuladen: %w", err)
@@ -195,21 +198,15 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	_ = f.Take(first, time.Now())
 	r, err := srv.Call("open", map[string]any{"url": first, "allow": f.AllowedHosts()}, 45*time.Second)
 	if err != nil {
-		return err
+		// Kurz nach dem Neuladen der Erweiterung schlägt das gelegentlich fehl („No tab with id“).
+		time.Sleep(1500 * time.Millisecond)
+		if r, err = srv.Call("open", map[string]any{"url": first, "allow": f.AllowedHosts()}, 45*time.Second); err != nil {
+			return err
+		}
 	}
 	s.tab = r["tabId"]
 	win := r["windowId"]
-	// Das Startfenster kann der Erweiterung kurz nach dem Start noch unbekannt sein: kurz nachfassen.
-	closed := 0.0
-	for i := 0; i < 6 && closed == 0; i++ {
-		if i > 0 {
-			time.Sleep(500 * time.Millisecond)
-		}
-		if c, err := srv.Call("closeOthers", map[string]any{"since": launched}, 10*time.Second); err == nil {
-			closed, _ = c["closed"].(float64)
-		}
-	}
-	o.Trace("Startfenster geschlossen: %v", closed)
+	o.Trace("Startfenster geschlossen: %v", closeLaunch(srv, launched))
 	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")
@@ -310,6 +307,22 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 
 func (s *session) summary(start time.Time) {
 	s.o.Log("Sitzung beendet nach %s: %d Seiten, %d Suchen, %d verlassen", time.Since(start).Round(time.Second), s.pages, s.searches, s.blocked)
+}
+
+// closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
+// Erweiterung kurz nach dem Start noch unbekannt sein: bis zu 3 s nachfassen. Von außen per i3
+// lässt Brave sich das Fenster nicht schließen.
+func closeLaunch(srv *bridge.Server, launched int64) float64 {
+	closed := 0.0
+	for i := 0; i < 6 && closed == 0; i++ {
+		if i > 0 {
+			time.Sleep(500 * time.Millisecond)
+		}
+		if c, err := srv.Call("closeOthers", map[string]any{"since": launched}, 10*time.Second); err == nil {
+			closed, _ = c["closed"].(float64)
+		}
+	}
+	return closed
 }
 
 // Fehler, bei denen der Daemon die Sitzung einfach ausfallen lässt.

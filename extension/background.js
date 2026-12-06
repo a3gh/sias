@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 9; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 11; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -352,8 +352,12 @@ async function onCommand(msg) {
         await closeOwned();
         return reply({});
       case "windows": {
-        const ws = await chrome.windows.getAll();
-        return reply({ windows: ws.map((w) => ({ id: w.id, owned: owned.has(w.id) })) });
+        const ws = await chrome.windows.getAll({ populate: true });
+        const launch = await launchWindows();
+        return reply({ windows: ws.map((w) => ({
+          id: w.id, owned: owned.has(w.id), launch: launch.has(w.id),
+          tabs: (w.tabs || []).map((t) => ({ url: t.pendingUrl || t.url || "", title: t.title || "" })),
+        })) });
       }
       default:
         return fail("unbekannter Befehl " + msg.cmd);
