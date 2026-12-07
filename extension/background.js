@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 34; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 35; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -18,6 +18,41 @@ const ownTab = (wid, tid) => { if (!ownedTabs.has(wid)) ownedTabs.set(wid, new S
 const isOwnTab = (wid, tid) => ownedTabs.has(wid) && ownedTabs.get(wid).has(tid);
 
 const isPark = (u) => !!u && u.startsWith(PARK);
+
+// go navigiert tabId nach url wie ein Klick im Seitenkontext (location.assign). Über
+// chrome.tabs.update bekämen die Besuche in der History die Kennung „von einer Erweiterung“
+// (FROM_API) – 30 % aller Aufrufe des Rausch-Profils, im echten Profil 0 % (P3, 08.12.2026).
+// Park-Seiten navigieren selbst (park.js); Rückfall tabs.update, wo kein Skript läuft
+// (Fehlerseiten, PDF-Betrachter, about:blank). Liefert, ob der Rückfall nötig war.
+async function go(tabId, url) {
+  const t = await chrome.tabs.get(tabId);
+  const cur = t.pendingUrl || t.url || "";
+  try {
+    if (isPark(cur)) {
+      const r = await chrome.runtime.sendMessage({ go: url, tabId });
+      if (r && r.ok) return false;
+    } else if (/^https?:/.test(cur)) {
+      const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: (u) => { location.assign(u); return true; }, args: [url], injectImmediately: true });
+      if (res && res.result) return false;
+    }
+  } catch (_) {}
+  await chrome.tabs.update(tabId, { url });
+  return true;
+}
+
+// purgeParks entfernt die eigenen Seiten (park.html) aus der History: Jede Rauschsitzung wäre
+// daran eindeutig zu erkennen (52 Einträge im Rausch-Profil, P3).
+async function purgeParks() {
+  if (!chrome.history) return 0;
+  const origin = chrome.runtime.getURL("");
+  const seen = new Set();
+  for (const text of [chrome.runtime.id, "Reading Helper", "park.html"]) {
+    const items = await chrome.history.search({ text, startTime: 0, maxResults: 5000 });
+    for (const it of items) if (it.url && it.url.startsWith(origin)) seen.add(it.url);
+  }
+  for (const url of seen) await chrome.history.deleteUrl({ url });
+  return seen.size;
+}
 // sias startet das Profil mit park.html?t=<Zeitstempel>. Ältere Park-Seiten stammen aus einer
 // wiederhergestellten Sitzung und gehören dem Nutzer.
 function launchTime(u) {
@@ -533,14 +568,21 @@ async function onCommand(msg) {
         await rememberOwned();
         if (msg.allow) { allowOf.set(w.id, msg.allow); await setGuard(tab.id, msg.allow); }
         await chrome.tabs.update(tab.id, { muted: true });
+        await waitComplete(tab.id, 5000); // park.js muss lauschen
         await new Promise((r) => setTimeout(r, 400));
-        await chrome.tabs.update(tab.id, { url: msg.url });
+        const started = waitStart(tab.id, PARK, 4000);
+        await go(tab.id, msg.url);
+        await started;
         const loaded = await waitComplete(tab.id, msg.timeout || 30000);
+        purgeParks().catch(() => {});
         return reply({ windowId: w.id, tabId: tab.id, loaded });
       }
       case "navigate": {
-        await chrome.tabs.update(msg.tabId, { url: msg.url });
-        return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+        const before = (await chrome.tabs.get(msg.tabId)).url;
+        const started = waitStart(msg.tabId, before, 4000);
+        const api = await go(msg.tabId, msg.url);
+        await started;
+        return reply({ api, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "click": {
         // navigated: hat sich die Adresse geändert? Manche Seiten (Router, Overlays) schlucken den
@@ -588,7 +630,7 @@ async function onCommand(msg) {
         await rememberOwned();
         await setGuard(t.id, allow);
         await chrome.tabs.update(t.id, { muted: true });
-        await chrome.tabs.update(t.id, { url: msg.url });
+        await go(t.id, msg.url);
         return reply({ tabId: t.id });
       }
       case "switchTab": {
