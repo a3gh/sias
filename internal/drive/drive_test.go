@@ -110,3 +110,26 @@ func TestOmnibox(t *testing.T) {
 		}
 	}
 }
+
+func TestDwellFactor(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	var engine string
+	for m := range p.Persona.Suchmaschinen {
+		engine = m
+	}
+	cases := []struct {
+		url, title string
+		want       float64
+	}{
+		{OmniboxURL(engine, "test"), "test - Suche", dwellSearch},
+		{"https://news.example/", "Nachrichten", dwellHome},
+		{"https://news.example/politik/2026/haushalt-beschlossen", "Bundestag beschließt den Haushalt für 2027", dwellArticle},
+		{"https://news.example/politik", "Politik", 1},
+	}
+	for _, c := range cases {
+		if got := s.dwellFactor(pageInfo{Page: safety.Page{URL: c.url, Title: c.title}}); got != c.want {
+			t.Errorf("dwellFactor(%s) = %v, erwartet %v", c.url, got, c.want)
+		}
+	}
+}

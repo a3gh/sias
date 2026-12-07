@@ -386,7 +386,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-			d := dwellTime(s.rng, o.DwellScale)
+			d := dwellTime(s.rng, o.DwellScale*s.dwellFactor(page))
 			if o.Duration > 0 {
 				// nicht über das Sitzungsende hinaus verweilen
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
@@ -738,6 +738,34 @@ func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	sec := math.Exp(math.Log(25) + 0.9*rng.NormFloat64())
 	sec = math.Min(math.Max(sec, 4), 600) * scale
 	return time.Duration(sec * float64(time.Second))
+}
+
+// Seitentypen (F-N2): Ergebnisseiten werden überflogen, Start- und Übersichtsseiten kurz
+// gemustert, Artikel, Threads und Buchseiten gelesen. Faktor auf die Verweildauer (Median 25 s).
+const (
+	dwellSearch  = 0.35 // Median ≈ 9 s
+	dwellHome    = 0.6  // Median ≈ 15 s
+	dwellArticle = 1.4  // Median ≈ 35 s
+)
+
+// dwellFactor schätzt den Seitentyp aus Adresse und Titel.
+func (s *session) dwellFactor(pg pageInfo) float64 {
+	u, err := url.Parse(pg.URL)
+	if err != nil {
+		return 1
+	}
+	if s.f != nil && s.f.IsSearchHost(u.Hostname()) {
+		return dwellSearch
+	}
+	path := strings.Trim(u.Path, "/")
+	if path == "" || path == "index.html" || path == "index.php" {
+		return dwellHome
+	}
+	// Tiefe Pfade mit sprechendem Titel: Artikel, Thread, Buchseite.
+	if strings.Count(path, "/") >= 1 && len([]rune(pg.Title)) >= 30 {
+		return dwellArticle
+	}
+	return 1
 }
 
 // pickSeed wählt eine Startseite aus dem Bereich, in dem die Sitzung gerade ist (area), bei

@@ -136,7 +136,9 @@ Verlauf (Profil `Default`, 90 Tage) neu aus.
 **Was aus der Kalibrierung kommt:** wann (Wochenprofil, Sitzungen/Tag) und wie lange
 (Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg. Verweildauer und Abstände im
 Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
-übernommen; Verweildauer pro Seite: Log-Normal, Median 25 s.
+übernommen. Verweildauer pro Seite: Log-Normal, Median 25 s, je nach Seitentyp
+(F-N2) etwa 9 s auf Ergebnisseiten, 15 s auf Startseiten und 35 s auf Artikeln, Threads und
+Buchseiten (tiefer Pfad, sprechender Titel).
 
 **Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
 Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.
