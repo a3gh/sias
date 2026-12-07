@@ -113,7 +113,8 @@ type session struct {
 	seenVideo    map[string]bool // Seiten, deren Video schon lief
 	consented    map[string]bool // Hosts, auf denen der Cookie-Banner schon geprüft wurde
 	start        time.Time       // Beginn der Sitzung
-	qArea        int             // Bereich der letzten Suche (für gelernte Begriffe, F-D2)
+	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
+	qLang        string          // Sprache der letzten Suche (F-P9)
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -773,6 +774,7 @@ func (s *session) pickQuery() string {
 }
 
 func (s *session) pickQueryOnce() string {
+	prevArea, prevLang := s.qArea, s.qLang
 	i := s.area(true)
 	if i < 0 {
 		return ""
@@ -793,6 +795,15 @@ func (s *session) pickQueryOnce() string {
 			break
 		}
 	}
+	// Mehrsprachig nachsuchen (F-P9): Bleibt die Suche im selben Bereich, wechselt sie manchmal die
+	// Sprache – erst arabisch, dann dasselbe Thema auf Englisch –, wie mehrsprachige Menschen.
+	if i == prevArea && lang == prevLang && s.rng.Float64() < crossLang {
+		if l := s.otherLang(langs, lang); l != "" {
+			s.trace("    nachsuchen auf %s statt %s", l, lang)
+			lang = l
+		}
+	}
+	s.qLang = lang
 	// Bei aktiver Entdeckung: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2).
 	if d := s.o.Discovery; d != nil {
 		now := time.Now()
@@ -811,6 +822,33 @@ func (s *session) pickQueryOnce() string {
 		return ""
 	}
 	return qs[s.rng.IntN(len(qs))]
+}
+
+// crossLang: Anteil der Folgesuchen im selben Bereich, die in eine andere Sprache wechseln (F-P9).
+const crossLang = 0.3
+
+// otherLang wählt eine andere Sprache des Bereichs nach dem Sprachprofil der Persona; nur Sprachen
+// mit mindestens 10 % Anteil, sonst "".
+func (s *session) otherLang(langs []string, cur string) string {
+	var cands []string
+	var total float64
+	for _, l := range langs {
+		if w := s.p.Persona.Sprachen[l]; l != cur && w >= 0.1 {
+			cands = append(cands, l)
+			total += w
+		}
+	}
+	if len(cands) == 0 {
+		return ""
+	}
+	x := s.rng.Float64() * total
+	for _, l := range cands {
+		x -= s.p.Persona.Sprachen[l]
+		if x <= 0 {
+			return l
+		}
+	}
+	return cands[len(cands)-1]
 }
 
 func sortedKeys[V any](m map[string]V) []string {

@@ -361,6 +361,13 @@ Suchanfragen im Suchfeld werden auf der Startseite der Suchmaschine Zeichen für
 Rücktaste). Jedes Zeichen löst `keydown`/`input`/`keyup` aus, damit die Suchmaschine
 Vorschläge abruft. Die Ereignisse stammen aus einem Content-Script (`isTrusted: false`).
 
+**Mehrsprachig nachsuchen (F-P9):** Die Sprache jeder Suche folgt dem Sprachprofil der Persona.
+Bleibt eine Folgesuche im selben Bereich und hätte dieselbe Sprache, wechselt sie in 30 % der
+Fälle in eine andere Sprache des Bereichs, z. B. erst arabisch, dann dasselbe Thema auf Englisch.
+In Frage kommen nur Sprachen mit mindestens 10 % Anteil. Weil die Suchlisten keine Übersetzungen
+voneinander sind, bleibt dabei das Thema gleich, nicht der genaue Begriff. Minderheitensprachen
+werden dadurch etwas häufiger gesucht als im Sprachprofil angegeben.
+
 ## Aufbau
 
 ```
