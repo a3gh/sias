@@ -218,7 +218,7 @@ func cmdStatus() error {
 				fmt.Println("Entdeckung: an, aber UT1-Listen fehlen – nichts wird neu zugelassen (sias blocklists update)")
 			}
 		} else {
-			fmt.Println("Entdeckung: aus")
+			fmt.Println("Entdeckung neuer Domains: aus · Suchbegriffe lernen: an (F-P4)")
 		}
 	}
 	if g, err := persona.GeneratedFile(); err == nil {
