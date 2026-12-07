@@ -201,6 +201,9 @@ func cmdStatus() error {
 			if cd, cm := u.Captchas(time.Now()); cm > 0 {
 				fmt.Printf(" · Captchas heute %d, Monat %d", cd, cm)
 			}
+			if n := len(daemon.AvoidNow(sd)); n > 0 {
+				fmt.Printf(" · %d Host(s) nach Captcha/Sperrseite vorerst gemieden", n)
+			}
 			if why := u.Exceeded(time.Now(), s.BudgetDayMB, s.BudgetMonthMB); why != "" {
 				fmt.Print(" – ", why)
 			}
