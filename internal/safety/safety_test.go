@@ -190,3 +190,20 @@ func TestPersonalPagesBlocked(t *testing.T) {
 		}
 	}
 }
+
+func TestArabicPolicyAndAdvertisingBlocked(t *testing.T) {
+	p, err := persona.Load("../../personas/rana.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := New(p, "")
+	if f.CheckLink("https://www.independentarabia.com/x", "سياسات المستخدم", "") == nil {
+		t.Error("Nutzungsrichtlinien nicht gesperrt")
+	}
+	if f.CheckLink("https://commercial.aljazeera.net/", "Advertising", "") == nil {
+		t.Error("Werbekunden-Seite nicht gesperrt")
+	}
+	if err := f.CheckLink("https://www.aljazeera.net/news/x", "سياسات اقتصادية جديدة في مصر", ""); err != nil {
+		t.Errorf("Nachricht über Politik fälschlich gesperrt: %v", err)
+	}
+}

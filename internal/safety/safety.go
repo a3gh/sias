@@ -478,6 +478,10 @@ var actionWords = []string{
 	"/feed/downloads", "list=wl", "list=ll", "/settings", "/notifications", "/inbox", "/messages/compose",
 	// Ansicht umschalten (Wikipedia „Mobile Ansicht“ setzt ein Cookie für alle weiteren Seiten).
 	"mobileaction=", "useskin=", "useformat=mobile",
+	// Werbekunden und Richtlinien (Al Jazeera „Advertising“, „سياسات المستخدم“, 07.12.2026).
+	"/advertise", "advertise with", "advertising on", "werben auf", "mediadaten", "werbung schalten",
+	"سياسة الخصوصية", "سياسات المستخدم", "سياسة الاستخدام", "الخصوصية", "شروط الاستخدام", "شروط الخدمة", "أعلن معنا", "إعلن معنا",
+	"commercial.aljazeera",
 }
 
 // ---------- Rate-Limit pro Host ----------

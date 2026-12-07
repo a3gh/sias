@@ -705,7 +705,14 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 			continue
 		}
 		if err := s.f.Take(next, time.Now()); err != nil {
-			continue
+			// Meist hat gerade ein Hintergrund-Tab denselben Host aufgerufen: kurz weiterlesen und
+			// einmal nachfassen, statt aufzugeben (vorher „kein passender Link“ bei 74 erlaubten).
+			if sleep(ctx, safety.DefaultMinGap+time.Duration(s.rng.IntN(1500))*time.Millisecond, s.checkStop) != nil {
+				return
+			}
+			if err := s.f.Take(next, time.Now()); err != nil {
+				continue
+			}
 		}
 		s.clickTo(next)
 		s.depth++
