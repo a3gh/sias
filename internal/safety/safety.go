@@ -476,6 +476,8 @@ var actionWords = []string{
 	// angeklickt): Verlauf, Abos, Bibliothek, „Später ansehen“, Einstellungen, Postfach.
 	"/feed/history", "/feed/you", "/feed/library", "/feed/subscriptions", "/feed/playlists",
 	"/feed/downloads", "list=wl", "list=ll", "/settings", "/notifications", "/inbox", "/messages/compose",
+	// Ansicht umschalten (Wikipedia „Mobile Ansicht“ setzt ein Cookie für alle weiteren Seiten).
+	"mobileaction=", "useskin=", "useformat=mobile",
 }
 
 // ---------- Rate-Limit pro Host ----------

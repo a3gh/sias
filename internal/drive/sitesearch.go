@@ -181,14 +181,16 @@ func (s *session) consent(page string) bool {
 
 // stayed: Nach dem Abschicken steht der Tab noch auf before – die Suche hat nichts geladen.
 func (s *session) stayed(ctx context.Context, before string) bool {
-	_ = sleep(ctx, 1500*time.Millisecond, s.checkStop)
-	p, err := s.readPage()
-	if err != nil {
-		return false
+	// Bis zu dreimal nachsehen: Manche Seiten (Wikipedia) laden nach dem Abschicken langsam.
+	for i := 0; i < 3; i++ {
+		if sleep(ctx, 1500*time.Millisecond, s.checkStop) != nil {
+			return false
+		}
+		p, err := s.readPage()
+		if err != nil || p.URL != before {
+			return false
+		}
 	}
-	if p.URL == before {
-		s.trace("    Seitensuche abgeschickt, aber kein Seitenwechsel")
-		return true
-	}
-	return false
+	s.trace("    Seitensuche abgeschickt, aber kein Seitenwechsel")
+	return true
 }

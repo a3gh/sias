@@ -177,7 +177,8 @@ func TestPersonalPagesBlocked(t *testing.T) {
 	}
 	f, _ := New(p, "")
 	for _, h := range []string{"https://www.youtube.com/feed/history", "https://www.youtube.com/feed/subscriptions",
-		"https://www.youtube.com/playlist?list=WL", "https://www.youtube.com/feed/you"} {
+		"https://www.youtube.com/playlist?list=WL", "https://www.youtube.com/feed/you",
+		"https://de.wikipedia.org/w/index.php?title=Spezial:Suche&search=x&mobileaction=toggle_view_mobile"} {
 		if f.CheckLink(h, "", "") == nil {
 			t.Errorf("%s nicht gesperrt", h)
 		}
