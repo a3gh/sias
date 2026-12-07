@@ -137,6 +137,8 @@ type session struct {
 	captchas     int             // Captchas in dieser Sitzung
 	now          time.Time       // Sitzungsbeginn (Drift, F-P3)
 	areaW        []float64       // Gewichte der Bereiche mit Drift
+	wall         bool            // letzte Einwilligung war „Zustimmen oder Abo“
+	walls        int             // deshalb verlassene Seiten
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
@@ -448,6 +450,24 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if s.consent(page.URL) {
 			continue
 		}
+		// „Zustimmen oder Abo“ bei einer Persona, die ablehnt: Seite verlassen, Host für diese
+		// Sitzung meiden (Entscheidung 07.12.2026).
+		if s.wall {
+			s.wall = false
+			s.walls++
+			if u, err := url.Parse(page.URL); err == nil {
+				if s.avoid == nil {
+					s.avoid = map[string]bool{}
+				}
+				s.avoid[strings.ToLower(u.Hostname())] = true
+			}
+			o.Trace("    Zustimmen oder Abo – Persona lehnt ab, verlässt die Seite")
+			if err := s.recover(ctx); err != nil {
+				s.summary(start)
+				return err
+			}
+			continue
+		}
 		// Video ansehen oder lesen (scrollen und verweilen)
 		watched, err := s.watch(ctx, page.URL)
 		if err != nil {
@@ -520,7 +540,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d „Zustimmen oder Abo“, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.walls, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der

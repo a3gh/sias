@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 28; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 29; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -405,6 +405,16 @@ function pageConsent(mode) {
       return { clicked: true, text: w };
     }
   }
+  // „Zustimmen oder Abo“ (PUR, contentpass): nur ein Zustimmen-Knopf, daneben ein Bezahlangebot.
+  // Eine Persona, die ablehnt, verlässt die Seite (Entscheidung 07.12.2026); nichts wird geklickt.
+  if (mode !== "akzeptieren") {
+    const payRe = /\babo\b|abonn|\bpur\b|pur-abo|contentpass|werbefrei|ohne werbung|ad-free|subscribe|subscription|zahlen|bezahlen|€|eur\b/i;
+    for (const w of accept) {
+      const b = cand.find((e) => norm(e.innerText || e.value) === w || norm(e.getAttribute("aria-label")) === w);
+      const ctx = b ? context(b) : "";
+      if (ctx && !ageRe.test(ctx) && payRe.test(ctx)) return { clicked: false, payOrOk: true };
+    }
+  }
   return { clicked: false };
 }
 
@@ -560,7 +570,7 @@ async function onCommand(msg) {
       case "consent": {
         const rs = await chrome.scripting.executeScript({ target: { tabId: msg.tabId, allFrames: true }, func: pageConsent, args: [msg.mode || "ablehnen"] });
         const hit = rs.map((r) => r && r.result).find((r) => r && r.clicked);
-        if (!hit) return reply({ clicked: false });
+        if (!hit) return reply({ clicked: false, payOrOk: rs.some((r) => r && r.result && r.result.payOrOk) });
         await new Promise((r) => setTimeout(r, 1500));
         return reply({ clicked: true, text: hit.text, loaded: await waitComplete(msg.tabId, 15000) });
       }

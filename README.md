@@ -434,6 +434,11 @@ privacy …). **Nie auf Seiten mit Altersabfrage** (18+, volljährig, age verifi
 nicht umgangen (F-X1c). Das ist neben Suchformularen der einzige Knopf, den sias drückt (F-N9);
 bei Google/YouTube (`consent.youtube.com`) schickt er deren Zustimmungsformular ab.
 
+**„Zustimmen oder Abo“** (PUR, contentpass): Gibt es keinen Knopf zum Ablehnen, nur „Zustimmen“
+und daneben ein Bezahlangebot, verlässt eine Persona, die ablehnt, die Seite und meidet den Host
+für den Rest der Sitzung (Entscheidung 07.12.2026). Die Startseiten-Prüfung meldet solche Seiten;
+als Startseiten ablehnender Personas sind sie nutzlos.
+
 ## Video (F-N6)
 
 Hat eine Seite ein großes Video (mindestens 320×180, länger als 20 s, kein Livestream), schaut die

@@ -75,6 +75,10 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 		_ = sleep(ctx, 2*time.Second, s.checkStop)
 		pg, err = s.page()
 	}
+	if s.wall {
+		s.wall = false
+		return "ZUSTIMMEN ODER ABO – die Persona lehnt Cookies ab und verlässt die Seite"
+	}
 	switch {
 	case err != nil && strings.Contains(err.Error(), "error page"):
 		return "FEHLERSEITE (nicht erreichbar, nur HTTP oder Weiterleitung außerhalb der Positivliste)"

@@ -166,7 +166,11 @@ func (s *session) consent(page string) bool {
 	if mode == "" {
 		mode = "ablehnen"
 	}
+	s.wall = false
 	r, err := s.srv.Call("consent", map[string]any{"tabId": s.tab, "mode": mode}, 30*time.Second)
+	if err == nil && r["payOrOk"] == true {
+		s.wall = true
+	}
 	if err != nil || r["clicked"] != true {
 		return false
 	}
