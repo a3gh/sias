@@ -90,7 +90,7 @@ themen = ["linux", "debian", "kernel", "systemd", "wiki", "package", "paket", "d
 name = "technik-hardware"
 art = "fokus"
 seiten = [
-  "www.heise.de", "www.golem.de", "www.computerbase.de", "www.notebookcheck.com",
+  "www.heise.de", "www.computerbase.de", "www.notebookcheck.com",
   "www.tomshardware.com", "arstechnica.com", "www.theverge.com", "www.chip.de",
 ]
 erkennung_domains = [
@@ -220,7 +220,7 @@ seiten = [
 erkennung_domains = [
   "chefkoch.de", "lecker.de", "essen-und-trinken.de", "eatsmarter.de", "kitchenstories.com",
   "seriouseats.com", "bbcgoodfood.com", "allrecipes.com", "kochbar.de", "springlane.de",
-  "lieferando.de", "hellofresh.de",
+  "hellofresh.de",
 ]
 erkennung_woerter = [
   "rezept", "rezepte", "recipe", "recipes", "kochen", "backen", "cooking", "baking",

@@ -38,7 +38,7 @@ seiten = [
   "www.auswaertiges-amt.de", "www.bundesregierung.de", "www.integrationsbeauftragte.de",
   "www.berlin.de/einwanderung", "www.hamburg.de/behoerdenfinder", "www.stadt-koeln.de",
   "www.muenchen.de", "service.bund.de", "www.deutsche-rentenversicherung.de",
-  "www.einbuergerung.de", "www.bmi.bund.de", "www.mein-weg-nach-deutschland.de",
+  "www.einbuergerung.de", "www.bmi.bund.de",
 ]
 suchen.ar = ["تجديد الإقامة في ألمانيا", "التجنيس في ألمانيا الشروط", "لم الشمل ألمانيا", "معادلة الشهادة في ألمانيا", "كيندرغيلد"]
 suchen.de = ["aufenthaltstitel verlängern termin", "einbürgerung voraussetzungen 2026", "ausländerbehörde termin online", "anerkennung pflegeausbildung ausland"]
@@ -49,8 +49,8 @@ name = "regierungen-arabisch"
 art = "fokus"
 gewicht = 0.1
 seiten = [
-  "u.ae", "www.my.gov.sa", "www.jordan.gov.jo", "www.egypt.gov.eg", "www.sana.sy",
-  "www.mofa.gov.sa", "www.mofaic.gov.ae", "www.gov.lb",
+  "u.ae", "www.my.gov.sa", "www.jordan.gov.jo", "www.sana.sy",
+  "www.mofa.gov.sa", "www.mofa.gov.ae",
 ]
 suchen.ar = ["تأشيرة زيارة الإمارات", "تجديد جواز السفر السوري في ألمانيا", "السفارة السورية برلين"]
 themen = ["حكومة", "وزارة", "سفارة", "جواز", "تأشيرة"]
@@ -61,7 +61,7 @@ art = "arbeit"
 gewicht = 0.15
 seiten = [
   "www.pflege.de", "www.bibliomed-pflege.de", "www.pflegenetzwerk-deutschland.de",
-  "www.dbfk.de", "www.thieme.de", "www.amboss.com/de", "www.gesund.bund.de",
+  "www.dbfk.de", "www.thieme.com/de-de", "www.amboss.com/de", "www.gesund.bund.de",
 ]
 suchen.de = ["pflegefachkraft weiterbildung intensivpflege", "dienstplan rechte pflege", "expertenstandard dekubitus"]
 suchen.ar = ["التمريض في ألمانيا", "امتحان المعادلة للتمريض"]
