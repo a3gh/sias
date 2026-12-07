@@ -34,7 +34,7 @@ art = "fokus"
 gewicht = 0.15
 seiten = [
   "www.mikrocontroller.net", "hackaday.com", "hackaday.io", "www.hackster.io", "www.instructables.com",
-  "www.eevblog.com/forum", "randomnerdtutorials.com", "docs.espressif.com", "www.arduino.cc",
+  "www.eevblog.com/forum", "randomnerdtutorials.com", "docs.espressif.com/projects/esp-idf/en/latest/esp32/", "www.arduino.cc",
   "www.reichelt.de", "www.berrybase.de", "www.mouser.de", "www.digikey.de", "www.alldatasheet.com",
   "www.reddit.com/r/electronics", "www.reddit.com/r/AskElectronics",
 ]
