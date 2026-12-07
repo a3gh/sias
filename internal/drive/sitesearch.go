@@ -72,13 +72,14 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 		keys := typing.Plan(s.rng, q, typing.Default)
 		tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true, "site": true}, 120*time.Second)
 		if err == nil && tr["found"] == true {
-			if tr["submitted"] == true {
+			if tr["submitted"] == true && !s.stayed(ctx, pg.URL) {
 				s.siteSearches++
 				s.depth++
 				s.trace("    Seitensuche getippt: %q auf %s", q, u.Hostname())
 				return true
 			}
-			// Feld ohne Formular (Suche per Skript): Ergebnisseite direkt, falls bekannt.
+			// Feld ohne Formular (Suche per Skript) oder abgeschickt ohne Seitenwechsel (check24.de
+			// öffnet eine Ebene, 07.12.2026): Ergebnisseite direkt, falls bekannt.
 			if direct != "" && s.f.CheckURL(direct) == nil {
 				_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": direct}, 45*time.Second)
 				s.siteSearches++
@@ -176,4 +177,18 @@ func (s *session) consent(page string) bool {
 	}
 	s.trace("    Cookie-Banner: %q auf %s", r["text"], h)
 	return true
+}
+
+// stayed: Nach dem Abschicken steht der Tab noch auf before – die Suche hat nichts geladen.
+func (s *session) stayed(ctx context.Context, before string) bool {
+	_ = sleep(ctx, 1500*time.Millisecond, s.checkStop)
+	p, err := s.readPage()
+	if err != nil {
+		return false
+	}
+	if p.URL == before {
+		s.trace("    Seitensuche abgeschickt, aber kein Seitenwechsel")
+		return true
+	}
+	return false
 }
