@@ -135,6 +135,12 @@ func LoadFile(path, id string) (*Store, error) {
 	if s.Begriffe == nil {
 		s.Begriffe = map[string]map[string]*Begriff{}
 	}
+	// Sprache neu bestimmen: Die Erkennung kann sich verbessert haben.
+	for _, m := range s.Begriffe {
+		for q, b := range m {
+			b.Sprache = Language(q)
+		}
+	}
 	return s, nil
 }
 

@@ -31,6 +31,12 @@ func TestLanguage(t *testing.T) {
 	for q, want := range map[string]string{
 		"steam deck oled im test": "de", "größe der welt": "de", "best laptop for linux": "en",
 		"شرح صحيح البخاري": "ar", "was ist ein etf": "de",
+		// aus einem Test vom 07.12.2026
+		"multiplayer spiele kostenlos": "de", "multiplayer-spiele handy kostenlos": "de",
+		"multiplayer game online": "en", "multiplayer games": "en", "pc gamer": "en",
+		"grafikkarte 1440p empfehlung": "de", "steam sale angebote": "de",
+		"proton compatibility 2026": "en", "json schema validation": "en", "how to fix schedule": "en",
+		"tischtennis verein": "de",
 	} {
 		if got := Language(q); got != want {
 			t.Errorf("Language(%q) = %s, erwartet %s", q, got, want)

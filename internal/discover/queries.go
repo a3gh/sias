@@ -172,10 +172,20 @@ func CleanQuery(s string) string {
 
 var deWords = map[string]bool{"der": true, "die": true, "das": true, "und": true, "für": true, "mit": true, "wie": true,
 	"ist": true, "ein": true, "eine": true, "nicht": true, "auf": true, "von": true, "im": true, "den": true, "zu": true,
-	"bei": true, "was": true, "kann": true, "oder": true, "beste": true, "kaufen": true}
+	"bei": true, "was": true, "kann": true, "oder": true, "beste": true, "kaufen": true, "kostenlos": true,
+	"spiele": true, "spiel": true, "zweit": true, "freunden": true, "handy": true, "neue": true, "neues": true,
+	"heute": true, "gegen": true, "ohne": true, "welche": true, "warum": true, "wann": true, "rezept": true,
+	"preis": true, "test": false, "deutsch": true, "deutschland": true, "anleitung": true, "einstellungen": true, "angebote": true, "erfahrungen": true, "vergleich": true}
 
-// Language schätzt die Sprache eines Begriffs: arabische Schrift → ar, deutsche Umlaute oder
-// typische Wörter → de, sonst en.
+var enWords = map[string]bool{"the": true, "how": true, "to": true, "best": true, "free": true, "games": true,
+	"with": true, "for": true, "what": true, "vs": true, "and": true, "of": true, "is": true, "why": true,
+	"guide": true, "review": true, "online": false, "settings": true, "friends": true, "new": true, "play": true}
+
+var deSuffixes = []string{"ung", "ungen", "keit", "heit", "lich", "schaft", "isch", "ieren", "chen"}
+
+// Language schätzt die Sprache eines Begriffs: arabische Schrift → ar, deutsche Umlaute → de,
+// sonst wiegen deutsche gegen englische Signale (typische Wörter, Endungen, „sch“) ab;
+// Gleichstand → en.
 func Language(q string) string {
 	for _, r := range q {
 		if unicode.Is(unicode.Arabic, r) {
@@ -185,12 +195,30 @@ func Language(q string) string {
 			return "de"
 		}
 	}
-	for _, w := range strings.Fields(q) {
-		if deWords[w] {
-			return "de"
+	de, en := 0, 0
+	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return r == ' ' || r == '-' }) {
+		switch {
+		case deWords[w]:
+			de++
+		case enWords[w]:
+			en++
+		case len(w) > 5 && hasSuffix(w, deSuffixes), strings.Contains(w, "sch") && !strings.HasPrefix(w, "sched") && !strings.HasPrefix(w, "school") && !strings.HasPrefix(w, "schem"):
+			de++
 		}
 	}
+	if de > en {
+		return "de"
+	}
 	return "en"
+}
+
+func hasSuffix(w string, xs []string) bool {
+	for _, x := range xs {
+		if strings.HasSuffix(w, x) {
+			return true
+		}
+	}
+	return false
 }
 
 // Abwandlungen, wie Menschen eine Suche nachschärfen.
