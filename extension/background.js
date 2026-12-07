@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 30; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 31; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -267,7 +267,13 @@ function waitComplete(tabId, timeoutMs) {
 function pageLinks() {
   const out = [];
   const seen = new Set();
-  for (const a of document.querySelectorAll("a[href]")) {
+  // Links auch in offenen Shadow Roots (Web-Komponenten, z. B. archive.org).
+  const deepLinks = (root, acc = [], depth = 0) => {
+    acc.push(...root.querySelectorAll("a[href]"));
+    if (depth < 8) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) deepLinks(e.shadowRoot, acc, depth + 1);
+    return acc;
+  };
+  for (const a of deepLinks(document)) {
     const href = a.href;
     if (!href.startsWith("http") || seen.has(href)) continue;
     const r = a.getBoundingClientRect();
@@ -458,7 +464,13 @@ async function pageScroll(steps, minDelay, maxDelay) {
 
 function pageClick(href) {
   // Sichtbare Treffer zuerst: dieselbe Adresse steht oft auch in versteckten Menüs/Karussells.
-  const all = [...document.querySelectorAll("a[href]")].filter((a) => a.href === href);
+  // Links auch in offenen Shadow Roots (Web-Komponenten, z. B. archive.org).
+  const deepLinks = (root, acc = [], depth = 0) => {
+    acc.push(...root.querySelectorAll("a[href]"));
+    if (depth < 8) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) deepLinks(e.shadowRoot, acc, depth + 1);
+    return acc;
+  };
+  const all = deepLinks(document).filter((a) => a.href === href);
   const shown = (a) => {
     const r = a.getBoundingClientRect();
     const st = getComputedStyle(a);
