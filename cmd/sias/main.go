@@ -49,6 +49,8 @@ Steuerung:
   sias inspect [id]           pausieren und das Rausch-Profil sichtbar öffnen (Verlauf ansehen);
                               danach Fenster schließen und sias resume
   sias mode <parallel|autonom|gemischt>
+  sias selbsttest             prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
+  sias version                Git-Stand dieses Programms
 
 Personas & Brave:
   sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
@@ -124,6 +126,10 @@ func main() {
 		err = cmdCalibrate(args)
 	case "basis":
 		err = cmdBasis(args)
+	case "selbsttest", "doctor":
+		err = cmdSelbsttest()
+	case "version", "--version":
+		err = cmdVersion()
 	case "entdeckung":
 		err = cmdEntdeckung(args)
 	case "discoveries": // F-D12: sias discoveries <persona>
