@@ -48,7 +48,7 @@ name = "it-arbeit"
 art = "arbeit"
 gewicht = 0.2
 seiten = [
-  "stackoverflow.com", "github.com", "www.heise.de", "www.golem.de", "developer.mozilla.org",
+  "stackoverflow.com", "github.com", "www.heise.de", "developer.mozilla.org",
   "learn.microsoft.com", "docs.python.org", "www.baeldung.com", "t3n.de", "www.it-treff.de",
 ]
 suchen.de = ["java spring boot fehler", "sql join erklärung", "fachinformatiker gehalt 2026"]

@@ -437,7 +437,9 @@ bei Google/YouTube (`consent.youtube.com`) schickt er deren Zustimmungsformular 
 **„Zustimmen oder Abo“** (PUR, contentpass): Gibt es keinen Knopf zum Ablehnen, nur „Zustimmen“
 und daneben ein Bezahlangebot, verlässt eine Persona, die ablehnt, die Seite und meidet den Host
 für den Rest der Sitzung (Entscheidung 07.12.2026). Die Startseiten-Prüfung meldet solche Seiten;
-als Startseiten ablehnender Personas sind sie nutzlos.
+als Startseiten ablehnender Personas sind sie nutzlos. Erkannt wird ein Bezahlangebot („Golem
+pur“, PUR-Abo, contentpass, werbefrei) mit Cookie-Bezug auf einer kargen Seite (unter 25 Links,
+kurzer Text) mit Einwilligungswort; golem.de wurde deshalb aus Jonas' Startseiten genommen.
 
 ## Video (F-N6)
 

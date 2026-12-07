@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 29; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 30; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -375,6 +375,8 @@ function pageConsent(mode) {
     "nur notwendige", "nur notwendige cookies", "only necessary", "necessary only", "use necessary cookies only",
     "nur erforderliche", "nur erforderliche cookies", "رفض الكل", "رفض"];
   const accept = ["accept all", "alle akzeptieren", "akzeptieren", "accept", "accept all cookies",
+    "accept cookies", "cookies akzeptieren", "zustimmen", "alle zustimmen", "zustimmen und weiter",
+    "akzeptieren und weiter", "agree", "i agree", "einverstanden",
     "alle zulassen", "alle annehmen", "alle cookies akzeptieren", "قبول الكل", "قبول"];
   const want = mode === "akzeptieren" ? accept : reject;
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -405,14 +407,16 @@ function pageConsent(mode) {
       return { clicked: true, text: w };
     }
   }
-  // „Zustimmen oder Abo“ (PUR, contentpass): nur ein Zustimmen-Knopf, daneben ein Bezahlangebot.
-  // Eine Persona, die ablehnt, verlässt die Seite (Entscheidung 07.12.2026); nichts wird geklickt.
-  if (mode !== "akzeptieren") {
-    const payRe = /\babo\b|abonn|\bpur\b|pur-abo|contentpass|werbefrei|ohne werbung|ad-free|subscribe|subscription|zahlen|bezahlen|€|eur\b/i;
-    for (const w of accept) {
-      const b = cand.find((e) => norm(e.innerText || e.value) === w || norm(e.getAttribute("aria-label")) === w);
-      const ctx = b ? context(b) : "";
-      if (ctx && !ageRe.test(ctx) && payRe.test(ctx)) return { clicked: false, payOrOk: true };
+  // „Zustimmen oder Abo“ (PUR, contentpass): kein Ablehnen, dafür ein Bezahlangebot, und die
+  // Einwilligung ersetzt die Seite (kaum Links im Frame). Eine Persona, die ablehnt, verlässt die
+  // Seite (Entscheidung 07.12.2026); nichts wird geklickt.
+  if (mode !== "akzeptieren" && document.querySelectorAll("a[href]").length < 25) {
+    const payRe = /\bpur\b|pur-abo|contentpass|werbefrei|ohne werbung|ad-free|ad free|abo abschlie|jetzt abonnieren|subscribe/i;
+    const consentRe = /zustimm|einwillig|consent|accept|akzeptier|agree|einverstanden/i;
+    const offers = [...document.querySelectorAll('a, button, [role="button"]')].filter(shown).filter((e) => payRe.test(norm(e.innerText || e.value)));
+    const page = (document.body && document.body.innerText) || "";
+    if (page.length < 6000 && consentRe.test(page) && !ageRe.test(page)) {
+      for (const o of offers) if (context(o)) return { clicked: false, payOrOk: true };
     }
   }
   return { clicked: false };
