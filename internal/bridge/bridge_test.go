@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -117,5 +118,43 @@ func TestWaitHelloPicksProfile(t *testing.T) {
 	r, err := srv.Call("links", nil, 3*time.Second)
 	if err != nil || r["from"] != "B" {
 		t.Fatalf("Befehl ging an %v (%v)", r["from"], err)
+	}
+}
+
+// Stürzt Brave ab, endet der Host: wartende und weitere Befehle bekommen sofort ErrLost.
+func TestCallLost(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	srv, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	go func() { _ = RunHost(inR, outW); outW.Close() }()
+	if err := writeNative(inW, []byte(`{"event":"hello","build":14,"token":"A"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.WaitHello(3*time.Second, nil); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		_, _ = readNative(outR) // Befehl kommt an, Antwort bleibt aus: Brave stirbt
+		inW.Close()
+		for {
+			if _, err := readNative(outR); err != nil {
+				return
+			}
+		}
+	}()
+	t0 := time.Now()
+	if _, err := srv.Call("links", nil, 10*time.Second); !errors.Is(err, ErrLost) {
+		t.Fatalf("wartender Befehl: %v", err)
+	}
+	if time.Since(t0) > 3*time.Second {
+		t.Errorf("ErrLost erst nach %s", time.Since(t0))
+	}
+	if _, err := srv.Call("links", nil, time.Second); !errors.Is(err, ErrLost) {
+		t.Fatalf("weiterer Befehl: %v", err)
 	}
 }

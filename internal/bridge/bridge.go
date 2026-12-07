@@ -141,6 +141,7 @@ type Server struct {
 	ln     net.Listener
 	mu     sync.Mutex
 	conn   net.Conn   // angenommene Verbindung
+	lost   bool       // angenommene Verbindung abgerissen (Brave beendet oder abgestürzt)
 	all    []net.Conn // alle, zum Schließen
 	token  string     // Profil-Kennung der angenommenen Erweiterung
 	seq    atomic.Int64
@@ -199,7 +200,11 @@ func (s *Server) accept() {
 	}
 }
 
+// ErrLost: Die Verbindung zur Erweiterung ist abgerissen; weitere Befehle sind zwecklos.
+var ErrLost = errors.New("Verbindung zur Erweiterung abgerissen (Brave beendet?)")
+
 func (s *Server) read(c net.Conn) {
+	defer s.dropped(c)
 	sc := bufio.NewScanner(c)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
@@ -248,6 +253,20 @@ func (s *Server) read(c net.Conn) {
 	}
 }
 
+// dropped: Endet die angenommene Verbindung, bekommen alle wartenden Befehle sofort ErrLost.
+func (s *Server) dropped(c net.Conn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c != s.conn {
+		return
+	}
+	s.conn, s.lost = nil, true
+	for id, ch := range s.wait {
+		ch <- map[string]any{"lost": true}
+		delete(s.wait, id)
+	}
+}
+
 // Events liefert Meldungen der Erweiterung, z. B. {"event":"foreign"}.
 func (s *Server) Events() <-chan map[string]any { return s.events }
 
@@ -263,7 +282,7 @@ func (s *Server) WaitHello(timeout time.Duration, accept func(Hello) bool) (Hell
 				continue
 			}
 			s.mu.Lock()
-			s.conn, s.token = h.conn, h.Token
+			s.conn, s.token, s.lost = h.conn, h.Token, false
 			s.mu.Unlock()
 			return h, nil
 		case <-deadline:
@@ -291,16 +310,24 @@ func (s *Server) Call(cmd string, args map[string]any, timeout time.Duration) (m
 	s.mu.Lock()
 	c := s.conn
 	if c == nil {
+		lost := s.lost
 		s.mu.Unlock()
+		if lost {
+			return nil, ErrLost
+		}
 		return nil, errors.New("keine Verbindung zur Erweiterung")
 	}
 	s.wait[id] = ch
 	s.mu.Unlock()
 	if _, err := c.Write(append(b, '\n')); err != nil {
-		return nil, err
+		s.dropped(c)
+		return nil, fmt.Errorf("%w: %v", ErrLost, err)
 	}
 	select {
 	case r := <-ch:
+		if r["lost"] == true {
+			return nil, ErrLost
+		}
 		if ok, _ := r["ok"].(bool); !ok {
 			return r, fmt.Errorf("%s: %v", cmd, r["error"])
 		}

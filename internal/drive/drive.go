@@ -330,6 +330,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			return nil
 		}
 		page, err := s.page()
+		if errors.Is(err, bridge.ErrLost) {
+			s.summary(start)
+			return err
+		}
 		if err != nil {
 			// Seite nicht lesbar (Ladefehler, von der Positivliste blockiert): neu einsteigen.
 			o.Trace("[%d] Seite nicht lesbar: %v", step, err)
