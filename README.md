@@ -277,7 +277,10 @@ gesehen noch genutzt wurden, verblassen. Ist die Entdeckung aus, sucht sias gena
 nur die festen Begriffe.
 
 Gespeichert werden neben den gelernten Suchbegriffen nur Hosts, keine Pfade, Linktexte oder Titel: `~/.local/state/sias/entdeckung/<id>.json`
-mit Rechten 0600, noch unverschlüsselt. Das Protokoll enthält nur Zahlen.
+mit Rechten 0600, bewusst unverschlüsselt. Ein Trojaner mit deinen Rechten käme an jeden
+Schlüssel genauso heran, und die Persona-Dateien liegen ohnehin lesbar vor. Das Protokoll enthält
+nur Zahlen. `robots.txt` liest sias nicht: Ein Browser tut das nie, und der Abruf würde das
+Rauschen verraten. Rücksicht auf kleine Seiten nehmen stattdessen die strengen Rate-Limits.
 
 **UT1** (Université Toulouse Capitole, CC BY-SA 4.0, etwa 27 MB) lädt `sias blocklists update`.
 Bei eingeschalteter Entdeckung lädt der Daemon die Liste wöchentlich. sias liest das Archiv als
@@ -292,8 +295,6 @@ kuratierten Startseiten. `sias blocklists check` zeigt trotzdem an, welche Start
   sowie die absoluten Sperrwörter diesen Fall nur teilweise ab. UT1 ist französisch geprägt.
   Deshalb entdecken Personas ab 30 % Arabisch-Anteil (Rana) vorerst nicht.
 - Erwachsenen-Domains in eine Vorschlagsliste statt in die Sperre (`sias review`, F-D8)
-- `robots.txt` (F-D11)
-- Verschlüsselung des Gedächtnisses (F-D5)
 
 ## Sitzungsthema und Blättern
 
