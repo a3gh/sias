@@ -27,15 +27,18 @@ type Usage struct {
 	DayBytes   int64  `json:"day_bytes"`
 	Month      string `json:"month"` // 2006-01
 	MonthBytes int64  `json:"month_bytes"`
+	// Captchas des Rauschens (Abnahme 10.7: nicht häufiger als bei dir).
+	DayCaptchas   int `json:"day_captchas,omitempty"`
+	MonthCaptchas int `json:"month_captchas,omitempty"`
 }
 
 // roll setzt die Zähler an Tages-/Monatsgrenzen zurück.
 func (u *Usage) roll(now time.Time) {
 	if d := now.Format("2006-01-02"); u.Day != d {
-		u.Day, u.DayBytes = d, 0
+		u.Day, u.DayBytes, u.DayCaptchas = d, 0, 0
 	}
 	if m := now.Format("2006-01"); u.Month != m {
-		u.Month, u.MonthBytes = m, 0
+		u.Month, u.MonthBytes, u.MonthCaptchas = m, 0, 0
 	}
 }
 
@@ -122,4 +125,22 @@ func AddPages(dir string, pages int, now time.Time) error {
 	}
 	u.Add(int64(pages)*PageBytes, now)
 	return Save(dir, u)
+}
+
+// AddCaptcha zählt ein Captcha zum gespeicherten Stand dazu.
+func AddCaptcha(dir string, now time.Time) error {
+	u, err := Load(dir)
+	if err != nil {
+		return err
+	}
+	u.roll(now)
+	u.DayCaptchas++
+	u.MonthCaptchas++
+	return Save(dir, u)
+}
+
+// Captchas: Zahl der Captchas heute und in diesem Monat.
+func (u Usage) Captchas(now time.Time) (day, month int) {
+	u.roll(now)
+	return u.DayCaptchas, u.MonthCaptchas
 }

@@ -163,6 +163,22 @@ func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, l
 	return ds
 }
 
+// CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
+const CaptchaPause = 6 * time.Hour
+
+// pauseFor pausiert sias für d (verlängert eine kürzere Pause, verkürzt keine längere).
+func pauseFor(d time.Duration) error {
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	if until := time.Now().Add(d); until.After(st.PausedUntil) {
+		st.PausedUntil = until
+		return state.Save(st)
+	}
+	return nil
+}
+
 // basisEnabled: Die Basis-Persona wird nur neu erzeugt, wenn du sie mit 'sias basis' angelegt hast.
 func basisEnabled() bool {
 	path, err := persona.GeneratedFile()
@@ -427,6 +443,11 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
+			OnCaptcha: func() {
+				if err := budget.AddCaptcha(sd, time.Now()); err != nil {
+					logf("Captcha zählen: %v", err)
+				}
+			},
 			OnVideo: func(n int64) {
 				if err := budget.AddBytes(sd, n, time.Now()); err != nil {
 					logf("Budget speichern: %v", err)
@@ -457,6 +478,12 @@ func Run(ctx context.Context, c Config) error {
 			return nil
 		case errors.Is(err, drive.ErrNoBrave), errors.Is(err, drive.ErrNoVirt):
 			vlog("Sitzung entfällt: %v", err)
+		case errors.Is(err, drive.ErrCaptcha):
+			// Bot-Verdacht gegen deine IP (7.4): länger Ruhe, sichtbar in 'sias status'.
+			if err := pauseFor(CaptchaPause); err != nil {
+				logf("Pause nach Captcha nicht gespeichert: %v", err)
+			}
+			logf("Captcha einer Suchmaschine – sias pausiert %s", CaptchaPause)
 		default:
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)

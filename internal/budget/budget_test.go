@@ -29,3 +29,20 @@ func TestRollAndExceeded(t *testing.T) {
 		t.Fatal("Monatswechsel")
 	}
 }
+
+func TestCaptchas(t *testing.T) {
+	dir := t.TempDir()
+	day := time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)
+	for range 3 {
+		if err := AddCaptcha(dir, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, _ := Load(dir)
+	if d, m := u.Captchas(day); d != 3 || m != 3 {
+		t.Errorf("%d/%d", d, m)
+	}
+	if d, m := u.Captchas(day.AddDate(0, 0, 1)); d != 0 || m != 3 {
+		t.Errorf("nächster Tag %d/%d", d, m)
+	}
+}

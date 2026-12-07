@@ -191,6 +191,9 @@ func cmdStatus() error {
 		if u, err := budget.Load(sd); err == nil {
 			dm, mm := u.Today(time.Now())
 			fmt.Printf("Datenvolumen (geschätzt): heute %d MB, Monat %d MB", dm, mm)
+			if cd, cm := u.Captchas(time.Now()); cm > 0 {
+				fmt.Printf(" · Captchas heute %d, Monat %d", cd, cm)
+			}
 			if why := u.Exceeded(time.Now(), s.BudgetDayMB, s.BudgetMonthMB); why != "" {
 				fmt.Print(" – ", why)
 			}
@@ -1035,8 +1038,9 @@ func cmdDrive(args []string) error {
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
 		// Testsitzungen sind echter Verkehr: ins Budget zählen.
-		OnPage:  func() { _ = budget.AddPages(sd, 1, time.Now()) },
-		OnVideo: func(n int64) { _ = budget.AddBytes(sd, n, time.Now()) },
+		OnPage:    func() { _ = budget.AddPages(sd, 1, time.Now()) },
+		OnVideo:   func(n int64) { _ = budget.AddBytes(sd, n, time.Now()) },
+		OnCaptcha: func() { _ = budget.AddCaptcha(sd, time.Now()) },
 	})
 }
 

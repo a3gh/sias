@@ -327,6 +327,19 @@ Fandom und Reddit (auch innerhalb eines Subreddits) die Ergebnisseite direkt auf
 zählen gegen das Rate-Limit des Hosts. Links, die nur eine Variante der aktuellen Seite sind
 (Reddit-Übersetzung `?tl=it`, Sortierung, `utm_…`), werden übersprungen.
 
+## Captchas (7.4, Abnahme 10.7)
+
+sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, Cloudflare
+`/cdn-cgi/challenge-platform` und `__cf_chl`, `captcha` im Pfad) und am Titel („Just a moment“,
+„Verify you are human“, „Ungewöhnlicher Datenverkehr“ u. a., auch arabisch).
+- **Gewöhnliche Seite:** Die Persona verlässt sie und meidet den Host für den Rest der Sitzung.
+- **Suchmaschine:** Sie hat Bot-Verdacht gegen deine IP, und das trifft auch dein eigenes Surfen.
+  Die Sitzung endet sofort, und der Daemon pausiert sias für 6 Stunden. Die Pause zeigt
+  `sias status` an, `sias resume` hebt sie auf.
+
+Captchas werden je Tag und Monat gezählt (`usage.json`, nur Zahlen) und erscheinen in
+`sias status`. So lässt sich prüfen, ob das Rauschen öfter Captchas auslöst als du.
+
 ## Cookie-Banner (7.4)
 
 Auf jedem Host einmal je Sitzung beantwortet die Persona einen Cookie-Banner, auch in iframes:

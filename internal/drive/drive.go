@@ -54,6 +54,8 @@ type Options struct {
 	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
 	LowVideo func() bool
 	Rand     *rand.Rand
+	// OnCaptcha: nach jeder erkannten Captcha-Seite (Zählung, Abnahme 10.7).
+	OnCaptcha func()
 	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
 	// Der Aufrufer lädt und speichert es.
 	Discovery *discover.Store
@@ -115,6 +117,8 @@ type session struct {
 	start        time.Time       // Beginn der Sitzung
 	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
 	qLang        string          // Sprache der letzten Suche (F-P9)
+	captchas     int             // Captchas in dieser Sitzung
+	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -335,6 +339,18 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			continue
 		}
+		if kind := captchaKind(page.Page); kind != "" {
+			o.Trace("    Captcha (%s): %s", kind, page.URL)
+			if s.onCaptcha(page.Page, kind) {
+				s.summary(start)
+				return ErrCaptcha
+			}
+			if err := s.recover(ctx); err != nil {
+				s.summary(start)
+				return err
+			}
+			continue
+		}
 		if err := f.CheckPage(page.Page); err != nil {
 			s.blocked++
 			logf("Seite verlassen: %v", err)
@@ -417,7 +433,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -499,6 +515,10 @@ func (s *session) readPage() (pageInfo, error) {
 
 // navigate prüft das Ziel und ruft es auf. false: gesperrt oder Rate-Limit.
 func (s *session) navigate(target string) bool {
+	if s.avoided(target) {
+		s.o.Trace("    gemieden (Captcha): %s", shortURL(target))
+		return false
+	}
 	if err := s.f.CheckURL(target); err != nil {
 		s.o.Trace("    nicht aufgerufen (%v): %s", err, shortURL(target))
 		return false
@@ -545,6 +565,9 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		next := chooseLink(s.rng, s.p, s.topic, s.f, pg, onSearch)
 		if next == "" {
 			break
+		}
+		if s.avoided(next) {
+			continue
 		}
 		if err := s.f.Take(next, time.Now()); err != nil {
 			continue
