@@ -366,6 +366,11 @@ Jeder Tab bekommt vor dem ersten Laden seine eigene Positivlisten-Regel in der E
 sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze Fenster als deins.
 `sias drive … -tabtest` macht all das für Tests viel häufiger.
 
+**Speicher (7.2):** Gemessen am 07.12.2026 in der Test-Instanz mit `-tabtest -virt` (bis zu
+3 Tabs, Proportional Set Size aller Prozesse der Instanz alle 5 s): im Mittel ≈ 500 MB, Spitze
+≈ 690 MB. Darin stecken Browser- und GPU-Prozess, die im Betrieb dein Brave ohnehin hat. Das
+Ziel von höchstens 1,5 GB zusätzlich hält damit deutlich.
+
 ## Browser-Games (F-N7)
 
 Erkennt die Erweiterung eine große Spielfläche (Canvas ab 400×300 oder ein großes iframe, das
