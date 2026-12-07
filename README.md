@@ -346,6 +346,16 @@ Fandom und Reddit (auch innerhalb eines Subreddits) die Ergebnisseite direkt auf
 zählen gegen das Rate-Limit des Hosts. Links, die nur eine Variante der aktuellen Seite sind
 (Reddit-Übersetzung `?tl=it`, Sortierung, `utm_…`), werden übersprungen.
 
+## Tabs (F-N4)
+
+Wie ein Mensch mit Strg+Klick öffnet die Persona beim Folgen eines Links gelegentlich (12 %) einen
+zweiten passenden Link im Hintergrund, liest weiter und wechselt später dorthin (35 % je Schritt).
+Den bisherigen Tab schließt sie meist, manchmal bleibt er offen. Höchstens 2 zusätzliche Tabs.
+Selten lädt sie eine Seite neu. Lädt eine angeklickte Seite länger als 15–35 s, geht sie zurück.
+Jeder Tab bekommt vor dem ersten Laden seine eigene Positivlisten-Regel in der Erweiterung. Öffnet
+sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze Fenster als deins.
+`sias drive … -tabtest` macht all das für Tests viel häufiger.
+
 ## Captchas (7.4, Abnahme 10.7)
 
 sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, Cloudflare
