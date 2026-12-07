@@ -147,6 +147,10 @@ func CleanQuery(s string) string {
 	}
 	s = strings.ToLower(strings.Join(strings.Fields(s), " "))
 	s = strings.TrimFunc(s, func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSpace(r) || unicode.IsSymbol(r) })
+	// Suchoperatoren (site:, related:, „…“) tippt kaum ein Mensch, der stöbert.
+	if strings.ContainsAny(s, ":\"„“”") {
+		return ""
+	}
 	words := strings.Fields(s)
 	if len(words) < minWoerter || len(words) > maxWoerter || utf8.RuneCountInString(s) > maxZeichen {
 		return ""

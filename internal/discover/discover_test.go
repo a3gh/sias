@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -34,11 +35,11 @@ func TestCheckFlow(t *testing.T) {
 	s := store(t)
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	for _, h := range []string{"good.example", "mal.example", "adult-cat.example"} {
-		s.Note(h, "pc-gaming", 0, now)
-		s.Note(h, "pc-gaming", 0, now)
+		s.Note(h, "", "pc-gaming", 0, now)
+		s.Note(h, "", "pc-gaming", 0, now)
 	}
-	s.Note("once.example", "pc-gaming", 0, now)       // einmal, ohne Relevanz: noch nicht reif
-	s.Note("relevant.example", "it-arbeit", 1.5, now) // einmal, aber relevant
+	s.Note("once.example", "", "pc-gaming", 0, now)       // einmal, ohne Relevanz: noch nicht reif
+	s.Note("relevant.example", "", "it-arbeit", 1.5, now) // einmal, aber relevant
 	e, err := s.Check(dir, now)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func TestCheckFlow(t *testing.T) {
 		t.Error("unreifer Kandidat verloren")
 	}
 	// Gesperrt bleibt gesperrt: weitere Funde werden ignoriert.
-	s.Note("adult-cat.example", "pc-gaming", 5, now)
+	s.Note("adult-cat.example", "", "pc-gaming", 5, now)
 	if s.Kandidaten["adult-cat.example"] != nil {
 		t.Error("gesperrte Domain wieder Kandidat")
 	}
@@ -82,8 +83,8 @@ func TestQuotaAndFade(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	for i := range 12 {
 		h := string(rune('a'+i)) + ".example"
-		s.Note(h, "x", 0, now)
-		s.Note(h, "x", 0, now)
+		s.Note(h, "", "x", 0, now)
+		s.Note(h, "", "x", 0, now)
 	}
 	e, _ := s.Check(dir, now)
 	if len(e.Zugelassen) != NeuProTag {
@@ -105,7 +106,7 @@ func TestQuotaAndFade(t *testing.T) {
 func TestCheckWithoutLists(t *testing.T) {
 	s := store(t)
 	now := time.Now()
-	s.Note("good.example", "x", 3, now)
+	s.Note("good.example", "", "x", 3, now)
 	if _, err := s.Check(t.TempDir(), now); err == nil {
 		t.Error("ohne Listen kein Fehler")
 	}
@@ -149,7 +150,7 @@ func TestMaxKandidaten(t *testing.T) {
 	s := store(t)
 	now := time.Now()
 	for i := range MaxKandidaten + 10 {
-		s.Note(filepath.Join("h", string(rune(i)))+".example", "x", 0, now.Add(time.Duration(i)*time.Second))
+		s.Note(fmt.Sprintf("h%d.example", i), "", "x", 0, now.Add(time.Duration(i)*time.Second))
 	}
 	if len(s.Kandidaten) != MaxKandidaten {
 		t.Errorf("%d Kandidaten", len(s.Kandidaten))
@@ -175,7 +176,7 @@ func TestBlockPersists(t *testing.T) {
 	if d, _ := LoadFile(s.path, "jonas"); d.Gesperrt["neu.example"].Grund == "" {
 		t.Fatal("Sperre nicht sofort gespeichert")
 	}
-	old.Note("anderes.example", "x", 0, now)
+	old.Note("anderes.example", "", "x", 0, now)
 	if err := old.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -185,5 +186,24 @@ func TestBlockPersists(t *testing.T) {
 	}
 	if d.Kandidaten["anderes.example"] == nil {
 		t.Error("Änderung des älteren Standes verloren")
+	}
+}
+
+func TestEntryHost(t *testing.T) {
+	dir := lists(t)
+	s := store(t)
+	now := time.Now()
+	s.Note("good.example", "www.good.example", "x", 2, now)
+	s.Note("other.example", "evil.example", "x", 2, now) // passt nicht zur Domain: verworfen
+	if _, err := s.Check(dir, now); err != nil {
+		t.Fatal(err)
+	}
+	rng := rand.New(rand.NewPCG(1, 1))
+	got := map[string]bool{}
+	for range 50 {
+		got[s.Pick(rng, "x")] = true
+	}
+	if !got["www.good.example"] || !got["other.example"] || len(got) != 2 {
+		t.Errorf("Einstiege %v", got)
 	}
 }

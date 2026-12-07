@@ -49,7 +49,11 @@ func (s *session) notePage(pg pageInfo) {
 			continue
 		}
 		seen[h] = true
-		d.Note(h, bereich, s.relevance(l), now)
+		einstieg := h
+		if u, err := url.Parse(l.Href); err == nil {
+			einstieg = strings.ToLower(u.Hostname())
+		}
+		d.Note(h, einstieg, bereich, s.relevance(l), now)
 	}
 }
 

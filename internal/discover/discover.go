@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"sias/internal/persona"
@@ -42,6 +43,7 @@ const (
 )
 
 type Kandidat struct {
+	Einstieg string    `json:"einstieg,omitempty"` // Host wie im Link, z. B. mit „www.“
 	Bereich  string    `json:"bereich"`
 	Treffer  int       `json:"treffer"`
 	Relevanz float64   `json:"relevanz"` // höchste beobachtete Relevanz (F-D3)
@@ -50,10 +52,11 @@ type Kandidat struct {
 }
 
 type Domain struct {
-	Bereich string    `json:"bereich"`
-	Seit    time.Time `json:"seit"`
-	Besuche int       `json:"besuche"`
-	Zuletzt time.Time `json:"zuletzt,omitempty"`
+	Einstieg string    `json:"einstieg,omitempty"` // Host für Einstiege (wie im Link gesehen)
+	Bereich  string    `json:"bereich"`
+	Seit     time.Time `json:"seit"`
+	Besuche  int       `json:"besuche"`
+	Zuletzt  time.Time `json:"zuletzt,omitempty"`
 }
 
 type Sperre struct {
@@ -169,9 +172,10 @@ func (s *Store) Save() error {
 	return nil
 }
 
-// Note merkt einen Kandidaten (Host eines Links auf eine fremde Domain) mit dem Bereich der
-// Sitzung und der Relevanz des Links für die Themen der Persona.
-func (s *Store) Note(host, bereich string, relevanz float64, now time.Time) {
+// Note merkt einen Kandidaten (Host eines Links auf eine fremde Domain, ohne „www.“) mit dem
+// Host, wie er im Link stand (einstieg, für spätere Einstiege), dem Bereich der Sitzung und der
+// Relevanz des Links für die Themen der Persona.
+func (s *Store) Note(host, einstieg, bereich string, relevanz float64, now time.Time) {
 	if host == "" {
 		return
 	}
@@ -191,6 +195,9 @@ func (s *Store) Note(host, bereich string, relevanz float64, now time.Time) {
 	}
 	k.Treffer++
 	k.Zuletzt = now
+	if einstieg == host || strings.HasSuffix(einstieg, "."+host) {
+		k.Einstieg = einstieg
+	}
 	if relevanz > k.Relevanz {
 		k.Relevanz, k.Bereich = relevanz, bereich
 	}
@@ -241,7 +248,8 @@ func (s *Store) Hosts() []string {
 }
 
 // Pick wählt eine zugelassene Domain für einen Einstieg: aus bereich, oder aus allen, wenn
-// bereich leer ist. Seltener Besuchte etwas bevorzugt. "" wenn keine passt.
+// bereich leer ist. Seltener Besuchte etwas bevorzugt. Rückgabe ist der Einstiegs-Host (wie im
+// Link gesehen, sonst die Domain); "" wenn keine passt.
 func (s *Store) Pick(rng *rand.Rand, bereich string) string {
 	var hs []string
 	var ws []float64
@@ -263,10 +271,17 @@ func (s *Store) Pick(rng *rand.Rand, bereich string) string {
 	for i, w := range ws {
 		x -= w
 		if x <= 0 {
-			return hs[i]
+			return s.entryHost(hs[i])
 		}
 	}
-	return hs[len(hs)-1]
+	return s.entryHost(hs[len(hs)-1])
+}
+
+func (s *Store) entryHost(h string) string {
+	if e := s.Zugelassen[h].Einstieg; e != "" {
+		return e
+	}
+	return h
 }
 
 // Ergebnis einer Prüfung.
@@ -356,7 +371,7 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 			continue // bleibt Kandidat für den nächsten Tag
 		}
 		k := s.Kandidaten[h]
-		s.Zugelassen[h] = &Domain{Bereich: k.Bereich, Seit: now}
+		s.Zugelassen[h] = &Domain{Bereich: k.Bereich, Seit: now, Einstieg: k.Einstieg}
 		delete(s.Kandidaten, h)
 		e.Zugelassen = append(e.Zugelassen, h)
 		s.changed = true
