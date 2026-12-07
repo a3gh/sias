@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -30,8 +32,9 @@ func testDataDir() (string, error) {
 
 func testExtDir(dd string) string { return dd + "-extension" }
 
-// syncTestExtension kopiert extension/ (Arbeitsverzeichnis) in die Kopie der Test-Instanz. Ein
-// neuer Build wird beim Verbinden wie gewohnt neu geladen.
+// syncTestExtension kopiert extension/ (Arbeitsverzeichnis) in die Kopie der Test-Instanz. Die
+// Kopie bekommt eine eigene Versionsnummer aus dem Inhalt: Bei gleicher Version hält Brave am
+// alten Service Worker fest.
 func syncTestExtension(dd string) error {
 	dst := testExtDir(dd)
 	if err := os.MkdirAll(dst, 0o700); err != nil {
@@ -41,6 +44,8 @@ func syncTestExtension(dd string) error {
 	if err != nil {
 		return fmt.Errorf("Ordner extension/ nicht gefunden – im sias-Verzeichnis aufrufen (%w)", err)
 	}
+	files := map[string][]byte{}
+	h := fnv.New32a()
 	for _, e := range es {
 		if e.IsDir() {
 			continue
@@ -49,7 +54,30 @@ func syncTestExtension(dd string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o600); err != nil {
+		files[e.Name()] = b
+		h.Write(b)
+	}
+	var man map[string]any
+	if err := json.Unmarshal(files["manifest.json"], &man); err != nil {
+		return fmt.Errorf("extension/manifest.json: %w", err)
+	}
+	man["version"] = fmt.Sprintf("0.1.%d", h.Sum32()%65535+1)
+	if files["manifest.json"], err = json.MarshalIndent(man, "", "  "); err != nil {
+		return err
+	}
+	for name, b := range files {
+		if err := os.WriteFile(filepath.Join(dst, name), b, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resetTestInstance löscht vor dem Start Sitzung und Service-Worker-Cache des Testprofils:
+// sonst stellt Brave Fenster früherer Tests wieder her oder startet alten Erweiterungscode.
+func resetTestInstance(dd string) error {
+	for _, d := range []string{"Sessions", "Sessions_Encrypted", "Service Worker"} {
+		if err := os.RemoveAll(filepath.Join(dd, testProfile, d)); err != nil {
 			return err
 		}
 	}

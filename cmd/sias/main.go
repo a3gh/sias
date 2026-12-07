@@ -985,6 +985,12 @@ func cmdDrive(args []string) error {
 		// starten: eine per --load-extension geladene Erweiterung meldet sich nach
 		// runtime.reload() nicht wieder.
 		stopTestInstance(testDD)
+		if brave.RunningFor(testDD) {
+			return fmt.Errorf("Test-Instanz lässt sich nicht beenden")
+		}
+		if err := resetTestInstance(testDD); err != nil {
+			return err
+		}
 		if err := syncTestExtension(testDD); err != nil {
 			return err
 		}

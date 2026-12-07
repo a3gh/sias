@@ -76,7 +76,9 @@ sias drive jonas -testinstanz -fast -steps 10
 Die Test-Instanz lädt die Erweiterung bei jedem Start aus einer eigenen Kopie des Ordners
 `extension/` (per `--load-extension`, nichts von Hand). Vor jeder Testsitzung beendet sias eine
 noch laufende Test-Instanz und startet sie frisch: Eine so geladene Erweiterung meldet sich nach
-dem Neuladen nicht wieder. Persona-Einstellungen (Sprachen, Fingerprint-Schutz) hat die
+dem Neuladen nicht wieder. Dabei löscht sias Sitzung und Service-Worker-Cache des Testprofils
+(sonst stellt Brave alte Fenster wieder her oder startet alten Erweiterungscode), und die Kopie
+bekommt eine eigene Versionsnummer. Persona-Einstellungen (Sprachen, Fingerprint-Schutz) hat die
 Test-Instanz nicht; sie dient dem Testen der Abläufe, nicht dem Rauschen.
 
 ## Daemon (P1)
