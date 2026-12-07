@@ -13,9 +13,11 @@ func TestCleanQuery(t *testing.T) {
 		"Steam Deck OLED im Test – ComputerBase":     "steam deck oled im test",
 		"  PipeWire | ArchWiki ":                     "", // ein Wort ist zu wenig
 		"Wie funktioniert ein Wärmepumpen-Trockner?": "wie funktioniert ein wärmepumpen-trockner",
-		"Startseite":               "",
-		"a b":                      "",
-		strings.Repeat("wort ", 9): "",
+		"Startseite":                 "",
+		"site:heise.de linux kernel": "",
+		"\"exakte phrase\" suchen":   "",
+		"a b":                        "",
+		strings.Repeat("wort ", 9):   "",
 		"شرح صحيح البخاري - المكتبة الشاملة": "شرح صحيح البخاري",
 	}
 	for in, want := range cases {
