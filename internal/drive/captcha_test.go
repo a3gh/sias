@@ -2,7 +2,9 @@ package drive
 
 import (
 	"math/rand/v2"
+	"strings"
 	"testing"
+	"time"
 
 	"sias/internal/safety"
 )
@@ -62,5 +64,30 @@ func TestOnCaptcha(t *testing.T) {
 	}
 	if n != 2 || s.captchas != 2 {
 		t.Errorf("gezählt %d/%d", n, s.captchas)
+	}
+}
+
+// Über Sitzungen gemiedene Hosts (Captcha/Sperrseite): nie als Einstieg, nie aufgerufen.
+func TestAvoidAcrossSessions(t *testing.T) {
+	p, f, _ := setup(t)
+	i := areaOf(p, "www.reddit.com/r/incremental_games")
+	av := map[string]time.Time{"www.reddit.com": time.Now().Add(time.Hour)}
+	hosts := map[string]bool{}
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(2, 2)), Avoid: av, Log: func(string, ...any) {}, Trace: func(string, ...any) {}}, p, f, nil)
+	s.topic = i
+	for range 300 {
+		hosts[strings.SplitN(s.pickSeed(), "/", 2)[0]] = true
+	}
+	if hosts["www.reddit.com"] {
+		t.Error("gemiedener Host als Einstieg")
+	}
+	if s.navigate("https://www.reddit.com/r/WebGames") {
+		t.Error("gemiedener Host aufgerufen")
+	}
+	var got string
+	s2 := newSession(Options{Rand: rand.New(rand.NewPCG(2, 2)), Log: func(string, ...any) {}, OnAvoid: func(h string) { got = h }}, p, f, nil)
+	s2.onCaptcha(safety.Page{URL: "https://www.reddit.com/r/x"}, "Sperrseite")
+	if got != "www.reddit.com" {
+		t.Errorf("OnAvoid %q", got)
 	}
 }

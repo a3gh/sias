@@ -379,8 +379,8 @@ kein Video-Player und keine Werbung ist), bleibt die Persona deutlich länger: L
 dafür ≈ 30 KB/s. Gestartet wird nichts: Ein Klick auf „Play“ gehört nicht zu dem, was F-N9
 erlaubt (Navigation, Medien-Play, Cookie-Banner), und viele Spiele verlangen dafür einen Namen.
 Spielflächen ändern beim Laden ihre Größe; einmal erkannt, gilt die Seite als Spiel. Nicht jedes
-Spiel wird erkannt: krunker.io baut seine Spielfläche erst nach einer Nutzeraktion auf (im Test vom
-07.12.2026 nach 20 s weder Canvas noch iframe).
+Spiel wird erkannt. krunker.io zeigte im Test vom 07.12.2026 eine Sperrseite („ACCESS DENIED“)
+statt des Spiels.
 
 ## Captchas (7.4, Abnahme 10.7)
 
@@ -393,6 +393,14 @@ Suchbegriff.
 - **Suchmaschine:** Sie hat Bot-Verdacht gegen deine IP, und das trifft auch dein eigenes Surfen.
   Die Sitzung endet sofort, und der Daemon pausiert sias für 6 Stunden. Die Pause zeigt
   `sias status` an, `sias resume` hebt sie auf.
+
+**Sperrseiten** (Bot- oder IP-Sperre, z. B. Reddits „You've been blocked by network security“,
+„Access denied“, Cloudflare „Error 1020“) erkennt die Erweiterung am kurzen Seitentext. sias
+behandelt sie wie ein Captcha. Außerdem meidet es den Host nach Captcha oder Sperrseite 24 Stunden
+lang, auch über Sitzungen hinweg (`gemieden.json` im Zustandsordner, nur Hosts der Personas): Ein
+Mensch, der geblockt wurde, versucht es nicht alle paar Minuten wieder. Im Test vom 07.12.2026
+sperrten Reddit und krunker.io die Test-Instanz; ob das an der IP (VPN) oder am frischen Profil
+lag, ist offen.
 
 Captchas werden je Tag und Monat gezählt (`usage.json`, nur Zahlen) und erscheinen in
 `sias status`. `sias captchas` vergleicht die Rate je 1000 Seitenaufrufe mit deiner aus den

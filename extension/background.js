@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 25; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 26; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -290,7 +290,15 @@ function pageLinks() {
   const noGame = /youtube|youtu\.be|vimeo|dailymotion|twitch|doubleclick|googlesyndication|adservice|amazon-adsystem|disqus|recaptcha|turnstile/i;
   const game = [...document.querySelectorAll("canvas")].some((c) => big(c, 400, 300)) ||
     [...document.querySelectorAll("iframe")].some((f) => big(f, 480, 320) && !noGame.test(f.src || ""));
+  // Sperrseite (Bot-/IP-Sperre, 7.4): kurzer Seitentext mit typischer Meldung.
+  let blockpage = "";
+  const body = document.body ? document.body.innerText : "";
+  if (body.length < 4000) {
+    const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|zugriff verweigert|ihre anfrage wurde blockiert/i);
+    if (m) blockpage = m[0];
+  }
   return {
+    blockpage,
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
     rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
     visibility: document.visibilityState, focus: document.hasFocus(), game,

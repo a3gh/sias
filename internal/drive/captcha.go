@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"time"
 
 	"sias/internal/safety"
 )
@@ -74,11 +75,15 @@ func commonSearchHost(h string) bool {
 
 // avoided: Hosts, die in dieser Sitzung ein Captcha zeigten.
 func (s *session) avoided(target string) bool {
-	if len(s.avoid) == 0 {
+	if len(s.avoid) == 0 && len(s.o.Avoid) == 0 {
 		return false
 	}
 	u, err := url.Parse(target)
-	return err == nil && s.avoid[strings.ToLower(u.Hostname())]
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return s.avoid[h] || s.o.Avoid[h].After(time.Now())
 }
 
 // onCaptcha behandelt eine Captcha-Seite. true: Sitzung beenden (Suchmaschine).
@@ -100,6 +105,9 @@ func (s *session) onCaptcha(p safety.Page, kind string) bool {
 		s.avoid = map[string]bool{}
 	}
 	s.avoid[h] = true
-	s.o.Log("Captcha (%s) – Seite verlassen", kind)
+	if s.o.OnAvoid != nil {
+		s.o.OnAvoid(h)
+	}
+	s.o.Log("Captcha (%s) – Seite verlassen, Host vorerst gemieden", kind)
 	return false
 }

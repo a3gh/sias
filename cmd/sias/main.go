@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"sias/internal/avoid"
 	"sias/internal/basis"
 	"sias/internal/brave"
 	"sias/internal/bridge"
@@ -1085,6 +1086,8 @@ func cmdDrive(args []string) error {
 		OnPage:    func() { _ = budget.AddPages(sd, 1, time.Now()) },
 		OnVideo:   func(n int64) { _ = budget.AddBytes(sd, n, time.Now()) },
 		OnCaptcha: func() { _ = budget.AddCaptcha(sd, time.Now()) },
+		Avoid:     daemon.AvoidNow(sd),
+		OnAvoid:   func(h string) { _ = avoid.Add(sd, h, time.Now()) },
 	})
 }
 

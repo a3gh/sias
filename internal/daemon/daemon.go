@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"sias/internal/activity"
+	"sias/internal/avoid"
 	"sias/internal/basis"
 	"sias/internal/brave"
 	"sias/internal/budget"
@@ -177,6 +178,12 @@ func PrepareQueries(p *persona.Persona, logf func(string, ...any)) *discover.Sto
 	}
 	ds.FadeQueries(time.Now())
 	return ds
+}
+
+// AvoidNow: Hosts, die nach Captcha oder Sperrseite noch gemieden werden (leer bei Fehlern).
+func AvoidNow(dir string) map[string]time.Time {
+	m, _ := avoid.Load(dir, time.Now())
+	return m
 }
 
 // CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
@@ -463,6 +470,8 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
+			Avoid:   AvoidNow(sd),
+			OnAvoid: func(h string) { _ = avoid.Add(sd, h, time.Now()) },
 			OnCaptcha: func() {
 				if err := budget.AddCaptcha(sd, time.Now()); err != nil {
 					logf("Captcha zählen: %v", err)

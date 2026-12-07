@@ -61,8 +61,12 @@ type Options struct {
 	Now time.Time
 	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
 	TabTest bool
-	// OnCaptcha: nach jeder erkannten Captcha-Seite (Zählung, Abnahme 10.7).
+	// OnCaptcha: nach jeder erkannten Captcha- oder Sperrseite (Zählung, Abnahme 10.7).
 	OnCaptcha func()
+	// Avoid: Hosts, die vorerst gemieden werden (Captcha/Sperrseite in früheren Sitzungen).
+	Avoid map[string]time.Time
+	// OnAvoid: ein Host zeigte Captcha oder Sperrseite – über Sitzungen hinweg meiden.
+	OnAvoid func(host string)
 	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
 	// Der Aufrufer lädt und speichert es.
 	Discovery *discover.Store
@@ -372,8 +376,16 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			continue
 		}
-		if kind := captchaKind(page.Page, f.IsSearchHost); kind != "" {
-			o.Trace("    Captcha (%s): %s", kind, page.URL)
+		kind := captchaKind(page.Page, f.IsSearchHost)
+		if kind == "" && page.BlockPage != "" {
+			kind = "Sperrseite"
+		}
+		if kind != "" {
+			if page.BlockPage != "" {
+				o.Trace("    Sperrseite (%q): %s", page.BlockPage, page.URL)
+			} else {
+				o.Trace("    Captcha (%s): %s", kind, page.URL)
+			}
 			if s.onCaptcha(page.Page, kind) {
 				s.summary(start)
 				return ErrCaptcha
@@ -519,6 +531,7 @@ type pageInfo struct {
 	Links      []link
 	Next       string // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
 	Game       bool   // große Spielfläche (Canvas/iframe), F-N7
+	BlockPage  string // Meldung einer Sperrseite („blocked by network security“), 7.4
 }
 
 type link struct{ Href, Text, Rel string }
@@ -568,6 +581,7 @@ func (s *session) readPage() (pageInfo, error) {
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
+	pi.BlockPage, _ = lr["blockpage"].(string)
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
 		m, _ := l.(map[string]any)
@@ -855,8 +869,13 @@ func (s *session) pickSeed() string {
 	var total float64
 	ws := make([]float64, len(b.Seiten))
 	for j, x := range b.Seiten {
-		ws[j] = seedWeight(s.p, b.Name, x, s.now)
+		if !s.avoided("https://" + x) {
+			ws[j] = seedWeight(s.p, b.Name, x, s.now)
+		}
 		total += ws[j]
+	}
+	if total == 0 {
+		return b.Seiten[s.rng.IntN(len(b.Seiten))] // alle gemieden: navigate lehnt ab, neuer Versuch
 	}
 	r := s.rng.Float64() * total
 	for j, w := range ws {
