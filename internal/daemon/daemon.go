@@ -265,7 +265,7 @@ func Run(ctx context.Context, c Config) error {
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.Mode)
+	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.ModeAt(time.Now()))
 	defer logf("Daemon beendet")
 	defer func() {
 		if f, err := StatusFile(); err == nil {
@@ -325,7 +325,7 @@ func Run(ctx context.Context, c Config) error {
 		}
 		active := mon.UserActive()
 		why, gfac := g.Blocked()
-		if why != "" || (!forced && !model.Accept(rng, now, schedule.ModeFactor(st.Mode, active)*gfac, schedule.Boost)) {
+		if why != "" || (!forced && !model.Accept(rng, now, schedule.ModeFactor(st.ModeAt(now), active)*gfac, schedule.Boost)) {
 			if why != "" {
 				vlog("Sitzung entfällt: %s", why)
 			}
@@ -400,7 +400,7 @@ func Run(ctx context.Context, c Config) error {
 		dur := model.Duration(rng)
 		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
 		writeStatus("Sitzung", now)
-		parallel := st.Mode == schedule.Parallel
+		parallel := st.ModeAt(now) == schedule.Parallel
 		sctx, cancelWatch := context.WithCancel(ctx)
 		var nw *netwatch.Watch
 		if nerr == nil {

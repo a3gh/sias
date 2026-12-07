@@ -47,3 +47,14 @@ func TestLockSessionExclusive(t *testing.T) {
 	}
 	unlock2()
 }
+
+func TestModeAt(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	s := State{Enabled: true, Mode: "gemischt", TempMode: "parallel", TempModeUntil: now.Add(2 * time.Hour)}
+	if s.ModeAt(now) != "parallel" || s.ModeAt(now.Add(3*time.Hour)) != "gemischt" {
+		t.Errorf("ModeAt: %s / %s", s.ModeAt(now), s.ModeAt(now.Add(3*time.Hour)))
+	}
+	if d := s.Describe(now); d != "AN (Modus: parallel bis 07.12. 14:00, danach gemischt)" {
+		t.Errorf("Describe: %s", d)
+	}
+}

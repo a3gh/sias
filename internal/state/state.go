@@ -15,8 +15,11 @@ import (
 type State struct {
 	Enabled     bool      `json:"enabled"`
 	PausedUntil time.Time `json:"paused_until,omitempty"`
-	Mode        string    `json:"mode"`              // parallel | autonom | gemischt
-	Persona     string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
+	Mode        string    `json:"mode"` // parallel | autonom | gemischt
+	// Zeitgesteuerter Modus (F-S1): bis TempModeUntil gilt TempMode statt Mode.
+	TempMode      string    `json:"temp_mode,omitempty"`
+	TempModeUntil time.Time `json:"temp_mode_until,omitempty"`
+	Persona       string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
 	// Weights: Mischung mehrerer Personas (F-P2), Wahl pro Sitzung; leer = nur Persona.
 	Weights map[string]float64 `json:"weights,omitempty"`
 	// Bandbreitenbudget in MB (0 = Standard 10 GB/Tag, 200 GB/Monat, Pflichtenheft 7.1).
@@ -105,9 +108,19 @@ func (s State) Describe(now time.Time) string {
 		return "AUS"
 	case now.Before(s.PausedUntil):
 		return fmt.Sprintf("PAUSIERT bis %s", s.PausedUntil.Format("02.01. 15:04"))
+	case s.TempMode != "" && now.Before(s.TempModeUntil):
+		return fmt.Sprintf("AN (Modus: %s bis %s, danach %s)", s.TempMode, s.TempModeUntil.Format("02.01. 15:04"), s.Mode)
 	default:
 		return "AN (Modus: " + s.Mode + ")"
 	}
+}
+
+// ModeAt liefert den Modus, der zum Zeitpunkt now gilt (zeitgesteuert oder dauerhaft).
+func (s State) ModeAt(now time.Time) string {
+	if s.TempMode != "" && now.Before(s.TempModeUntil) {
+		return s.TempMode
+	}
+	return s.Mode
 }
 
 // RuntimeDir liefert $XDG_RUNTIME_DIR/sias (flüchtig, nur im RAM).

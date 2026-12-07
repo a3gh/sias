@@ -25,7 +25,7 @@ go test ./...
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
 | `sias inspect [id]` | Pausieren und das Rausch-Profil sichtbar mit dem Verlauf öffnen; danach `sias resume` |
-| `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
+| `sias mode parallel\|autonom\|gemischt [2h \| bis 18:00]` | Betriebsmodus, dauerhaft oder befristet (F-S1; danach gilt wieder der vorige) |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |

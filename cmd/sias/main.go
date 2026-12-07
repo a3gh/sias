@@ -48,7 +48,8 @@ Steuerung:
                               aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung)
   sias inspect [id]           pausieren und das Rausch-Profil sichtbar öffnen (Verlauf ansehen);
                               danach Fenster schließen und sias resume
-  sias mode <parallel|autonom|gemischt>
+  sias mode <parallel|autonom|gemischt> [2h | bis 18:00]
+                              Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
   sias selbsttest             prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
   sias version                Git-Stand dieses Programms
 
@@ -477,18 +478,50 @@ func cmdResume() error {
 }
 
 func cmdMode(args []string) error {
-	if len(args) != 1 || !map[string]bool{"parallel": true, "autonom": true, "gemischt": true}[args[0]] {
-		return fmt.Errorf("Aufruf: sias mode <parallel|autonom|gemischt>")
+	modes := map[string]bool{"parallel": true, "autonom": true, "gemischt": true}
+	if len(args) < 1 || !modes[args[0]] {
+		return fmt.Errorf("Aufruf: sias mode <parallel|autonom|gemischt> [dauer | bis HH:MM]")
 	}
 	s, err := state.Load()
 	if err != nil {
 		return err
 	}
-	s.Mode = args[0]
+	now := time.Now()
+	switch {
+	case len(args) == 1:
+		s.Mode, s.TempMode, s.TempModeUntil = args[0], "", time.Time{}
+	default:
+		until, err := modeUntil(args[1:], now)
+		if err != nil {
+			return err
+		}
+		s.TempMode, s.TempModeUntil = args[0], until
+	}
 	if err := state.Save(s); err != nil {
 		return err
 	}
 	return cmdStatus()
+}
+
+// modeUntil: „2h“ bzw. „bis 18:00“ (heute, sonst morgen) → Zeitpunkt.
+func modeUntil(args []string, now time.Time) (time.Time, error) {
+	if len(args) == 2 && args[0] == "bis" {
+		t, err := time.ParseInLocation("15:04", args[1], now.Location())
+		if err != nil {
+			return time.Time{}, fmt.Errorf("ungültige Uhrzeit %q (HH:MM)", args[1])
+		}
+		u := time.Date(now.Year(), now.Month(), now.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
+		if !u.After(now) {
+			u = u.AddDate(0, 0, 1)
+		}
+		return u, nil
+	}
+	if len(args) == 1 {
+		if d, err := time.ParseDuration(args[0]); err == nil && d > 0 {
+			return now.Add(d), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("Aufruf: sias mode <modus> [dauer, z. B. 2h | bis HH:MM]")
 }
 
 func cmdPersonas(args []string) error {
@@ -1269,7 +1302,7 @@ func cmdPlan(args []string) error {
 	}
 	if *mode == "" {
 		st, _ := state.Load()
-		*mode = st.Mode
+		*mode = st.ModeAt(time.Now())
 	}
 	// Vorschau: Nutzeraktivität aus dem Profil geschätzt (aktiv, wo du sonst surfst).
 	active := func(t time.Time) bool { return m.RateAt(t) > 0.3*m.MaxRate }
