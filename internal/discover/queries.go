@@ -113,6 +113,9 @@ func (s *Store) PickQuery(rng *rand.Rand, bereich, lang string, now time.Time) s
 	return pick
 }
 
+// FadeQueries lässt lange ungenutzte Begriffe verblassen (ohne Entdeckung, F-P4).
+func (s *Store) FadeQueries(now time.Time) { s.fadeQueries(now) }
+
 func (s *Store) fadeQueries(now time.Time) {
 	for bereich, m := range s.Begriffe {
 		for q, b := range m {

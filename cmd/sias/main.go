@@ -1054,6 +1054,16 @@ func cmdDrive(args []string) error {
 	if st, err := state.Load(); err == nil {
 		disc = daemon.PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, logf)
 	}
+	var queries *discover.Store
+	if disc == nil {
+		if queries = daemon.PrepareQueries(p, logf); queries != nil {
+			defer func() {
+				if err := queries.Save(); err != nil {
+					fmt.Fprintln(os.Stderr, "Suchbegriffe speichern:", err)
+				}
+			}()
+		}
+	}
 	if disc != nil {
 		fmt.Printf("Entdeckung an: %d zugelassene neue Domain(s)\n", len(disc.Zugelassen))
 		defer func() {
@@ -1065,6 +1075,7 @@ func cmdDrive(args []string) error {
 	return drive.Run(ctx, p, drive.Options{
 		Start:     *start,
 		Discovery: disc,
+		Queries:   queries,
 		BraveArgs: testArgs(testDD),
 		TabTest:   *tabtest,
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),

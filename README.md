@@ -277,8 +277,12 @@ keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offe
 5. **Gedächtnis (F-D5):** Domains, die 60 Tage nicht besucht wurden, verblassen. Kandidaten
    verfallen nach 30 Tagen.
 
-**Wachsende Suchbegriffe (F-D2):** Ist die Entdeckung an, lernt jede Persona neue Suchbegriffe
-aus zwei Quellen:
+**Wachsende Suchbegriffe (F-D2, F-P4):** Jede Persona, die entdecken dürfte, lernt neue
+Suchbegriffe, **auch bei ausgeschalteter Entdeckung** (Entscheidung 07.12.2026). So fließen
+aktuelle Themen und Schlagzeilen ein. Neue Domains kommen dadurch nicht hinzu: Getippt wird nur bei
+den Suchmaschinen der Persona, gefolgt wird wie immer nur Links auf der Positivliste. Ausgenommen
+sind dieselben Personas wie bei der Entdeckung (Erwachsenen-Anteil, kein Themenfilter, Arabisch ab
+30 %). Gelernt wird aus zwei Quellen:
 - auf Ergebnisseiten aus den „Ähnlichen Suchanfragen“, also Links derselben Suchmaschine mit
   anderem Begriff, höchstens 8 je Seite;
 - auf anderen Seiten aus der Überschrift (H1), wenn sie ein Thema des Sitzungsbereichs enthält.

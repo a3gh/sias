@@ -66,6 +66,9 @@ type Options struct {
 	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
 	// Der Aufrufer lädt und speichert es.
 	Discovery *discover.Store
+	// Queries: Gedächtnis nur für gelernte Suchbegriffe (F-D2, F-P4), auch ohne Entdeckung. Neue
+	// Domains kommen dabei nie hinzu. Bei aktiver Entdeckung gilt deren Gedächtnis.
+	Queries *discover.Store
 }
 
 // Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
@@ -939,8 +942,8 @@ func (s *session) pickQueryOnce() string {
 		}
 	}
 	s.qLang = lang
-	// Bei aktiver Entdeckung: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2).
-	if d := s.o.Discovery; d != nil {
+	// Mit Begriffs-Gedächtnis: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2, F-P4).
+	if d := s.queryStore(); d != nil {
 		now := time.Now()
 		if s.rng.Float64() < learnedQueryShare {
 			if q := d.PickQuery(s.rng, b.Name, lang, now); q != "" {

@@ -27,11 +27,15 @@ const (
 
 // notePage merkt Kandidaten der Seite und zählt den Aufruf einer neu entdeckten Domain.
 func (s *session) notePage(pg pageInfo) {
+	now := time.Now()
 	d := s.o.Discovery
 	if d == nil {
+		// Ohne Entdeckung nur Suchbegriffe lernen (F-P4), keine Kandidaten.
+		if s.queryStore() != nil {
+			s.noteQueries(pg, now)
+		}
 		return
 	}
-	now := time.Now()
 	if u, err := url.Parse(pg.URL); err == nil {
 		if h := s.f.DiscoveredHost(u.Hostname()); h != "" {
 			d.Visit(h, now)
@@ -120,7 +124,7 @@ func (s *session) pickDiscovered(area int) string {
 // derselben Suchmaschine mit anderem q), auf anderen Seiten die Überschrift, wenn sie zu den
 // Themen des Sitzungsbereichs passt.
 func (s *session) noteQueries(pg pageInfo, now time.Time) {
-	d := s.o.Discovery
+	d := s.queryStore()
 	u, err := url.Parse(pg.URL)
 	if err != nil {
 		return
@@ -160,4 +164,12 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 			return
 		}
 	}
+}
+
+// queryStore: Gedächtnis für gelernte Suchbegriffe – das der Entdeckung, sonst Options.Queries.
+func (s *session) queryStore() *discover.Store {
+	if s.o.Discovery != nil {
+		return s.o.Discovery
+	}
+	return s.o.Queries
 }

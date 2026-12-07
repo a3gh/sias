@@ -163,6 +163,22 @@ func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, l
 	return ds
 }
 
+// PrepareQueries lädt das Gedächtnis der gelernten Suchbegriffe (F-D2, F-P4), wenn die
+// Entdeckung aus ist. Es gilt für dieselben Personas wie die Entdeckung (discover.Eligible);
+// neue Domains kommen dabei nie hinzu. nil, wenn nicht erlaubt oder nicht lesbar.
+func PrepareQueries(p *persona.Persona, logf func(string, ...any)) *discover.Store {
+	if ok, _ := discover.Eligible(p); !ok {
+		return nil
+	}
+	ds, err := discover.Load(p.Persona.ID)
+	if err != nil {
+		logf("Suchbegriffe: %v", err)
+		return nil
+	}
+	ds.FadeQueries(time.Now())
+	return ds
+}
+
 // CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
 const CaptchaPause = 6 * time.Hour
 
@@ -413,6 +429,10 @@ func Run(ctx context.Context, c Config) error {
 			}
 		}
 		disc := PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, vlog)
+		var queries *discover.Store
+		if disc == nil {
+			queries = PrepareQueries(p, logf)
+		}
 		dur := model.Duration(rng)
 		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
 		writeStatus("Sitzung", now)
@@ -455,11 +475,17 @@ func Run(ctx context.Context, c Config) error {
 			},
 			LowVideo:  func() bool { return lowVideo(sd, st) },
 			Discovery: disc,
+			Queries:   queries,
 		})
 		cancelWatch()
 		if disc != nil {
 			if err := disc.Save(); err != nil {
 				logf("Entdeckung speichern: %v", err)
+			}
+		}
+		if queries != nil {
+			if err := queries.Save(); err != nil {
+				logf("Suchbegriffe speichern: %v", err)
 			}
 		}
 		switch {
