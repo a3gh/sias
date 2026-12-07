@@ -20,8 +20,8 @@ name = "familienleistungen-behoerden"
 art = "fokus"
 gewicht = 0.25
 seiten = [
-  "familienportal.de", "www.elterngeld-digital.de", "www.arbeitsagentur.de/familie-und-kinder",
-  "www.bmfsfj.de", "www.kinderzuschlag.de", "www.bundesregierung.de", "www.verbraucherzentrale.de",
+  "familienportal.de", "www.arbeitsagentur.de/familie-und-kinder",
+  "www.bmbfsfj.bund.de", "www.arbeitsagentur.de/familie-und-kinder/kinderzuschlag", "www.bundesregierung.de", "www.verbraucherzentrale.de",
   "www.steuertipps.de", "www.deutsche-rentenversicherung.de",
 ]
 suchen.de = ["elterngeld rechner", "kindergeld erhöhung 2026", "elternzeit beantragen frist", "kinderzuschlag voraussetzungen", "mutterschutz arbeitgeber"]
@@ -44,7 +44,7 @@ art = "fokus"
 gewicht = 0.2
 seiten = [
   "www.kindergesundheit-info.de", "www.kinderaerzte-im-netz.de", "www.rki.de", "www.doctolib.de",
-  "www.familienplanung.de", "www.eltern.de", "www.familie.de", "www.urbia.de", "www.babycenter.de",
+  "www.familienplanung.de", "www.eltern.de", "www.familie.de", "www.urbia.de",
 ]
 suchen.de = ["impfkalender stiko kinder", "fieber kind wann zum arzt", "trotzphase tipps", "u-untersuchung u9"]
 themen = ["kind", "kinderarzt", "impfung", "entwicklung", "erziehung", "fieber"]
@@ -54,7 +54,7 @@ name = "recht-geld"
 art = "fokus"
 gewicht = 0.1
 seiten = [
-  "www.anwalt.de/rechtstipps", "www.finanztip.de", "www.test.de", "www.familienrecht-ratgeber.de",
+  "www.anwalt.de/rechtstipps", "www.finanztip.de", "www.test.de",
 ]
 suchen.de = ["unterhalt düsseldorfer tabelle", "sorgerecht unverheiratet", "kinderunfallversicherung test"]
 themen = ["unterhalt", "sorgerecht", "versicherung"]
@@ -63,7 +63,7 @@ themen = ["unterhalt", "sorgerecht", "versicherung"]
 name = "arbeit"
 art = "arbeit"
 gewicht = 0.1
-seiten = ["www.handwerk.de", "www.hwk-muenchen.de", "www.office-hilfe.com", "www.teilzeit.de"]
+seiten = ["www.handwerk.de", "www.hwk-muenchen.de", "www.office-hilfe.com"]
 suchen.de = ["teilzeit nach elternzeit anspruch", "meisterbafög"]
 themen = []
 
