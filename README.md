@@ -481,6 +481,41 @@ In Frage kommen nur Sprachen mit mindestens 10 % Anteil. Weil die Suchlisten kei
 voneinander sind, bleibt dabei das Thema gleich, nicht der genaue Begriff. Minderheitensprachen
 werden dadurch etwas häufiger gesucht als im Sprachprofil angegeben.
 
+## Spuren auf dem Gerät (P3, Gegner G3)
+
+`sias spuren` zeigt nur lesend, was ein Programm mit deinen Rechten von sias sieht: Prozesse und
+Kommandozeilen, Dateien und Namen, Dienst, Native-Messaging-Host, Pfad der Erweiterung, History-
+Merkmale der Rausch-Profile (nur Zahlen), Journal, i3, xrandr, Shell-Historie. Von deinen eigenen
+Prozessen, Fenstern und Profilen gibt es nichts aus.
+
+**History der Rausch-Profile** – hier sucht ein Infostealer, und hier muss das Rauschen echt
+aussehen. Messung am 08.12.2026 (Rausch-Profil gegenüber deinem Hauptprofil, nur Verteilungen):
+
+| Merkmal | Rausch-Profil vorher | Hauptprofil | jetzt (Build 35) |
+|---|---|---|---|
+| Seiten der Erweiterung (`park.html`) | 22 % der Besuche | 0 % | 0 – werden gelöscht |
+| Kennung „von einer Erweiterung“ | 30 % (Test-Instanz 58 %) | 0 % | 0 % |
+| getippt / Lesezeichen / Adressleiste | 0 % | 6 % / 6 % / 9 % | 0 % (Grenze) |
+
+Navigationen laufen jetzt per `location.assign` im Seitenkontext oder durch die Park-Seite selbst
+(`park.js`), nicht mehr über `chrome.tabs.update`; nur wo kein Skript läuft (Fehlerseite,
+PDF-Betrachter), bleibt das der Rückfall. Die Erweiterung löscht ihre eigenen Seiten aus der
+History (Berechtigung `history`). **Grenze:** Getippte Aufrufe, Lesezeichen-Klicks und Suchen aus
+der Adressleiste kann keine Erweiterung erzeugen – auch `chrome.search.query` trägt die Kennung
+„von einer Erweiterung“. Ein Rausch-Profil ohne einen einzigen getippten Aufruf bleibt daher als
+Ganzes auffällig, wenn jemand die Übergangsarten je Profil vergleicht. Ältere Besuche mit der
+Kennung bleiben in der History, bis sie verblassen.
+
+**Namen und Pfade:** Erweiterung („Reading Helper“), Native-Messaging-Host
+(`local.reading.helper`), Fenstertitel, i3-Regel, Beschreibung des Dienstes, virtueller Monitor
+(`rh-virt`) und Journaltexte nennen sias nicht. Noch verräterisch sind: Programmpfad
+(`…/Projects/sias/bin/sias`, auch in der Kommandozeile des Native-Messaging-Hosts, solange eine
+Sitzung läuft), Zustand `~/.local/state/sias`, Laufzeitordner `/run/user/<uid>/sias`, Dienstname
+`sias.service` (und damit das Journal), Pfad der entpackten Erweiterung in den Profil-Einstellungen,
+der Quelltext selbst, Kommentare in deiner i3-Konfiguration und deine Shell-Historie. Ein Umzug auf
+einen neutralen Namen braucht Handgriffe von dir (Erweiterung neu laden, Dienst neu einrichten) und
+ist noch nicht gemacht.
+
 ## Aufbau
 
 ```
