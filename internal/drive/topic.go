@@ -20,7 +20,7 @@ const (
 )
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
-	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}}
+	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1}
 	s.topic = s.weighted(func(b persona.Bereich) bool { return len(b.Seiten) > 0 })
 	return s
 }

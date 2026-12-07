@@ -67,6 +67,8 @@ type Store struct {
 	Kandidaten map[string]*Kandidat `json:"kandidaten"`
 	Zugelassen map[string]*Domain   `json:"zugelassen"`
 	Gesperrt   map[string]Sperre    `json:"gesperrt"`
+	// Begriffe: gelernte Suchbegriffe je Bereich (F-D2), siehe queries.go.
+	Begriffe map[string]map[string]*Begriff `json:"begriffe,omitempty"`
 
 	path    string
 	changed bool
@@ -126,6 +128,9 @@ func LoadFile(path, id string) (*Store, error) {
 	}
 	if s.Gesperrt == nil {
 		s.Gesperrt = map[string]Sperre{}
+	}
+	if s.Begriffe == nil {
+		s.Begriffe = map[string]map[string]*Begriff{}
 	}
 	return s, nil
 }
@@ -294,6 +299,7 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 			s.changed = true
 		}
 	}
+	s.fadeQueries(now)
 	var reif []string
 	for h, k := range s.Kandidaten {
 		if k.Treffer >= MinTreffer || k.Relevanz >= MinRelevanz {

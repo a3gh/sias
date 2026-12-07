@@ -28,7 +28,7 @@ go test ./...
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
-| `sias entdeckung [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains einer Persona (auch `sias discoveries <id>`) |
+| `sias entdeckung [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias basis [-days 90] [-unbekannte N]` | Basis-Persona aus deinen Themen erzeugen (F-P5); `-unbekannte` zeigt nur an, welche deiner Seiten der Katalog nicht kennt |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
@@ -257,7 +257,26 @@ keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offe
 5. **Gedächtnis (F-D5):** Domains, die 60 Tage nicht besucht wurden, verblassen. Kandidaten
    verfallen nach 30 Tagen.
 
-Gespeichert werden nur Hosts, keine Pfade, Linktexte oder Titel: `~/.local/state/sias/entdeckung/<id>.json`
+**Wachsende Suchbegriffe (F-D2):** Ist die Entdeckung an, lernt jede Persona neue Suchbegriffe
+aus zwei Quellen:
+- auf Ergebnisseiten aus den „Ähnlichen Suchanfragen“, also Links derselben Suchmaschine mit
+  anderem Begriff, höchstens 8 je Seite;
+- auf anderen Seiten aus der Überschrift (H1), wenn sie ein Thema des Sitzungsbereichs enthält.
+
+So wird ein Begriff bereinigt und geprüft:
+- Seitenname nach „ – “ oder „ | “ ab, kleingeschrieben, 2–7 Wörter, höchstens 70 Zeichen;
+- keine Sperr-, Erwachsenen- und Aktionswörter, keine Adressen oder Zahlenkolonnen
+  (`safety.CheckQuery`).
+
+Die Sprache wird aus der Schrift und typischen Wörtern geschätzt. 40 % der Suchen nehmen einen
+gelernten Begriff, sofern es einen in der gewählten Sprache gibt, und wandeln ihn in einem
+Viertel der Fälle ab. Die festen Begriffe werden in 15 % der Fälle abgewandelt. Abwandlungen sind
+ein Zusatzwort wie „test“, „erfahrungen“, „review“ oder „reddit“, die Jahreszahl oder das
+Weglassen des letzten Worts. Höchstens 60 Begriffe je Bereich. Begriffe, die 60 Tage weder
+gesehen noch genutzt wurden, verblassen. Ist die Entdeckung aus, sucht sias genau wie bisher
+nur die festen Begriffe.
+
+Gespeichert werden neben den gelernten Suchbegriffen nur Hosts, keine Pfade, Linktexte oder Titel: `~/.local/state/sias/entdeckung/<id>.json`
 mit Rechten 0600, noch unverschlüsselt. Das Protokoll enthält nur Zahlen.
 
 **UT1** (Université Toulouse Capitole, CC BY-SA 4.0, etwa 27 MB) lädt `sias blocklists update`.

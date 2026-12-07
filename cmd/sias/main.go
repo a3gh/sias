@@ -64,7 +64,7 @@ Personas & Brave:
 Entdeckung (F-D1–F-D7, Standard aus):
   sias entdeckung [an|aus]    Status je Persona bzw. ein-/ausschalten
   sias entdeckung pruefen     reife Kandidaten jetzt offline prüfen (Sperrlisten, UT1, Hostname)
-  sias entdeckung zeigen <id> zugelassene und gesperrte neue Domains einer Persona (F-D12)
+  sias entdeckung zeigen <id> neue Domains und gelernte Suchbegriffe einer Persona (F-D12)
 
 Dienst (P1):
   sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
@@ -335,6 +335,23 @@ func cmdEntdeckung(args []string) error {
 			fmt.Printf("  %-36s %-20s seit %s, %d Besuch(e)\n", h, d.Bereich, d.Seit.Format("2006-01-02"), d.Besuche)
 		}
 		fmt.Printf("%d Kandidaten, %d dauerhaft gesperrt.\n", len(ds.Kandidaten), len(ds.Gesperrt))
+		var bs []string
+		for b := range ds.Begriffe {
+			bs = append(bs, b)
+		}
+		sort.Strings(bs)
+		for _, b := range bs {
+			fmt.Printf("Gelernte Suchbegriffe in %s (F-D2):\n", b)
+			var qs []string
+			for q := range ds.Begriffe[b] {
+				qs = append(qs, q)
+			}
+			sort.Strings(qs)
+			for _, q := range qs {
+				x := ds.Begriffe[b][q]
+				fmt.Printf("  %-2s %-12s %2d× gesehen, %2d× gesucht  %s\n", x.Sprache, x.Quelle, x.Gesehen, x.Genutzt, q)
+			}
+		}
 		var gs []string
 		for h := range ds.Gesperrt {
 			gs = append(gs, h)
@@ -365,7 +382,7 @@ func cmdEntdeckung(args []string) error {
 			}
 			fmt.Printf("  %-8s %d geprüft, %d zugelassen, %d gesperrt, %d verblasst\n", p.Persona.ID, e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
 		}
-		fmt.Printf("  %-8s %3d zugelassen · %4d Kandidaten · %3d gesperrt\n", p.Persona.ID, len(ds.Zugelassen), len(ds.Kandidaten), len(ds.Gesperrt))
+		fmt.Printf("  %-8s %3d zugelassen · %4d Kandidaten · %3d gesperrt · %3d Suchbegriffe gelernt\n", p.Persona.ID, len(ds.Zugelassen), len(ds.Kandidaten), len(ds.Gesperrt), ds.AnzahlBegriffe())
 	}
 	return nil
 }

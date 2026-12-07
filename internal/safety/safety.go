@@ -198,6 +198,32 @@ func (f *Filter) checkLink(href, text, rel string, anyHost bool) error {
 	return nil
 }
 
+// CheckQuery prüft einen gelernten Suchbegriff (F-D2), bevor er gespeichert oder getippt wird:
+// keine Sperr-, Erwachsenen- oder Aktionswörter, keine Adressen, Zahlenkolonnen oder E-Mails.
+func CheckQuery(q string) error {
+	lower := strings.ToLower(q)
+	switch {
+	case firstHit(lower, absoluteWords) != "":
+		return block("Sperrwort im Suchbegriff")
+	case firstHit(lower, adultWords) != "":
+		return block("Erwachseneninhalt im Suchbegriff")
+	case firstHit(lower, actionWords) != "":
+		return block("Aktionswort im Suchbegriff")
+	case strings.Contains(lower, "://") || strings.Contains(lower, "www.") || strings.Contains(lower, "@"):
+		return block("Adresse im Suchbegriff")
+	}
+	digits := 0
+	for _, r := range lower {
+		if r >= '0' && r <= '9' {
+			digits++
+		}
+	}
+	if digits > 6 {
+		return block("Zahlen im Suchbegriff")
+	}
+	return nil
+}
+
 // Page beschreibt eine geladene Seite.
 type Page struct {
 	URL    string

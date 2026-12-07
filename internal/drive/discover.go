@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/discover"
 	"sias/internal/safety"
 )
 
@@ -15,6 +16,14 @@ import (
 // stehen von Anfang an in der Positivliste der Sitzung).
 
 const maxCandidatesPerPage = 20
+
+// Wachsende Suchbegriffe (F-D2).
+const (
+	learnedQueryShare = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
+	varyLearned       = 0.25 // gelernte Begriffe manchmal abwandeln
+	varyFixed         = 0.15 // feste Begriffe seltener
+	maxRelatedPerPage = 8
+)
 
 // notePage merkt Kandidaten der Seite und zählt den Aufruf einer neu entdeckten Domain.
 func (s *session) notePage(pg pageInfo) {
@@ -28,6 +37,7 @@ func (s *session) notePage(pg pageInfo) {
 			d.Visit(h, now)
 		}
 	}
+	s.noteQueries(pg, now)
 	bereich := s.areaName(s.topic)
 	seen := map[string]bool{}
 	for _, l := range pg.Links {
@@ -100,4 +110,50 @@ func (s *session) pickDiscovered(area int) string {
 		return d.Pick(s.rng, s.areaName(area))
 	}
 	return ""
+}
+
+// noteQueries lernt Suchbegriffe (F-D2): auf Ergebnisseiten die „Ähnlichen Suchanfragen“ (Links
+// derselben Suchmaschine mit anderem q), auf anderen Seiten die Überschrift, wenn sie zu den
+// Themen des Sitzungsbereichs passt.
+func (s *session) noteQueries(pg pageInfo, now time.Time) {
+	d := s.o.Discovery
+	u, err := url.Parse(pg.URL)
+	if err != nil {
+		return
+	}
+	if s.f.IsSearchHost(u.Hostname()) {
+		area := s.qArea
+		if area < 0 || area >= len(s.p.Bereiche) {
+			area = s.topic
+		}
+		cur := strings.ToLower(strings.TrimSpace(u.Query().Get("q")))
+		n := 0
+		for _, l := range pg.Links {
+			if n >= maxRelatedPerPage {
+				break
+			}
+			lu, err := url.Parse(l.Href)
+			if err != nil || lu.Hostname() != u.Hostname() {
+				continue
+			}
+			q := strings.ToLower(strings.TrimSpace(lu.Query().Get("q")))
+			if q == "" || q == cur {
+				continue
+			}
+			if d.NoteQuery(s.areaName(area), q, discover.QuelleVerwandt, now) {
+				n++
+			}
+		}
+		return
+	}
+	if pg.H1 == "" || s.topic < 0 {
+		return
+	}
+	h := strings.ToLower(pg.H1)
+	for _, t := range s.p.Bereiche[s.topic].Themen {
+		if t != "" && strings.Contains(h, strings.ToLower(t)) {
+			d.NoteQuery(s.areaName(s.topic), pg.H1, discover.QuelleUeberschrift, now)
+			return
+		}
+	}
 }

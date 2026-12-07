@@ -113,6 +113,7 @@ type session struct {
 	seenVideo    map[string]bool // Seiten, deren Video schon lief
 	consented    map[string]bool // Hosts, auf denen der Cookie-Banner schon geprüft wurde
 	start        time.Time       // Beginn der Sitzung
+	qArea        int             // Bereich der letzten Suche (für gelernte Begriffe, F-D2)
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -776,6 +777,7 @@ func (s *session) pickQueryOnce() string {
 	if i < 0 {
 		return ""
 	}
+	s.qArea = i
 	b := s.p.Bereiche[i]
 	var lt float64
 	langs := sortedKeys(b.Suchen)
@@ -790,6 +792,19 @@ func (s *session) pickQueryOnce() string {
 			lang = l
 			break
 		}
+	}
+	// Bei aktiver Entdeckung: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2).
+	if d := s.o.Discovery; d != nil {
+		now := time.Now()
+		if s.rng.Float64() < learnedQueryShare {
+			if q := d.PickQuery(s.rng, b.Name, lang, now); q != "" {
+				return discover.Vary(s.rng, q, lang, varyLearned, now)
+			}
+		}
+		if qs := b.Suchen[lang]; len(qs) > 0 {
+			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, varyFixed, now)
+		}
+		return ""
 	}
 	qs := b.Suchen[lang]
 	if len(qs) == 0 {

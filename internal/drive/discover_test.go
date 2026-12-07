@@ -3,7 +3,9 @@ package drive
 import (
 	"errors"
 	"math/rand/v2"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,5 +101,45 @@ func TestPickSeedDiscovered(t *testing.T) {
 	want := p.Entdeckung.NeuImThema + p.Entdeckung.Abdriften
 	if got := float64(n) / float64(total); got < want-0.05 || got > want+0.05 {
 		t.Errorf("Anteil neuer Domains %.2f, erwartet etwa %.2f", got, want)
+	}
+}
+
+func TestLearnQueries(t *testing.T) {
+	p, f, _ := setup(t)
+	ds, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Discovery: ds, Log: func(string, ...any) {}}, p, f, nil)
+	s.qArea = 0
+	area := p.Bereiche[0].Name
+	var engine string
+	for m := range p.Persona.Suchmaschinen {
+		engine = m
+	}
+	cur := OmniboxURL(engine, "erste suche hier")
+	related, _ := url.Parse(OmniboxURL(engine, "zweite ähnliche suche"))
+	other, _ := url.Parse(OmniboxURL(engine, "hot porn videos"))
+	s.notePage(pageInfo{Page: safety.Page{URL: cur}, Links: []link{
+		{Href: cur + "&tbm=isch", Text: "Bilder"}, // gleiche Suche
+		{Href: related.String(), Text: "zweite ähnliche suche"},
+		{Href: other.String(), Text: "x"}, // gefiltert
+		{Href: "https://fremd.example/?q=nicht+von+der+suchmaschine"},
+	}})
+	if ds.Begriffe[area]["zweite ähnliche suche"] == nil || ds.AnzahlBegriffe() != 1 {
+		t.Errorf("Begriffe %v", ds.Begriffe)
+	}
+	// Überschrift einer themennahen Seite.
+	s.topic = 0
+	thema := p.Bereiche[0].Themen[0]
+	s.notePage(pageInfo{Page: safety.Page{URL: "https://" + p.Bereiche[0].Seiten[0] + "/x", H1: "Neues über " + thema + " heute – Seite"}})
+	if ds.Begriffe[area]["neues über "+strings.ToLower(thema)+" heute"] == nil {
+		t.Errorf("Überschrift nicht gelernt: %v", ds.Begriffe[area])
+	}
+	// Gelernte Begriffe werden gesucht.
+	found := false
+	for range 300 {
+		q := s.pickQueryOnce()
+		found = found || strings.HasPrefix(q, "zweite ähnliche") || strings.HasPrefix(q, "neues über")
+	}
+	if !found {
+		t.Error("gelernte Begriffe nie gesucht")
 	}
 }
