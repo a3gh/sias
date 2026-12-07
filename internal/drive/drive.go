@@ -605,6 +605,10 @@ func (s *session) readPage() (pageInfo, error) {
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
 	pi.BlockPage, _ = lr["blockpage"].(string)
+	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
+	if len(pi.Links) >= 10 {
+		pi.BlockPage = ""
+	}
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
 		m, _ := l.(map[string]any)

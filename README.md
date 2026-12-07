@@ -406,7 +406,8 @@ robot?“ soll YouTube nicht 24 Stunden sperren.
   `sias status` an, `sias resume` hebt sie auf.
 
 **Sperrseiten** (Bot- oder IP-Sperre, z. B. Reddits „You've been blocked by network security“,
-„Access denied“, Cloudflare „Error 1020“) erkennt die Erweiterung am kurzen Seitentext. sias
+„Access denied“, Cloudflare „Error 1020“) erkennt die Erweiterung am kurzen Seitentext, und
+nur auf kargen Seiten (unter 10 Links). sias
 behandelt sie wie ein Captcha. Außerdem meidet es den Host nach Captcha oder Sperrseite 24 Stunden
 lang, auch über Sitzungen hinweg (`gemieden.json` im Zustandsordner, nur Hosts der Personas): Ein
 Mensch, der geblockt wurde, versucht es nicht alle paar Minuten wieder. Im Test vom 07.12.2026
