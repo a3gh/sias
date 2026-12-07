@@ -76,6 +76,7 @@ Dienst (P1):
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
   sias virt setup|remove      virtuellen Monitor für Rausch-Fenster anlegen/entfernen
+  sias testinstanz [einrichten] eigenes Brave für Testsitzungen (drive -testinstanz)
                               (macht der Daemon selbst, solange er läuft)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
   sias run [-persona jonas] [-v] [-debug]
@@ -145,6 +146,8 @@ func main() {
 		err = cmdRun(args)
 	case "service":
 		err = cmdService(args)
+	case "testinstanz":
+		err = cmdTestinstanz(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":
@@ -934,6 +937,7 @@ func cmdDrive(args []string) error {
 	start := fs.String("start", "", "Einstieg über diese Startseite der Persona, z. B. www.computerbase.de/forum/ (Test)")
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
+	testinst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
@@ -969,21 +973,38 @@ func cmdDrive(args []string) error {
 	if err != nil {
 		return err
 	}
-	dd, err := brave.UserDataDir()
-	if err != nil {
-		return err
-	}
-	profs, _, err := brave.Profiles(dd)
-	if err != nil {
-		return err
-	}
-	byDir := map[string]string{}
-	for _, pr := range profs {
-		byDir[pr.Dir] = pr.Name
-	}
-	dir, err := drive.ProfileDirFor(byDir, p.Persona.Profil)
-	if err != nil {
-		return err
+	var dir, testDD string
+	if *testinst {
+		if testDD, err = testDataDir(); err != nil {
+			return err
+		}
+		if !testReady(testDD) {
+			return fmt.Errorf("Test-Instanz nicht bereit – erst: sias testinstanz einrichten")
+		}
+		// Erweiterung aus diesem Arbeitsstand in die Kopie der Test-Instanz und die Instanz frisch
+		// starten: eine per --load-extension geladene Erweiterung meldet sich nach
+		// runtime.reload() nicht wieder.
+		stopTestInstance(testDD)
+		if err := syncTestExtension(testDD); err != nil {
+			return err
+		}
+		dir = testProfile
+	} else {
+		dd, err := brave.UserDataDir()
+		if err != nil {
+			return err
+		}
+		profs, _, err := brave.Profiles(dd)
+		if err != nil {
+			return err
+		}
+		byDir := map[string]string{}
+		for _, pr := range profs {
+			byDir[pr.Dir] = pr.Name
+		}
+		if dir, err = drive.ProfileDirFor(byDir, p.Persona.Profil); err != nil {
+			return err
+		}
 	}
 	scale := 1.0
 	if *fast {
@@ -1034,6 +1055,7 @@ func cmdDrive(args []string) error {
 	return drive.Run(ctx, p, drive.Options{
 		Start:     *start,
 		Discovery: disc,
+		BraveArgs: testArgs(testDD),
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
@@ -1331,4 +1353,12 @@ func cmdPlan(args []string) error {
 func i3Config() string {
 	cfg, _ := os.UserConfigDir()
 	return filepath.Join(cfg, "i3", "config")
+}
+
+// testArgs: Startparameter für die Test-Instanz, nil für dein Brave.
+func testArgs(dd string) []string {
+	if dd == "" {
+		return nil
+	}
+	return testBraveArgs(dd)
 }

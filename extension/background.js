@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 21; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 22; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -109,19 +109,30 @@ async function closeRemembered() {
 // Für den Tab, den sias steuert, blockiert Brave jede Hauptseiten-Anfrage an Hosts außerhalb der
 // Positivliste – auch Weiterleitungen –, bevor sie gesendet wird. Die Regeln gelten nur für
 // diesen Tab (Session-Regeln mit tabIds), Tabs des Nutzers sind nie betroffen.
-const guardIds = (tabId) => [tabId * 2 + 1, tabId * 2 + 2];
+// Regeln eines Tabs erkennt die Erweiterung an ihrer Bedingung (tabIds), nicht an der ID: Tab-IDs
+// können so groß sein, dass daraus abgeleitete Regel-IDs keine 32-Bit-Zahl mehr sind.
+async function guardIdsOf(tabId) {
+  const rules = await chrome.declarativeNetRequest.getSessionRules();
+  return {
+    mine: rules.filter((r) => (r.condition.tabIds || []).includes(tabId)).map((r) => r.id),
+    next: rules.reduce((m, r) => Math.max(m, r.id), 0) + 1,
+  };
+}
 async function setGuard(tabId, allow) {
-  const [blockId, allowId] = guardIds(tabId);
+  const { mine, next } = await guardIdsOf(tabId);
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [blockId, allowId],
+    removeRuleIds: mine,
     addRules: [
-      { id: blockId, priority: 1, action: { type: "block" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId] } },
-      { id: allowId, priority: 2, action: { type: "allow" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId], requestDomains: allow } },
+      { id: next, priority: 1, action: { type: "block" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId] } },
+      { id: next + 1, priority: 2, action: { type: "allow" }, condition: { resourceTypes: ["main_frame"], tabIds: [tabId], requestDomains: allow } },
     ],
   });
 }
 async function clearGuard(tabId) {
-  try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: guardIds(tabId) }); } catch (_) {}
+  try {
+    const { mine } = await guardIdsOf(tabId);
+    if (mine.length) await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: mine });
+  } catch (_) {}
 }
 async function clearGuards() {
   try {

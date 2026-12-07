@@ -29,8 +29,11 @@ import (
 )
 
 type Options struct {
-	BraveBin     string
-	ProfileDir   string        // z. B. "Profile 1"
+	BraveBin   string
+	ProfileDir string // z. B. "Profile 1"
+	// BraveArgs: nur Test – eigene Brave-Instanz (--user-data-dir=… und --profile-directory=…);
+	// sie darf von sias gestartet werden, dein Brave nie.
+	BraveArgs    []string
 	Steps        int           // Anzahl Seiten; 0 = nur Duration
 	Duration     time.Duration // Sitzungsdauer; 0 = nur Steps
 	DwellScale   float64       // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
@@ -163,7 +166,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	// Läuft Brave nicht, würde der Aufruf unten Brave selbst starten – mit der Park-Seite in der
 	// Kommandozeile des Hauptprozesses, sichtbar für jeden, der die Prozessliste liest, und in
 	// der cgroup von sias (sias kill würde dein Brave mitbeenden).
-	if !BraveRunning() {
+	if len(o.BraveArgs) == 0 && !BraveRunning() {
 		return ErrNoBrave
 	}
 	if o.Virt && !wm.VirtReady() {
@@ -199,7 +202,16 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	// sich. Die Park-Seite (fester Titel) lässt i3 das Fenster sofort verstecken.
 	launch := func() error {
 		park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
-		return exec.Command(o.BraveBin, "--profile-directory="+o.ProfileDir, "--new-window", park).Start()
+		args := []string{"--profile-directory=" + o.ProfileDir}
+		if len(o.BraveArgs) > 0 {
+			args = o.BraveArgs
+		}
+		cmd := exec.Command(o.BraveBin, append(args, "--new-window", park)...)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go func() { _ = cmd.Wait() }() // startet es die Test-Instanz, läuft sie weiter
+		return nil
 	}
 	if err := launch(); err != nil {
 		return err

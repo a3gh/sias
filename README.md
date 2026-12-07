@@ -64,6 +64,21 @@ Einmalig pro Rausch-Profil:
 
 Test: `sias enable && sias drive jonas -fast -steps 5 -virt`
 
+### Test-Instanz
+
+Testsitzungen besser in einem eigenen Brave mit eigenem Datenordner
+(`~/.local/state/sias/test-brave`): Ein Absturz oder Fehler trifft dann nie dein Brave, deine
+Tabs oder Anmeldungen (am 07.12.2026 stürzte bei einem Test mit `-virt` das ganze Brave ab).
+```
+sias testinstanz einrichten          # einmalig: Datenordner, Native-Messaging-Host
+sias drive jonas -testinstanz -fast -steps 10
+```
+Die Test-Instanz lädt die Erweiterung bei jedem Start aus einer eigenen Kopie des Ordners
+`extension/` (per `--load-extension`, nichts von Hand). Vor jeder Testsitzung beendet sias eine
+noch laufende Test-Instanz und startet sie frisch: Eine so geladene Erweiterung meldet sich nach
+dem Neuladen nicht wieder. Persona-Einstellungen (Sprachen, Fingerprint-Schutz) hat die
+Test-Instanz nicht; sie dient dem Testen der Abläufe, nicht dem Rauschen.
+
 ## Daemon (P1)
 
 Voraussetzungen: `sias calibrate` (Zeitmodell), Rausch-Profil „Freizeit“ mit Erweiterung (oben),
