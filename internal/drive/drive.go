@@ -794,8 +794,17 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	s.searches++
 	s.depth = 0
 	s.o.Trace("    getippt: %q (%d Tasten, %v Vorschlags-Anfragen, abgeschickt %v)", q, len(keys), tr["suggest"], tr["submitted"])
-	if tr["submitted"] != true {
-		// Kein GET-Suchformular gefunden: Ergebnisseite direkt aufrufen.
+	stuck := false
+	if tr["submitted"] == true {
+		// Abgeschickt, aber noch auf der Startseite (Google lud am 07.12.2026 einmal nicht weiter)?
+		_ = sleep(ctx, 1500*time.Millisecond, s.checkStop)
+		if p2, err := s.readPage(); err == nil && searchHome(p2.URL) {
+			stuck = true
+			s.o.Trace("    Ergebnisseite nicht geladen – direkt aufgerufen")
+		}
+	}
+	if tr["submitted"] != true || stuck {
+		// Kein GET-Suchformular gefunden oder hängen geblieben: Ergebnisseite direkt aufrufen.
 		path := "/search?q="
 		if strings.Contains(host, "duckduckgo") {
 			path = "/?q="
@@ -1157,4 +1166,14 @@ func ProfileDirFor(profiles map[string]string, name string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("Brave-Profil %q nicht gefunden (sias profile create …)", name)
+}
+
+// searchHome: Startseite einer Suchmaschine ohne Suchanfrage in der Adresse.
+func searchHome(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	p := strings.Trim(u.Path, "/")
+	return (p == "" || p == "webhp") && u.Query().Get("q") == ""
 }

@@ -170,3 +170,18 @@ func TestAreaOfPage(t *testing.T) {
 		s.usedQ = nil
 	}
 }
+
+func TestSearchHome(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://www.google.com/":                     true,
+		"https://www.google.com/webhp?hl=de":          true,
+		"https://www.google.com/search?q=x":           false,
+		"https://duckduckgo.com/?q=x&t=h_":            false,
+		"https://duckduckgo.com/":                     true,
+		"https://search.brave.com/search?q=io+spiele": false,
+	} {
+		if got := searchHome(raw); got != want {
+			t.Errorf("searchHome(%q) = %v, erwartet %v", raw, got, want)
+		}
+	}
+}
