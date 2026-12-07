@@ -216,3 +216,28 @@ func TestNoRepeatedQuery(t *testing.T) {
 		seen[q] = true
 	}
 }
+
+// Nach dem Ende eines Laufs beginnt auf derselben Folge nicht gleich der nächste (heise ?p=2…18).
+func TestWantPageRunEnds(t *testing.T) {
+	p, f, _ := setup(t)
+	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/?page=1"}, Links: []link{
+		{"https://www.reddit.com/r/WebGames/?page=2", "Next", ""},
+	}}
+	ended := 0
+	for i := 0; i < 500; i++ {
+		s := newSession(Options{Rand: rand.New(rand.NewPCG(uint64(i), 3))}, p, f, nil)
+		if s.wantPage(pg) == "" {
+			continue
+		}
+		for s.paging > 0 {
+			s.wantPage(pg)
+		}
+		ended++
+		if s.wantPage(pg) != "" {
+			t.Fatalf("Seed %d: nach dem Ende des Laufs gleich weitergeblättert", i)
+		}
+	}
+	if ended == 0 {
+		t.Fatal("kein Lauf begonnen")
+	}
+}

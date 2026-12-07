@@ -124,6 +124,7 @@ type session struct {
 	blocked      int
 	topic        int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
 	paging       int             // verbleibende Seiten des laufenden Blätter-Laufs
+	pageRun      bool            // ein Blätter-Lauf läuft oder ist gerade zu Ende gegangen
 	usedQ        map[string]bool // Suchbegriffe dieser Sitzung
 	paged        int             // geblätterte Seiten (Zusammenfassung)
 	videos       int             // angesehene Videos
@@ -692,7 +693,7 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 	if u, err := url.Parse(pg.URL); err == nil {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
-	s.paging = 0
+	s.paging, s.pageRun = 0, false
 	if open, _, _ := s.tabRates(); s.rng.Float64() < open {
 		s.openBackground(pg, onSearch)
 	}

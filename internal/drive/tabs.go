@@ -73,7 +73,7 @@ func (s *session) switchBackground() bool {
 	}
 	old := s.tab
 	s.tab = next.id
-	s.depth, s.paging = 0, 0
+	s.depth, s.paging, s.pageRun = 0, 0, false
 	s.skipCount = true
 	if len(s.bg) < maxBgTabs && s.rng.Float64() < bgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})

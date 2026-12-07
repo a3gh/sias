@@ -150,6 +150,12 @@ func (s *session) wantPage(pg pageInfo) string {
 		s.paging--
 		return next
 	}
+	// Ende eines Laufs: Nicht gleich den nächsten beginnen – sonst blätterte Jonas am 08.12.2026
+	// die heise-Startseite bis ?p=18 durch. Erst nach einem anderen Schritt wieder.
+	if s.pageRun {
+		s.pageRun = false
+		return ""
+	}
 	onSearch := false
 	if u, err := url.Parse(pg.URL); err == nil {
 		onSearch = s.f.IsSearchHost(u.Hostname())
@@ -162,6 +168,7 @@ func (s *session) wantPage(pg pageInfo) string {
 	}
 	if s.rng.Float64() < pageStart {
 		s.paging = runLength(s.rng, s.pageMean()) - 1
+		s.pageRun = true
 		return next
 	}
 	return ""
