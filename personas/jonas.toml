@@ -21,7 +21,7 @@ art = "fokus"
 gewicht = 0.35
 seiten = [
   "www.crazygames.com", "poki.com", "krunker.io", "itch.io", "www.coolmathgames.com",
-  "slither.io", "diep.io", "www.geoguessr.com", "lichess.org", "www.kongregate.com",
+  "diep.io", "www.geoguessr.com", "lichess.org", "www.kongregate.com",
   "www.reddit.com/r/WebGames", "www.reddit.com/r/incremental_games",
 ]
 suchen.de = ["beste browsergames ohne download", "multiplayer browserspiel kostenlos", "idle game browser"]

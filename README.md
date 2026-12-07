@@ -356,6 +356,16 @@ Jeder Tab bekommt vor dem ersten Laden seine eigene Positivlisten-Regel in der E
 sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze Fenster als deins.
 `sias drive … -tabtest` macht all das für Tests viel häufiger.
 
+## Browser-Games (F-N7)
+
+Erkennt die Erweiterung eine große Spielfläche (Canvas ab 400×300 oder ein großes iframe, das
+kein Video-Player und keine Werbung ist), bleibt die Persona deutlich länger: Log-Normal, Median
+2,5 min, 40 s bis 12 min. Das Spiel lädt, verbindet sich und läuft im Leerlauf; im Budget zählen
+dafür ≈ 30 KB/s. Gestartet wird nichts: Ein Klick auf „Play“ gehört nicht zu dem, was F-N9
+erlaubt (Navigation, Medien-Play, Cookie-Banner), und viele Spiele verlangen dafür einen Namen.
+Spielflächen ändern beim Laden ihre Größe; einmal erkannt, gilt die Seite als Spiel. Nicht jedes
+Spiel wird erkannt (krunker.io im Test vom 07.12.2026 nicht).
+
 ## Captchas (7.4, Abnahme 10.7)
 
 sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, Cloudflare

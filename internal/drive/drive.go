@@ -123,6 +123,7 @@ type session struct {
 	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
 	qLang        string          // Sprache der letzten Suche (F-P9)
 	captchas     int             // Captchas in dieser Sitzung
+	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
 	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
@@ -394,7 +395,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		s.skipCount = false
 		s.notePage(page)
-		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
+		game := ""
+		if page.Game {
+			game = ", Spielfläche"
+		}
+		o.Trace("[%d] %s — %q (Sichtbarkeit %v%s)", step, shortURL(page.URL), page.Title, page.Visibility, game)
 
 		// Cookie-Banner einmal je Host beantworten (7.4); danach die Seite neu lesen.
 		if s.consent(page.URL) {
@@ -406,7 +411,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			s.summary(start)
 			return err
 		}
-		if watched {
+		if !watched && page.Game {
+			if err := s.play(ctx, start); err != nil {
+				s.summary(start)
+				return err
+			}
+		} else if watched {
 			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
@@ -467,7 +477,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -500,6 +510,7 @@ type pageInfo struct {
 	Visibility string
 	Links      []link
 	Next       string // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
+	Game       bool   // große Spielfläche (Canvas/iframe), F-N7
 }
 
 type link struct{ Href, Text, Rel string }
@@ -511,10 +522,22 @@ func (s *session) page() (pageInfo, error) {
 	if err != nil || contentLinks(pi) >= 5 {
 		return pi, err
 	}
-	time.Sleep(time.Duration(2000+s.rng.IntN(1500)) * time.Millisecond)
-	if p2, err := s.readPage(); err == nil {
-		return p2, nil
+	// Spielflächen (F-N7) ändern beim Laden ihre Größe: einmal erkannt, gilt die Seite als Spiel.
+	game := pi.Game
+	for i := 0; i < 2; i++ {
+		time.Sleep(time.Duration(2000+s.rng.IntN(1500)) * time.Millisecond)
+		p2, err := s.readPage()
+		if err != nil {
+			break
+		}
+		game = game || p2.Game
+		pi = p2
+		// Noch ganz leer (Spiele, Single-Page-Apps): ein drittes Mal lesen.
+		if len(p2.Links) > 0 || game {
+			break
+		}
 	}
+	pi.Game = game
 	return pi, nil
 }
 
@@ -536,6 +559,7 @@ func (s *session) readPage() (pageInfo, error) {
 	}
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
+	pi.Game, _ = lr["game"].(bool)
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
 		m, _ := l.(map[string]any)

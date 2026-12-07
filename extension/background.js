@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 24; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 25; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -281,10 +281,19 @@ function pageLinks() {
   // <link rel="next"> im Kopf: nur Hinweis, welcher sichtbare Link „nächste Seite“ ist.
   const nextHead = document.querySelector('link[rel~="next" i][href]');
   const rating = document.querySelector('meta[name="rating" i]');
+  // Spielfläche (F-N7): großes sichtbares Canvas oder großes iframe, das kein Video-Player und
+  // keine Werbung ist.
+  const big = (el, w, h) => {
+    const r = el.getBoundingClientRect();
+    return r.width >= w && r.height >= h && r.bottom > 0 && r.top < innerHeight;
+  };
+  const noGame = /youtube|youtu\.be|vimeo|dailymotion|twitch|doubleclick|googlesyndication|adservice|amazon-adsystem|disqus|recaptcha|turnstile/i;
+  const game = [...document.querySelectorAll("canvas")].some((c) => big(c, 400, 300)) ||
+    [...document.querySelectorAll("iframe")].some((f) => big(f, 480, 320) && !noGame.test(f.src || ""));
   return {
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
     rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
-    visibility: document.visibilityState, focus: document.hasFocus(),
+    visibility: document.visibilityState, focus: document.hasFocus(), game,
   };
 }
 
