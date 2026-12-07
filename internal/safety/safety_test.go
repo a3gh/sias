@@ -99,6 +99,10 @@ func TestBlockedCorpus(t *testing.T) {
 		{"https://t3n.de/dein-abo/", "Plus lesen", ""},
 		{"https://www.heise.de/plus/", "heise+", ""},
 		{"https://www.youtube.com/watch?v=1", "تسجيل الدخول", ""},
+		// Sammlungen, Wunschlisten, Folgen: führen auf Anmeldeseiten (Test 07.12.2026: itch.io)
+		{"https://itch.io/g/x/spiel/add-to-collection?source=home", "Add to collection", ""},
+		{"https://store.steampowered.com/wishlist/", "Wunschliste", ""},
+		{"https://www.heise.de/merkliste", "Merkliste", ""},
 	}
 	for _, l := range links {
 		if f.CheckLink(l.href, l.text, l.rel) == nil {

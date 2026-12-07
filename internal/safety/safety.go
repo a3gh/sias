@@ -445,6 +445,8 @@ var actionWords = []string{
 	"in den warenkorb", "subscribe", "subscription", "abonnieren", "newsletter", "unsubscribe",
 	"/abo/", "/abo?", "-abo/", "dein-abo", "/plus/", "/premium", "paywall",
 	"download", "herunterladen", "submit", "absenden", "vote", "upvote", "downvote",
+	"add-to-collection", "add_to_collection", "add to collection", "add-to-wishlist", "add to wishlist",
+	"/wishlist", "wunschliste", "merkliste", "/follow?", "/follow/", "/bookmark",
 	"report", "melden", "share", "teilen", "delete", "löschen", "kommentieren", "reply",
 	"privacy", "datenschutz", "impressum", "cookie-policy", "cookie policy", "cookie-richtlinie", "agb", "terms",
 	"تسجيل الدخول", "تسجيل الخروج", "اشترك", "تحميل",
