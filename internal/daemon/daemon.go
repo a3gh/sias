@@ -23,6 +23,7 @@ import (
 	"sias/internal/brave"
 	"sias/internal/budget"
 	"sias/internal/calibrate"
+	"sias/internal/discover"
 	"sias/internal/drive"
 	"sias/internal/guard"
 	"sias/internal/netwatch"
@@ -133,6 +134,33 @@ func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, erro
 		return nil, in, "", err
 	}
 	return p, in, path, basis.Write(p, path, in)
+}
+
+// PrepareDiscovery lädt das Entdeckungs-Gedächtnis der Persona und prüft reife Kandidaten
+// offline (F-D7), wenn die Entdeckung eingeschaltet ist und die Persona sie darf; sonst nil.
+// Protokolliert nur Zahlen, nie Hosts.
+func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, logf, vlog func(string, ...any)) *discover.Store {
+	if !st.Entdeckung {
+		return nil
+	}
+	if ok, _ := discover.Eligible(p); !ok {
+		return nil
+	}
+	ds, err := discover.Load(p.Persona.ID)
+	if err != nil {
+		logf("Entdeckung: %v", err)
+		return nil
+	}
+	if e, err := ds.Check(blocklistDir, time.Now()); err != nil {
+		// Ohne Listen wird nichts neu zugelassen; bereits geprüfte Domains bleiben nutzbar.
+		logf("Entdeckung: Prüfung entfällt: %v", err)
+	} else if e.Geprueft > 0 || e.Verblasst > 0 {
+		vlog("Entdeckung: %d geprüft, %d zugelassen, %d gesperrt, %d verblasst", e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
+	}
+	if err := ds.Save(); err != nil {
+		logf("Entdeckung speichern: %v", err)
+	}
+	return ds
 }
 
 // basisEnabled: Die Basis-Persona wird nur neu erzeugt, wenn du sie mit 'sias basis' angelegt hast.
@@ -361,7 +389,14 @@ func Run(ctx context.Context, c Config) error {
 					vlog("Sperrlisten aktualisiert")
 				}
 			}
+			if age, ok := safety.UT1Age(bl); st.Entdeckung && (!ok || age > safety.UpdateAfter) {
+				listsTried = time.Now()
+				if err := safety.UpdateUT1(ctx, bl); err != nil {
+					logf("UT1-Listen nicht aktualisiert: %v", err)
+				}
+			}
 		}
+		disc := PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, vlog)
 		dur := model.Duration(rng)
 		vlog("Sitzung beginnt (Persona %s, geplant %s)", p.Persona.ID, dur.Round(time.Minute))
 		writeStatus("Sitzung", now)
@@ -397,9 +432,15 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
-			LowVideo: func() bool { return lowVideo(sd, st) },
+			LowVideo:  func() bool { return lowVideo(sd, st) },
+			Discovery: disc,
 		})
 		cancelWatch()
+		if disc != nil {
+			if err := disc.Save(); err != nil {
+				logf("Entdeckung speichern: %v", err)
+			}
+		}
 		switch {
 		case err == nil, errors.Is(err, errUserGone), errors.Is(err, errGuard):
 			if err != nil {

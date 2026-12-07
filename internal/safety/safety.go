@@ -1,8 +1,9 @@
 // Package safety ist die einzige Prüfstelle für Ziele, bevor sias sie aufruft (Pflichtenheft 5.7).
 //
 // Safety-Filter v1 (P1) – konservativ:
-//   - Positivliste: Nur Hosts aus den Startseiten der Persona und ihre Suchmaschinen. Neue
-//     Domains (Entdeckung, F-D7) gibt es erst mit der Prüfkette in P2.
+//   - Positivliste: Nur Hosts aus den Startseiten der Persona und ihre Suchmaschinen, dazu bei
+//     eingeschalteter Entdeckung die zwischen den Sitzungen geprüften neuen Domains
+//     (AddDiscovered, Prüfkette F-D7 in discover.go).
 //   - Die Positivliste wird zusätzlich in der Erweiterung als declarativeNetRequest-Regel für den
 //     Rausch-Tab durchgesetzt: Brave blockiert jede Hauptseiten-Anfrage an andere Hosts, auch
 //     Weiterleitungen, bevor sie gesendet wird (F-X5).
@@ -38,11 +39,15 @@ type Filter struct {
 	pdf     bool
 	blocked map[string]bool
 	rate    *RateLimiter
+
+	discovered []string     // neu entdeckte, geprüfte Hosts (F-D7), Teil von allowed
+	discRate   *RateLimiter // strengeres Limit für sie
 }
 
 // New baut den Filter für eine Persona. blocklistDir darf leer sein oder fehlen.
 func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
-	f := &Filter{pdf: p.Entdeckung.PDF, blocked: map[string]bool{}, rate: NewRateLimiter(DefaultMinGap, DefaultWindow, DefaultPerWindow)}
+	f := &Filter{pdf: p.Entdeckung.PDF, blocked: map[string]bool{}, rate: NewRateLimiter(DefaultMinGap, DefaultWindow, DefaultPerWindow),
+		discRate: NewRateLimiter(DiscoveredMinGap, DefaultWindow, DiscoveredPerWindow)}
 	seen := map[string]bool{}
 	for _, b := range p.Bereiche {
 		for _, s := range b.Seiten {
@@ -110,8 +115,20 @@ var ErrBlocked = errors.New("gesperrt")
 
 func block(reason string) error { return fmt.Errorf("%w: %s", ErrBlocked, reason) }
 
+// ErrContent kennzeichnet Sperren wegen des Seiteninhalts (Titel, Altersfreigabe). Auf einer neu
+// entdeckten Domain sperren sie die Domain dauerhaft (F-D7 Schritt 4).
+var ErrContent = errors.New("Inhalt")
+
+func contentBlock(reason string) error {
+	return fmt.Errorf("%w: %w: %s", ErrBlocked, ErrContent, reason)
+}
+
 // CheckURL prüft ein Ziel vor dem Aufruf.
-func (f *Filter) CheckURL(raw string) error {
+func (f *Filter) CheckURL(raw string) error { return f.checkURL(raw, false) }
+
+// checkURL: anyHost=true lässt nur die Positivliste aus (Kandidaten für die Entdeckung, F-D7);
+// alle übrigen Prüfungen gelten.
+func (f *Filter) checkURL(raw string, anyHost bool) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return block("URL ungültig")
@@ -126,7 +143,7 @@ func (f *Filter) CheckURL(raw string) error {
 	if f.blockedHost(h) {
 		return block("Sperrliste")
 	}
-	if !f.allowedHost(u.Hostname()) {
+	if !anyHost && !f.allowedHost(u.Hostname()) {
 		return block("Host nicht auf der Positivliste")
 	}
 	if len(raw) > 300 {
@@ -159,8 +176,10 @@ func (f *Filter) CheckURL(raw string) error {
 }
 
 // CheckLink prüft einen Link-Kandidaten auf einer Seite (Ziel, Linktext, rel-Attribut).
-func (f *Filter) CheckLink(href, text, rel string) error {
-	if err := f.CheckURL(href); err != nil {
+func (f *Filter) CheckLink(href, text, rel string) error { return f.checkLink(href, text, rel, false) }
+
+func (f *Filter) checkLink(href, text, rel string, anyHost bool) error {
+	if err := f.checkURL(href, anyHost); err != nil {
 		return err
 	}
 	if strings.Contains(strings.ToLower(rel), "sponsored") {
@@ -207,25 +226,32 @@ func (f *Filter) CheckPage(p Page) error {
 	}
 	text := strings.ToLower(p.Title + " " + p.H1)
 	if firstHit(text, absoluteWords) != "" {
-		return block("Sperrwort im Titel")
+		return contentBlock("Sperrwort im Titel")
 	}
 	if firstHit(text, adultWords) != "" {
-		return block("Erwachseneninhalt im Titel")
+		return contentBlock("Erwachseneninhalt im Titel")
 	}
 	r := strings.ToLower(p.Rating)
 	if strings.Contains(r, "adult") || strings.Contains(r, "rta-5042") || strings.Contains(r, "mature") {
-		return block("Altersfreigabe: Erwachsene")
+		return contentBlock("Altersfreigabe: Erwachsene")
 	}
 	return nil
 }
 
 // Take bucht einen Seitenaufruf beim Host. Fehler: Rate-Limit erreicht, Ziel jetzt nicht aufrufen.
+// Neu entdeckte Hosts haben ein strengeres Limit (F-X4, F-D11).
 func (f *Filter) Take(raw string, now time.Time) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return block("URL ungültig")
 	}
-	if !f.rate.Take(normHost(u.Hostname()), now) {
+	h := normHost(u.Hostname())
+	if d := f.DiscoveredHost(h); d != "" {
+		if !f.discRate.Take(d, now) {
+			return block("Rate-Limit (neue Domain)")
+		}
+	}
+	if !f.rate.Take(h, now) {
 		return block("Rate-Limit")
 	}
 	return nil

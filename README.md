@@ -27,7 +27,8 @@ go test ./...
 | `sias mode parallel\|autonom\|gemischt` | Betriebsmodus |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
-| `sias blocklists [update\|check]` | Sperrlisten laden bzw. alle Startseiten offline dagegen prüfen |
+| `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
+| `sias entdeckung [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains einer Persona (auch `sias discoveries <id>`) |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
 | `sias basis [-days 90] [-unbekannte N]` | Basis-Persona aus deinen Themen erzeugen (F-P5); `-unbekannte` zeigt nur an, welche deiner Seiten der Katalog nicht kennt |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
@@ -219,6 +220,61 @@ sias persona mix jonas=3 basis=2
 Anteile beziehen sich nur auf die zugeordneten Einheiten. `sias basis -unbekannte 30` zeigt im
 eigenen Terminal, welche häufigen Seiten der Katalog nicht kennt. Dann lässt sich der Katalog
 um passende Wörter oder Kategorien ergänzen. Nichts davon wird gespeichert.
+
+## Entdeckung neuer Domains (F-D1–F-D7)
+
+**Standard: aus.** Dann ruft sias nur die Startseiten der Personas auf, wie bisher.
+`sias entdeckung an` schaltet sie für alle Personas ein, die sie dürfen. Ausgenommen sind
+Personas mit über 10 % Erwachsenen-Anteil (bis die Positivliste F-X1a steht) und Ahmad, weil er
+keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offen“).
+
+**Ablauf:**
+1. **Sammeln:** Während einer Sitzung merkt sich sias die Hosts von Links auf fremde Domains,
+   höchstens 20 je Seite. Mitgezählt wird, wie oft ein Host auftaucht und wie gut der Link zu den
+   Themen des Sitzungsbereichs passt (F-D3). Aufgerufen wird ein Kandidat dabei nie. Links, die
+   ohnehin durch den Filter fielen (Sperrwörter, Aktionslinks, Downloads, Werbung), werden gar
+   nicht erst Kandidat.
+2. **Prüfen**, offline vor der nächsten Sitzung, nur für reife Kandidaten (mindestens zweimal
+   gesehen oder relevant):
+   - Malware-/Phishing-Listen (Schritt 1)
+   - UT1-Kategorien (Schritt 2): Erwachsene, Hass, gefährliche Anleitungen, Drogen, Sekten,
+     Hacking, Warez, Glücksspiel, Weiterleitungen und Kurz-URLs, Proxys/VPN, Filehoster, Werbung
+     u. a. (`safety.UT1Kategorien`)
+   - Sperr- und Erwachsenenwörter im Hostnamen
+
+   Fehlt eine Liste, wird nichts zugelassen. Höchstens 5 neue Domains je Persona und Tag,
+   insgesamt höchstens 150.
+3. **Besuchen:** Zugelassene Domains kommen erst ab der nächsten Sitzung in die Positivliste und
+   damit in die Regel der Erweiterung. Weiterleitungen auf ungeprüfte Hosts blockiert Brave
+   weiterhin. Einstiege führen mit der Wahrscheinlichkeit `neu_im_thema` zu einer neuen Domain
+   des Sitzungsbereichs, mit `abdriften` zu einer beliebigen. Beim Link-Folgen zählen neue
+   Domains wie Startseiten. Für sie gilt ein strengeres Rate-Limit: mindestens 20 s Abstand,
+   höchstens 6 Aufrufe in 10 min (F-D11).
+4. **Inhaltsprüfung (Schritt 4):** Fällt eine Seite einer neuen Domain durch Titel, Überschrift
+   oder Altersfreigabe durch, verlässt die Persona sie sofort. Die Domain bleibt dann dauerhaft
+   gesperrt, auch nach Listen-Updates. Die Sperre wird sofort gespeichert und übersteht auch
+   einen harten Abbruch.
+5. **Gedächtnis (F-D5):** Domains, die 60 Tage nicht besucht wurden, verblassen. Kandidaten
+   verfallen nach 30 Tagen.
+
+Gespeichert werden nur Hosts, keine Pfade, Linktexte oder Titel: `~/.local/state/sias/entdeckung/<id>.json`
+mit Rechten 0600, noch unverschlüsselt. Das Protokoll enthält nur Zahlen.
+
+**UT1** (Université Toulouse Capitole, CC BY-SA 4.0, etwa 27 MB) lädt `sias blocklists update`.
+Bei eingeschalteter Entdeckung lädt der Daemon die Liste wöchentlich. sias liest das Archiv als
+Datenstrom und entpackt nichts. Die Kategorien gelten nur für neue Domains, nicht für die
+kuratierten Startseiten. `sias blocklists check` zeigt trotzdem an, welche Startseiten dort stünden.
+
+**Offen:**
+- **Schritt 3 (Listen terroristischer Organisationen):** Die UN-Sanktionsliste enthält Namen
+  von Organisationen und Personen, aber praktisch keine Domains. Ein Namensabgleich in
+  Seitentiteln würde jede Nachrichtenseite treffen, die über diese Gruppen berichtet. Bis dahin
+  decken die UT1-Kategorien `agressif` (etwa 360 Domains) und `dangerous_material` (etwa 35)
+  sowie die absoluten Sperrwörter diesen Fall nur teilweise ab. UT1 ist französisch geprägt.
+  Deshalb entdecken Personas ab 30 % Arabisch-Anteil (Rana) vorerst nicht.
+- Erwachsenen-Domains in eine Vorschlagsliste statt in die Sperre (`sias review`, F-D8)
+- `robots.txt` (F-D11)
+- Verschlüsselung des Gedächtnisses (F-D5)
 
 ## Sitzungsthema und Blättern
 

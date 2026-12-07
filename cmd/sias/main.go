@@ -23,6 +23,7 @@ import (
 	"sias/internal/budget"
 	"sias/internal/calibrate"
 	"sias/internal/daemon"
+	"sias/internal/discover"
 	"sias/internal/drive"
 	"sias/internal/guard"
 	"sias/internal/persona"
@@ -59,6 +60,11 @@ Personas & Brave:
                               Basis-Persona aus deinen Themen erzeugen (nur Kategorie-Anteile
                               aus dem Verlauf; Seiten aus dem Katalog; danach wöchentlich neu);
                               -unbekannte zeigt nur, welche Seiten der Katalog nicht kennt
+
+Entdeckung (F-D1–F-D7, Standard aus):
+  sias entdeckung [an|aus]    Status je Persona bzw. ein-/ausschalten
+  sias entdeckung pruefen     reife Kandidaten jetzt offline prüfen (Sperrlisten, UT1, Hostname)
+  sias entdeckung zeigen <id> zugelassene und gesperrte neue Domains einer Persona (F-D12)
 
 Dienst (P1):
   sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
@@ -118,6 +124,10 @@ func main() {
 		err = cmdCalibrate(args)
 	case "basis":
 		err = cmdBasis(args)
+	case "entdeckung":
+		err = cmdEntdeckung(args)
+	case "discoveries": // F-D12: sias discoveries <persona>
+		err = cmdEntdeckung(append([]string{"zeigen"}, args...))
 	case "probe":
 		err = cmdProbe(args)
 	case "bridge":
@@ -208,6 +218,10 @@ func cmdBlocklists(args []string) error {
 		if err := safety.Update(context.Background(), dir); err != nil {
 			return err
 		}
+		fmt.Printf("Lade %s (%s) …\n", safety.UT1.Name, safety.UT1.Info)
+		if err := safety.UpdateUT1(context.Background(), dir); err != nil {
+			return err
+		}
 		fallthrough
 	case "check", "":
 		ps, err := persona.LoadDir(persona.DirFromEnv())
@@ -234,9 +248,126 @@ func cmdBlocklists(args []string) error {
 			return fmt.Errorf("%d Startseite(n) auf Sperrlisten – werden nie aufgerufen; bitte ersetzen", len(hits))
 		}
 		fmt.Println("Keine Startseite auf einer Sperrliste.")
+		if _, ok := safety.UT1Age(dir); ok {
+			printUT1Info(ps, dir)
+		}
 		return nil
 	}
 	return fmt.Errorf("Aufruf: sias blocklists [update|check]")
+}
+
+// printUT1Info zeigt, welche Startseiten in einer UT1-Sperrkategorie stehen. Nur Hinweis: Die
+// Kategorien gelten ausschließlich für neu entdeckte Domains.
+func printUT1Info(ps []*persona.Persona, dir string) {
+	var hosts []string
+	where := map[string]string{}
+	for _, p := range ps {
+		for _, b := range p.Bereiche {
+			for _, x := range b.Seiten {
+				h, _, _ := strings.Cut(x, "/")
+				if _, ok := where[h]; !ok {
+					hosts = append(hosts, h)
+					where[h] = p.Persona.ID + "/" + b.Name
+				}
+			}
+		}
+	}
+	hits, err := safety.CategoryHits(dir, hosts)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "UT1:", err)
+		return
+	}
+	fmt.Printf("UT1-Kategorien (nur für neue Domains): %d von %d Startseiten-Hosts wären dort gesperrt.\n", len(hits), len(hosts))
+	sort.Strings(hosts)
+	for _, h := range hosts {
+		if c, ok := hits[h]; ok {
+			fmt.Printf("  · %-28s %-18s %s\n", h, c, where[h])
+		}
+	}
+}
+
+func cmdEntdeckung(args []string) error {
+	sub := ""
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	bl := filepath.Join(sd, "blocklists")
+	switch sub {
+	case "an", "aus":
+		st.Entdeckung = sub == "an"
+		if err := state.Save(st); err != nil {
+			return err
+		}
+		if st.Entdeckung {
+			if _, ok := safety.UT1Age(bl); !ok {
+				fmt.Println("Hinweis: UT1-Listen fehlen – ohne sie wird nichts neu zugelassen: sias blocklists update")
+			}
+		}
+		fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS"}[st.Entdeckung])
+		return nil
+	case "", "pruefen", "zeigen":
+	default:
+		return fmt.Errorf("Aufruf: sias entdeckung [an|aus|pruefen|zeigen <persona>]")
+	}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	if sub == "zeigen" {
+		if len(args) < 2 {
+			return fmt.Errorf("Aufruf: sias entdeckung zeigen <persona>")
+		}
+		ds, err := discover.Load(args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Zugelassene neue Domains von %s (F-D12):\n", args[1])
+		for _, h := range ds.Hosts() {
+			d := ds.Zugelassen[h]
+			fmt.Printf("  %-36s %-20s seit %s, %d Besuch(e)\n", h, d.Bereich, d.Seit.Format("2006-01-02"), d.Besuche)
+		}
+		fmt.Printf("%d Kandidaten, %d dauerhaft gesperrt.\n", len(ds.Kandidaten), len(ds.Gesperrt))
+		var gs []string
+		for h := range ds.Gesperrt {
+			gs = append(gs, h)
+		}
+		sort.Strings(gs)
+		for _, h := range gs {
+			fmt.Printf("  ✗ %-34s %s\n", h, ds.Gesperrt[h].Grund)
+		}
+		return nil
+	}
+	fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS (sias entdeckung an)"}[st.Entdeckung])
+	for _, p := range ps {
+		if ok, why := discover.Eligible(p); !ok {
+			fmt.Printf("  %-8s entdeckt nicht: %s\n", p.Persona.ID, why)
+			continue
+		}
+		ds, err := discover.Load(p.Persona.ID)
+		if err != nil {
+			return err
+		}
+		if sub == "pruefen" {
+			e, err := ds.Check(bl, time.Now())
+			if err != nil {
+				return err
+			}
+			if err := ds.Save(); err != nil {
+				return err
+			}
+			fmt.Printf("  %-8s %d geprüft, %d zugelassen, %d gesperrt, %d verblasst\n", p.Persona.ID, e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
+		}
+		fmt.Printf("  %-8s %3d zugelassen · %4d Kandidaten · %3d gesperrt\n", p.Persona.ID, len(ds.Zugelassen), len(ds.Kandidaten), len(ds.Gesperrt))
+	}
+	return nil
 }
 
 func cmdEnable() error {
@@ -815,9 +946,22 @@ func cmdDrive(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var disc *discover.Store
+	if st, err := state.Load(); err == nil {
+		disc = daemon.PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, logf)
+	}
+	if disc != nil {
+		fmt.Printf("Entdeckung an: %d zugelassene neue Domain(s)\n", len(disc.Zugelassen))
+		defer func() {
+			if err := disc.Save(); err != nil {
+				fmt.Fprintln(os.Stderr, "Entdeckung speichern:", err)
+			}
+		}()
+	}
 	return drive.Run(ctx, p, drive.Options{
-		Start:    *start,
-		BraveBin: bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
+		Start:     *start,
+		Discovery: disc,
+		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
 		// Testsitzungen sind echter Verkehr: ins Budget zählen.

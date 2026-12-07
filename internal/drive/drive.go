@@ -20,6 +20,7 @@ import (
 
 	"sias/internal/bridge"
 	"sias/internal/calibrate"
+	"sias/internal/discover"
 	"sias/internal/persona"
 	"sias/internal/safety"
 	"sias/internal/state"
@@ -53,6 +54,9 @@ type Options struct {
 	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
 	LowVideo func() bool
 	Rand     *rand.Rand
+	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
+	// Der Aufrufer lädt und speichert es.
+	Discovery *discover.Store
 }
 
 // Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
@@ -140,6 +144,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	f, err := safety.New(p, o.BlocklistDir)
 	if err != nil {
 		return fmt.Errorf("Safety-Filter: %w", err)
+	}
+	if o.Discovery != nil {
+		if ok, why := discover.Eligible(p); !ok {
+			return fmt.Errorf("Entdeckung für %s nicht erlaubt: %s", p.Persona.ID, why)
+		}
+		f.AddDiscovered(o.Discovery.Hosts())
 	}
 	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
 		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
@@ -326,6 +336,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if err := f.CheckPage(page.Page); err != nil {
 			s.blocked++
 			logf("Seite verlassen: %v", err)
+			if s.blockDiscovered(page, err) {
+				logf("Neu entdeckte Domain dauerhaft gesperrt")
+			}
 			o.Trace("    verlassen: %s", page.URL)
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
@@ -337,6 +350,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if o.OnPage != nil {
 			o.OnPage()
 		}
+		s.notePage(page)
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
 		// Cookie-Banner einmal je Host beantworten (7.4); danach die Seite neu lesen.
@@ -701,9 +715,14 @@ func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	return time.Duration(sec * float64(time.Second))
 }
 
-// pickSeed wählt eine Startseite aus dem Bereich, in dem die Sitzung gerade ist (area).
+// pickSeed wählt eine Startseite aus dem Bereich, in dem die Sitzung gerade ist (area), bei
+// aktiver Entdeckung manchmal eine zugelassene neue Domain.
 func (s *session) pickSeed() string {
-	b := s.p.Bereiche[s.area(false)]
+	i := s.area(false)
+	if h := s.pickDiscovered(i); h != "" {
+		return h + "/"
+	}
+	b := s.p.Bereiche[i]
 	return b.Seiten[s.rng.IntN(len(b.Seiten))]
 }
 

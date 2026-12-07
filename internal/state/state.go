@@ -20,9 +20,11 @@ type State struct {
 	// Weights: Mischung mehrerer Personas (F-P2), Wahl pro Sitzung; leer = nur Persona.
 	Weights map[string]float64 `json:"weights,omitempty"`
 	// Bandbreitenbudget in MB (0 = Standard 10 GB/Tag, 200 GB/Monat, Pflichtenheft 7.1).
-	BudgetDayMB   int64     `json:"budget_day_mb,omitempty"`
-	BudgetMonthMB int64     `json:"budget_month_mb,omitempty"`
-	ChangedAt     time.Time `json:"changed_at"`
+	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
+	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
+	// Entdeckung: neue Domains entdecken und nach Prüfung besuchen (F-D1–F-D7). Standard aus.
+	Entdeckung bool      `json:"entdeckung,omitempty"`
+	ChangedAt  time.Time `json:"changed_at"`
 }
 
 // Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/sias bzw. ~/.local/state/sias).

@@ -1,0 +1,103 @@
+package drive
+
+import (
+	"errors"
+	"math/rand/v2"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"sias/internal/discover"
+	"sias/internal/safety"
+)
+
+func TestNotePageAndBlock(t *testing.T) {
+	p, f, _ := setup(t)
+	dir := t.TempDir()
+	ds, err := discover.LoadFile(filepath.Join(dir, "d.json"), p.Persona.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	ds.Zugelassen["neu.example"] = &discover.Domain{Bereich: p.Bereiche[0].Name, Seit: now}
+	f.AddDiscovered(ds.Hosts())
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Discovery: ds, Log: func(string, ...any) {}}, p, f, nil)
+
+	pg := pageInfo{Page: safety.Page{URL: "https://neu.example/start"}, Links: []link{
+		{Href: "https://fremd.example/artikel", Text: "Ein Artikel"},
+		{Href: "https://fremd.example/anderer", Text: "Noch einer"},
+		{Href: "https://neu.example/seite2", Text: "Weiter"},
+		{Href: "https://porn-seite.example/", Text: "x"},
+	}}
+	s.notePage(pg)
+	if k := ds.Kandidaten["fremd.example"]; k == nil || k.Treffer != 1 {
+		t.Errorf("Kandidat %+v (je Seite einmal)", k)
+	}
+	if len(ds.Kandidaten) != 1 {
+		t.Errorf("Kandidaten %v", ds.Kandidaten)
+	}
+	if ds.Zugelassen["neu.example"].Besuche != 1 {
+		t.Error("Besuch nicht gezählt")
+	}
+
+	// Inhaltsprüfung auf der neuen Domain: dauerhaft sperren und sofort aus dem Filter.
+	pg.Title = "Hot porn"
+	err = f.CheckPage(pg.Page)
+	if !s.blockDiscovered(pg, err) {
+		t.Fatalf("nicht gesperrt: %v", err)
+	}
+	if ds.Zugelassen["neu.example"] != nil || ds.Gesperrt["neu.example"].Grund == "" {
+		t.Error("Sperre nicht gespeichert")
+	}
+	if f.CheckURL("https://neu.example/") == nil {
+		t.Error("gesperrte Domain weiter im Filter")
+	}
+	if d, _ := discover.LoadFile(filepath.Join(dir, "d.json"), p.Persona.ID); d.Gesperrt["neu.example"].Grund == "" {
+		t.Error("Sperre nicht sofort gespeichert")
+	}
+	// Ladefehler oder Anmeldeseite sperren nicht.
+	if s.blockDiscovered(pg, errors.New("gesperrt: Anmeldeseite")) {
+		t.Error("Anmeldeseite sperrt Domain")
+	}
+}
+
+// Ohne Discovery bleibt die Wahl der Startseiten genau wie bisher (gleiche Zufallsfolge).
+func TestPickSeedWithoutDiscovery(t *testing.T) {
+	p, f, _ := setup(t)
+	a := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
+	b := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
+	for range 200 {
+		x := a.pickSeed()
+		i := b.area(false)
+		bs := b.p.Bereiche[i].Seiten
+		if y := bs[b.rng.IntN(len(bs))]; x != y {
+			t.Fatalf("%q ≠ %q", x, y)
+		}
+	}
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
+	s.notePage(pageInfo{Links: []link{{Href: "https://fremd.example/", Text: "x"}}}) // ohne Discovery: nichts
+}
+
+func TestPickSeedDiscovered(t *testing.T) {
+	p, f, _ := setup(t)
+	ds, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)
+	for _, b := range p.Bereiche {
+		ds.Zugelassen["neu-"+b.Name+".example"] = &discover.Domain{Bereich: b.Name, Seit: time.Now()}
+	}
+	f.AddDiscovered(ds.Hosts())
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(9, 9)), Discovery: ds}, p, f, nil)
+	n, total := 0, 4000
+	for range total {
+		seed := s.pickSeed()
+		if f.DiscoveredHost(seed[:len(seed)-1]) != "" {
+			n++
+		}
+		if err := f.CheckURL("https://" + seed); err != nil {
+			t.Fatalf("Einstieg %s: %v", seed, err)
+		}
+	}
+	want := p.Entdeckung.NeuImThema + p.Entdeckung.Abdriften
+	if got := float64(n) / float64(total); got < want-0.05 || got > want+0.05 {
+		t.Errorf("Anteil neuer Domains %.2f, erwartet etwa %.2f", got, want)
+	}
+}
