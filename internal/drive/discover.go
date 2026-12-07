@@ -154,7 +154,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 		}
 		return
 	}
-	if pg.H1 == "" || s.topic < 0 {
+	if pg.H1 == "" || s.topic < 0 || homePage(pg.URL) {
 		return
 	}
 	h := strings.ToLower(pg.H1)
@@ -172,4 +172,15 @@ func (s *session) queryStore() *discover.Store {
 		return s.o.Discovery
 	}
 	return s.o.Queries
+}
+
+// homePage: Startseite eines Hosts. Ihre Überschrift ist meist ein Werbespruch („Die
+// Hardware-Community für PC-Spieler“), kein Suchbegriff.
+func homePage(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	p := strings.Trim(u.Path, "/")
+	return p == "" || p == "index.html" || p == "index.php" || p == "de" || p == "en"
 }

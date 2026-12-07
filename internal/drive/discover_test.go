@@ -174,3 +174,18 @@ func TestLearnQueriesWithoutDiscovery(t *testing.T) {
 		t.Error("gelernter Begriff nie gesucht")
 	}
 }
+
+func TestHomePage(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://www.computerbase.de/":              true,
+		"https://www.computerbase.de":               true,
+		"https://www.zeit.de/index":                 false,
+		"https://www.heise.de/de/":                  true,
+		"https://www.computerbase.de/2026-12/test/": false,
+		"https://www.computerbase.de/?utm_source=x": true,
+	} {
+		if got := homePage(raw); got != want {
+			t.Errorf("homePage(%q) = %v, erwartet %v", raw, got, want)
+		}
+	}
+}
