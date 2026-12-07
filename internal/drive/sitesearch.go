@@ -53,7 +53,13 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	if err != nil || s.f.IsSearchHost(u.Hostname()) {
 		return false
 	}
+	// Der Begriff passt zur Seite: aus dem Bereich, zu dem sie gehört (sonst Sitzungsthema).
+	s.qFixed = s.areaOfPage(pg.URL)
+	if s.qFixed < 0 {
+		s.qFixed = s.topic
+	}
 	q := s.pickQuery()
+	s.qFixed = -1
 	if q == "" {
 		return false
 	}

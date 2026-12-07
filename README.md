@@ -379,7 +379,8 @@ kein Video-Player und keine Werbung ist), bleibt die Persona deutlich länger: L
 dafür ≈ 30 KB/s. Gestartet wird nichts: Ein Klick auf „Play“ gehört nicht zu dem, was F-N9
 erlaubt (Navigation, Medien-Play, Cookie-Banner), und viele Spiele verlangen dafür einen Namen.
 Spielflächen ändern beim Laden ihre Größe; einmal erkannt, gilt die Seite als Spiel. Nicht jedes
-Spiel wird erkannt (krunker.io im Test vom 07.12.2026 nicht).
+Spiel wird erkannt: krunker.io baut seine Spielfläche erst nach einer Nutzeraktion auf (im Test vom
+07.12.2026 nach 20 s weder Canvas noch iframe).
 
 ## Captchas (7.4, Abnahme 10.7)
 

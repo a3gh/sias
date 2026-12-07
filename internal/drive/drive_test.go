@@ -133,3 +133,40 @@ func TestDwellFactor(t *testing.T) {
 		}
 	}
 }
+
+// Seitensuche (F-N8): Der Begriff kommt aus dem Bereich, zu dem die Seite gehört.
+func TestAreaOfPage(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	name := func(i int) string {
+		if i < 0 {
+			return "-"
+		}
+		return p.Bereiche[i].Name
+	}
+	games := areaOf(p, "www.reddit.com/r/incremental_games")
+	pcg := areaOf(p, "www.reddit.com/r/pcgaming")
+	if games < 0 || pcg < 0 || games == pcg {
+		t.Fatal("Fixture passt nicht")
+	}
+	for raw, want := range map[string]int{
+		"https://www.reddit.com/r/incremental_games/":                    games,
+		"https://www.reddit.com/r/incremental_games/comments/abc/titel/": games,
+		"https://www.reddit.com/r/pcgaming/search/?q=x":                  pcg,
+		"https://unbekannt.example/":                                     -1,
+	} {
+		if got := s.areaOfPage(raw); got != want {
+			t.Errorf("areaOfPage(%s) = %s, erwartet %s", raw, name(got), name(want))
+		}
+	}
+	// Seitensuche im Subreddit: nur Begriffe aus dessen Bereich.
+	for range 200 {
+		s.qFixed = games
+		q := s.pickQuery()
+		s.qFixed = -1
+		if s.qArea != games {
+			t.Fatalf("Begriff %q aus %s statt %s", q, name(s.qArea), name(games))
+		}
+		s.usedQ = nil
+	}
+}

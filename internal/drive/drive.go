@@ -127,6 +127,7 @@ type session struct {
 	start        time.Time       // Beginn der Sitzung
 	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
 	qLang        string          // Sprache der letzten Suche (F-P9)
+	qFixed       int             // Bereich für die nächste Suche festgelegt (Seitensuche); -1 = frei
 	captchas     int             // Captchas in dieser Sitzung
 	now          time.Time       // Sitzungsbeginn (Drift, F-P3)
 	areaW        []float64       // Gewichte der Bereiche mit Drift
@@ -913,7 +914,10 @@ func (s *session) pickQuery() string {
 
 func (s *session) pickQueryOnce() string {
 	prevArea, prevLang := s.qArea, s.qLang
-	i := s.area(true)
+	i := s.qFixed
+	if i < 0 || i >= len(s.p.Bereiche) || len(s.p.Bereiche[i].Suchen) == 0 {
+		i = s.area(true)
+	}
 	if i < 0 {
 		return ""
 	}

@@ -2,6 +2,7 @@ package drive
 
 import (
 	"net/url"
+	"strings"
 	"time"
 
 	"sias/internal/bridge"
@@ -20,7 +21,7 @@ const (
 )
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
-	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1}
+	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1, qFixed: -1}
 	s.now = o.Now
 	if s.now.IsZero() {
 		s.now = time.Now()
@@ -82,6 +83,39 @@ func (s *session) weight(i int) float64 {
 		return s.areaW[i]
 	}
 	return s.p.Bereiche[i].Gewicht
+}
+
+// areaOfPage: Bereich, zu dem eine Seite gehört – die Startseite mit dem längsten passenden
+// Präfix (Host[/Pfad]). Gehört der Host zu mehreren Bereichen (YouTube, Reddit-Startseite),
+// gilt das Sitzungsthema, falls es darunter ist. -1, wenn keine Startseite passt.
+func (s *session) areaOfPage(raw string) int {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return -1
+	}
+	page := strings.ToLower(strings.TrimPrefix(u.Hostname(), "www.") + strings.TrimSuffix(u.Path, "/"))
+	best, bestLen, tie := -1, 0, map[int]bool{}
+	for i, b := range s.p.Bereiche {
+		for _, seed := range b.Seiten {
+			sd := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(seed, "www."), "/"))
+			if page != sd && !strings.HasPrefix(page, sd+"/") {
+				continue
+			}
+			switch {
+			case len(sd) > bestLen:
+				best, bestLen, tie = i, len(sd), map[int]bool{i: true}
+			case len(sd) == bestLen:
+				tie[i] = true
+			}
+		}
+	}
+	if len(tie) > 1 {
+		if tie[s.topic] {
+			return s.topic
+		}
+		return -1
+	}
+	return best
 }
 
 // areaOf: Index des Bereichs, der seed als Startseite führt, oder -1.
