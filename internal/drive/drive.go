@@ -1139,6 +1139,9 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 			}
 		}
 		w *= navWeight(l.Href, pg.URL)
+		if !readable(l.Text, p.Persona.Sprachen) {
+			w *= 0.03 // „Українська“ für eine deutsch-englische Persona (07.12.2026)
+		}
 		cs = append(cs, cand{l.Href, w})
 		total += w
 	}
