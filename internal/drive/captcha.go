@@ -147,3 +147,18 @@ func (s *session) onCaptcha(p safety.Page, kind string) bool {
 	s.o.Log("Captcha (%s) – Seite verlassen, Host vorerst gemieden", kind)
 	return false
 }
+
+// leaveWall merkt sich „Zustimmen oder Abo“ auf dem Host von raw: Die Persona lehnt Cookies ab
+// und meidet den Host für den Rest der Sitzung (Entscheidung 07.12.2026).
+func (s *session) leaveWall(raw string) {
+	s.wall = false
+	s.walls++
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return
+	}
+	if s.avoid == nil {
+		s.avoid = map[string]bool{}
+	}
+	s.avoid[strings.ToLower(u.Hostname())] = true
+}

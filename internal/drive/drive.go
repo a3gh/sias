@@ -453,14 +453,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		// „Zustimmen oder Abo“ bei einer Persona, die ablehnt: Seite verlassen, Host für diese
 		// Sitzung meiden (Entscheidung 07.12.2026).
 		if s.wall {
-			s.wall = false
-			s.walls++
-			if u, err := url.Parse(page.URL); err == nil {
-				if s.avoid == nil {
-					s.avoid = map[string]bool{}
-				}
-				s.avoid[strings.ToLower(u.Hostname())] = true
-			}
+			s.leaveWall(page.URL)
 			o.Trace("    Zustimmen oder Abo – Persona lehnt ab, verlässt die Seite")
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)

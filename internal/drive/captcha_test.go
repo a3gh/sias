@@ -117,3 +117,23 @@ func TestCaptchaIframe(t *testing.T) {
 		t.Error("Captcha im iframe nicht erkannt")
 	}
 }
+
+func TestLeaveWallAvoidsHostForSession(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	s.wall = true
+	s.leaveWall("https://WWW.Golem.de/news/")
+	if s.wall || s.walls != 1 {
+		t.Errorf("wall=%v walls=%d", s.wall, s.walls)
+	}
+	if !s.avoided("https://www.golem.de/specials/") {
+		t.Error("Host nach „Zustimmen oder Abo“ nicht gemieden")
+	}
+	if s.avoided("https://www.heise.de/") {
+		t.Error("fremder Host gemieden")
+	}
+	// Nur für die Sitzung: nichts landet in der 24-h-Liste.
+	if len(s.o.Avoid) != 0 {
+		t.Error("Abo-Wand darf nicht in die 24-h-Liste")
+	}
+}
