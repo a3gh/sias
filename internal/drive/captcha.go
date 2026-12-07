@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"strings"
@@ -71,6 +72,27 @@ func commonSearchHost(h string) bool {
 		return true
 	}
 	return false
+}
+
+// waitChallenge wartet bis zu 12 s, ob eine Prüfseite von selbst verschwindet, und liest die
+// Seite dann neu. true mit der neuen Seite, wenn sie kein Captcha mehr ist.
+func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
+	if s.srv == nil {
+		return pageInfo{}, false
+	}
+	for i := 0; i < 3; i++ {
+		if err := sleep(ctx, time.Duration(3500+s.rng.IntN(1000))*time.Millisecond, s.checkStop); err != nil {
+			return pageInfo{}, false
+		}
+		p, err := s.readPage()
+		if err != nil {
+			return pageInfo{}, false
+		}
+		if captchaKind(p.Page, s.f.IsSearchHost) == "" && p.BlockPage == "" {
+			return p, true
+		}
+	}
+	return pageInfo{}, false
 }
 
 // avoided: Hosts, die in dieser Sitzung ein Captcha zeigten.

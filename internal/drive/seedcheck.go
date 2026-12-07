@@ -76,10 +76,14 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	case pg.BlockPage != "":
 		return fmt.Sprintf("SPERRSEITE (%q)", pg.BlockPage)
 	}
-	if k := captchaKind(pg.Page, s.f.IsSearchHost); k != "" {
-		return "CAPTCHA (" + k + ")"
-	}
 	note := ""
+	if k := captchaKind(pg.Page, s.f.IsSearchHost); k != "" {
+		p2, ok := s.waitChallenge(ctx)
+		if !ok {
+			return "CAPTCHA (" + k + ", nach 12 s noch da)"
+		}
+		pg, note = p2, ", nach Prüfseite"
+	}
 	if r["loaded"] == false {
 		note = ", lädt langsam"
 	}

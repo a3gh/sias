@@ -396,6 +396,9 @@ sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, C
 Titels („Just a moment“, „Verify you are human“, „Ungewöhnlicher Datenverkehr“ u. a., auch
 arabisch). Auf Suchmaschinen zählt nur die Adresse, denn der Titel einer Ergebnisseite enthält den
 Suchbegriff.
+- **Wartesperre** („Just a moment …“, Cloudflare): Ein echter Browser kommt meist nach wenigen
+  Sekunden von selbst durch. Die Persona wartet bis zu 12 s wie ein Mensch und liest die Seite
+  dann neu; ist die Prüfung durch, geht es normal weiter. Angeklickt wird nichts.
 - **Gewöhnliche Seite:** Die Persona verlässt sie und meidet den Host für den Rest der Sitzung.
 - **Suchmaschine:** Sie hat Bot-Verdacht gegen deine IP, und das trifft auch dein eigenes Surfen.
   Die Sitzung endet sofort, und der Daemon pausiert sias für 6 Stunden. Die Pause zeigt
