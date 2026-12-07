@@ -33,7 +33,7 @@ art = "fokus"
 gewicht = 0.2
 seiten = [
   "www.kita.de", "www.kmk.org", "www.schulministerium.nrw", "www.km.bayern.de", "www.bildungsserver.de",
-  "www.schlaukopf.de", "www.anton.app", "www.scoyo.de",
+  "www.schlaukopf.de", "www.scoyo.de",
 ]
 suchen.de = ["kita platz einklagen", "einschulung was braucht man", "gymnasialempfehlung bundesland", "nachhilfe mathe grundschule"]
 themen = ["kita", "schule", "grundschule", "einschulung", "hausaufgaben"]
