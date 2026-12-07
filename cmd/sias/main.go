@@ -942,6 +942,7 @@ func cmdDrive(args []string) error {
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	testinst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
+	seedcheck := fs.Bool("startseiten", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstanz)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
@@ -977,6 +978,9 @@ func cmdDrive(args []string) error {
 	bin, err := brave.Binary()
 	if err != nil {
 		return err
+	}
+	if *seedcheck && !*testinst {
+		return fmt.Errorf("-startseiten nur mit -testinstanz: die schnelle Aufruf-Folge passt nicht zu deinem Brave")
 	}
 	var dir, testDD string
 	if *testinst {
@@ -1079,6 +1083,7 @@ func cmdDrive(args []string) error {
 		Queries:   queries,
 		BraveArgs: testArgs(testDD),
 		TabTest:   *tabtest,
+		SeedCheck: *seedcheck,
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,

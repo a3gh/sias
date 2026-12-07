@@ -59,6 +59,8 @@ type Options struct {
 	Rand     *rand.Rand
 	// Now: nur Test – Zeitpunkt für die Drift (F-P3); leer = jetzt.
 	Now time.Time
+	// SeedCheck: nur Test-Instanz – jede Startseite einmal aufrufen und das Ergebnis melden.
+	SeedCheck bool
 	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
 	TabTest bool
 	// OnCaptcha: nach jeder erkannten Captcha- oder Sperrseite (Zählung, Abnahme 10.7).
@@ -342,6 +344,19 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 	}
 	o.Trace("Start: %s (geladen: %v)", first, r["loaded"])
+	if o.SeedCheck {
+		logf("Startseiten von %s:", p.Persona.ID)
+		res := s.checkSeeds(ctx)
+		bad := 0
+		for _, x := range res {
+			if !strings.HasPrefix(x.Status, "ok") {
+				bad++
+			}
+		}
+		logf("%d Startseiten geprüft, %d auffällig. Sperren und Captchas in der Test-Instanz können am frischen Profil liegen.", len(res), bad)
+		_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
+		return nil
+	}
 	if startSearch {
 		s.typeSearch(ctx, strings.TrimSuffix(strings.TrimPrefix(first, "https://"), "/"))
 	}

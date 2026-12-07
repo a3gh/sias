@@ -66,6 +66,13 @@ Test: `sias enable && sias drive jonas -fast -steps 5 -virt`
 
 ### Test-Instanz
 
+`sias drive <persona> -testinstanz -startseiten` ruft jede Startseite der Persona einmal auf und
+meldet: ok, Fehlerseite (nicht erreichbar, nur HTTP, Weiterleitung außerhalb der Positivliste),
+Sperrseite, Captcha, Weiterleitung auf einen anderen Host oder kaum Links (Einwilligungsseite?).
+Nur in der Test-Instanz: Die schnelle Aufruf-Folge passt nicht zu deinem Brave. Sperren und
+Captchas können dort am frischen Profil liegen; Reddit etwa sperrte die Test-Instanz am
+07.12.2026, in deinem Brave funktioniert es.
+
 Testsitzungen besser in einem eigenen Brave mit eigenem Datenordner
 (`~/.local/state/sias/test-brave`): Ein Absturz oder Fehler trifft dann nie dein Brave, deine
 Tabs oder Anmeldungen (am 07.12.2026 stürzte bei einem Test mit `-virt` das ganze Brave ab).
