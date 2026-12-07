@@ -520,8 +520,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			s.entry()
 		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.depth > 0:
 			o.Trace("    zurück")
-			if _, err := srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second); err == nil {
+			if r, err := srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second); err == nil {
 				s.depth--
+				if r["moved"] == false {
+					o.Trace("    zurück ohne Seitenwechsel")
+				}
 			}
 		default:
 			s.follow(ctx, page)

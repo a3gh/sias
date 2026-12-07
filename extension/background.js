@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 33; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 34; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -259,6 +259,27 @@ function waitComplete(tabId, timeoutMs) {
     const timer = setTimeout(() => finish(false), timeoutMs);
     chrome.tabs.onUpdated.addListener(listener);
     chrome.tabs.get(tabId).then((t) => { if (t.status === "complete" && t.url && t.url !== "about:blank") finish(true); }).catch(() => finish(false));
+  });
+}
+
+// waitStart: true, sobald der Tab zu laden beginnt oder eine andere Adresse als before zeigt
+// (bfcache lädt ohne „loading“); false nach timeoutMs.
+function waitStart(tabId, before, timeoutMs) {
+  return new Promise((resolve) => {
+    const listener = (id, info, tab) => {
+      if (id !== tabId) return;
+      if (info.status === "loading" || (tab && tab.url && tab.url !== before)) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    let done = false;
+    function finish(ok) {
+      if (done) return;
+      done = true;
+      chrome.tabs.onUpdated.removeListener(listener);
+      clearTimeout(timer);
+      resolve(ok);
+    }
+    chrome.tabs.onUpdated.addListener(listener);
   });
 }
 
@@ -606,9 +627,15 @@ async function onCommand(msg) {
       }
       case "scroll":
         return reply(await inPage(msg.tabId, pageScroll, [msg.steps || 5, msg.minDelay || 800, msg.maxDelay || 3000]));
-      case "back":
+      case "back": {
+        // Erst den Wechsel abwarten: direkt nach goBack meldet der Tab noch „complete“ für die
+        // alte Seite (LinkedIn, 07.12.2026: „zurück“ blieb scheinbar auf derselben Seite).
+        const before = (await chrome.tabs.get(msg.tabId)).url;
+        const started = waitStart(msg.tabId, before, 4000);
         await chrome.tabs.goBack(msg.tabId);
-        return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+        const moved = await started;
+        return reply({ moved, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
+      }
       case "closeOthers": {
         // Schließt nur, was sias selbst geöffnet hat: Park-Seiten, gestartet ab msg.since
         // (Startzeitpunkt der Sitzung), und gemerkte Startfenster. Besteht ein Fenster nur
