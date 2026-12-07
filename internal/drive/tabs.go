@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"strings"
 	"time"
 )
 
@@ -98,4 +99,15 @@ func (s *session) reloadPage() {
 // patience: wie lange die Persona auf das Laden einer angeklickten Seite wartet (ms).
 func (s *session) patience() int {
 	return int((patienceLo + time.Duration(s.rng.Int64N(int64(patienceHi-patienceLo)))).Milliseconds())
+}
+
+// inBackground: next ist schon in einem Hintergrund-Tab offen – nicht noch einmal anklicken.
+func (s *session) inBackground(next string) bool {
+	n := strings.SplitN(next, "#", 2)[0]
+	for _, b := range s.bg {
+		if b.url != "" && strings.SplitN(b.url, "#", 2)[0] == n {
+			return true
+		}
+	}
+	return false
 }

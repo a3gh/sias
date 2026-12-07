@@ -701,7 +701,7 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		if next == "" {
 			break
 		}
-		if s.avoided(next) {
+		if s.avoided(next) || s.inBackground(next) {
 			continue
 		}
 		if err := s.f.Take(next, time.Now()); err != nil {
