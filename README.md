@@ -416,7 +416,9 @@ Test-Instanz am 07.12.2026 ein DataDome-Captcha (vorher hielt sias es für ein S
 
 **Sperrseiten** (Bot- oder IP-Sperre, z. B. Reddits „You've been blocked by network security“,
 „Access denied“, Cloudflare „Error 1020“) erkennt die Erweiterung am kurzen Seitentext, und
-nur auf kargen Seiten (unter 10 Links). sias
+nur auf kargen Seiten (unter 10 Links). Ausnahme ist die **Bot-Prüfung über dem Inhalt** („Sign in to confirm
+you’re not a bot“): YouTube zeigte sie der Test-Instanz am 07.12.2026 auf jeder Videoseite, das Video
+lud nie. sias erkennt sie am Seitenanfang, zählt sie als Captcha und meidet YouTube 24 Stunden. sias
 behandelt sie wie ein Captcha. Außerdem meidet es den Host nach Captcha oder Sperrseite 24 Stunden
 lang, auch über Sitzungen hinweg (`gemieden.json` im Zustandsordner, nur Hosts der Personas): Ein
 Mensch, der geblockt wurde, versucht es nicht alle paar Minuten wieder. Im Test vom 07.12.2026

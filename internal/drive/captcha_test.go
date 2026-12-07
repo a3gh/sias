@@ -137,3 +137,12 @@ func TestLeaveWallAvoidsHostForSession(t *testing.T) {
 		t.Error("Abo-Wand darf nicht in die 24-h-Liste")
 	}
 }
+
+func TestBotCheck(t *testing.T) {
+	if !botCheck("confirm you’re not a bot") || !botCheck("bestätigen, dass du kein Bot bist") {
+		t.Error("Bot-Prüfung nicht erkannt")
+	}
+	if botCheck("Access Denied") {
+		t.Error("Sperrseite als Bot-Prüfung")
+	}
+}

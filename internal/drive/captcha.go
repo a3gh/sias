@@ -162,3 +162,9 @@ func (s *session) leaveWall(raw string) {
 	}
 	s.avoid[strings.ToLower(u.Hostname())] = true
 }
+
+// botCheck: Meldung einer Bot-Prüfung über dem Inhalt („Sign in to confirm you’re not a bot“).
+func botCheck(msg string) bool {
+	m := strings.ToLower(msg)
+	return strings.Contains(m, "not a bot") || strings.Contains(m, "kein bot")
+}

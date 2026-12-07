@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 32; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 33; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -306,6 +306,10 @@ function pageLinks() {
     const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|not authorized to view this page|zugriff verweigert|ihre anfrage wurde blockiert/i);
     if (m) blockpage = m[0];
   }
+  // Bot-Prüfung über dem Inhalt (YouTube-Videoseite ohne Anmeldung, 07.12.2026): steht ganz oben,
+  // die Seite darunter ist lang.
+  const bot = body.slice(0, 600).match(/confirm you(?:'|’)re not a bot|bestätigen, dass du kein bot bist|verify you(?:'|’)re not a bot/i);
+  if (bot) blockpage = bot[0];
   return {
     blockpage, challenge,
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",

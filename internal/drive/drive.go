@@ -626,7 +626,8 @@ func (s *session) readPage() (pageInfo, error) {
 	pi.Challenge, _ = lr["challenge"].(bool)
 	pi.BlockPage, _ = lr["blockpage"].(string)
 	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
-	if len(pi.Links) >= 10 {
+	// Ausnahme: Bot-Prüfungen über dem Inhalt (YouTube) – die Seite darunter kann voller Links sein.
+	if len(pi.Links) >= 10 && !botCheck(pi.BlockPage) {
 		pi.BlockPage = ""
 	}
 	ls, _ := lr["links"].([]any)
