@@ -135,9 +135,15 @@ func LoadFile(path, id string) (*Store, error) {
 	if s.Begriffe == nil {
 		s.Begriffe = map[string]map[string]*Begriff{}
 	}
-	// Sprache neu bestimmen: Die Erkennung kann sich verbessert haben.
+	// Sprache neu bestimmen und Begriffe verwerfen, die die Eingangsprüfung inzwischen ablehnt
+	// (z. B. Bangs wie „!g“, 07.12.2026): Die Erkennung kann sich verbessert haben.
 	for _, m := range s.Begriffe {
 		for q, b := range m {
+			if CleanQuery(q) != q {
+				delete(m, q)
+				s.changed = true
+				continue
+			}
 			b.Sprache = Language(q)
 		}
 	}

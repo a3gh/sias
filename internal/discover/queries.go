@@ -149,6 +149,12 @@ func CleanQuery(s string) string {
 		}
 	}
 	s = strings.ToLower(strings.Join(strings.Fields(s), " "))
+	// Bangs (Brave/DuckDuckGo „!g“, „!b“ aus „Woanders suchen“) leiten auf fremde Suchmaschinen um.
+	for _, w := range strings.Fields(s) {
+		if strings.HasPrefix(w, "!") && len(w) > 1 {
+			return ""
+		}
+	}
 	s = strings.TrimFunc(s, func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSpace(r) || unicode.IsSymbol(r) })
 	// Suchoperatoren (site:, related:, „…“) tippt kaum ein Mensch, der stöbert.
 	if strings.ContainsAny(s, ":\"„“”") {

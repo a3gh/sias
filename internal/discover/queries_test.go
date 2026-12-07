@@ -3,6 +3,8 @@ package discover
 import (
 	"fmt"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,9 @@ func TestCleanQuery(t *testing.T) {
 		"a b":                        "",
 		strings.Repeat("wort ", 9):   "",
 		"شرح صحيح البخاري - المكتبة الشاملة": "شرح صحيح البخاري",
+		"io spiele !g":               "",
+		"best io games 2026 !mojeek": "",
+		"!b io spiele":               "",
 	}
 	for in, want := range cases {
 		if got := CleanQuery(in); got != want {
@@ -109,5 +114,23 @@ func TestVary(t *testing.T) {
 	}
 	if r := float64(changed) / 2000; r < 0.18 || r > 0.27 {
 		t.Errorf("Anteil abgewandelt %.2f", r)
+	}
+}
+
+func TestLoadDropsRejectedQueries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.json")
+	raw := `{"persona":"x","begriffe":{"a":{"io spiele !g":{"sprache":"de"},"io spiele shooter":{"sprache":"de"}}}}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadFile(path, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Begriffe["a"]["io spiele !g"]; ok {
+		t.Error("Bang beim Laden nicht verworfen")
+	}
+	if _, ok := s.Begriffe["a"]["io spiele shooter"]; !ok {
+		t.Error("gültiger Begriff verworfen")
 	}
 }
