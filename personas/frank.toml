@@ -48,7 +48,7 @@ art = "fokus"
 gewicht = 0.15
 seiten = [
   "wiki.osdev.org", "forum.osdev.org", "www.ventoy.net", "rufus.ie", "wiki.archlinux.org",
-  "www.kernel.org", "www.felixcloutier.com/x86", "godbolt.org", "www.nasm.us", "www.coreboot.org",
+  "www.kernel.org", "www.felixcloutier.com/x86", "www.nasm.us", "www.coreboot.org",
   "www.reddit.com/r/osdev", "www.reddit.com/r/asm", "lwn.net",
 ]
 suchen.de = ["bootfähigen usb stick erstellen linux", "eigenes betriebssystem programmieren", "uefi vs bios"]
