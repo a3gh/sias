@@ -24,7 +24,7 @@ art = "fokus"
 gewicht = 0.45
 seiten = [
   "shamela.ws", "al-maktaba.org", "waqfeya.net", "archive.org", "ketabonline.com",
-  "www.noor-book.com", "www.alukah.net", "www.almeshkat.net", "lib.efatwa.ir", "www.islamweb.net/ar/library",
+  "www.noor-book.com", "www.alukah.net", "www.islamweb.net/ar/library",
 ]
 # Verhalten: Werk aufrufen -> Inhaltsverzeichnis -> Kapitel -> mehrere Seiten blättern;
 # Volltextsuche innerhalb der Bibliothek mit wechselnden Themen.
@@ -54,7 +54,7 @@ gewicht = 0.1
 seiten = [
   "yaqeeninstitute.org", "www.britannica.com", "plato.stanford.edu", "brill.com",
   "www.jstor.org", "en.wikipedia.org", "de.wikipedia.org", "www.deutschlandfunk.de",
-  "www.uni-muenster.de/ZIT", "www.islamic-studies.info", "www.islam.de",
+  "www.uni-muenster.de/ZIT", "www.islam.de",
 ]
 suchen.en = ["history of hadith criticism", "classical islamic jurisprudence schools", "al-ghazali philosophy"]
 suchen.de = ["islamische theologie studium", "geschichte des korans", "rechtsschulen im islam"]
