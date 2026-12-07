@@ -60,7 +60,7 @@ name = "alltag"
 art = "alltag"
 gewicht = 0.12
 seiten = [
-  "www.kicker.de", "www.tagesschau.de", "www.lieferando.de", "www.wetter.com",
+  "www.kicker.de", "www.tagesschau.de", "www.wetter.com",
   "www.amazon.de", "www.ebay.de", "www.kleinanzeigen.de", "www.dkb.de", "www.netflix.com",
 ]
 suchen.de = ["bundesliga ergebnisse", "pizza lieferservice in der nähe", "wetter morgen"]
