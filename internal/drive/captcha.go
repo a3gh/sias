@@ -78,6 +78,9 @@ func commonSearchHost(h string) bool {
 // weniger als 10 Links – echte Prüfseiten sind karg, ein Video „Are you a robot?“ nicht. Das
 // verhindert, dass ein Fehlalarm einen großen Host 24 Stunden sperrt.
 func (s *session) captchaOf(pg pageInfo) string {
+	if pg.Challenge {
+		return "iframe"
+	}
 	k := captchaKind(pg.Page, s.f.IsSearchHost)
 	if k == "Titel" && len(pg.Links) >= 10 {
 		return ""

@@ -554,6 +554,7 @@ type pageInfo struct {
 	Links      []link
 	Next       string // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
 	Game       bool   // große Spielfläche (Canvas/iframe), F-N7
+	Challenge  bool   // Captcha im großen iframe (DataDome, hCaptcha …), 7.4
 	BlockPage  string // Meldung einer Sperrseite („blocked by network security“), 7.4
 }
 
@@ -604,6 +605,7 @@ func (s *session) readPage() (pageInfo, error) {
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
+	pi.Challenge, _ = lr["challenge"].(bool)
 	pi.BlockPage, _ = lr["blockpage"].(string)
 	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
 	if len(pi.Links) >= 10 {

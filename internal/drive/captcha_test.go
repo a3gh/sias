@@ -108,3 +108,12 @@ func TestCaptchaOfNeedsSparsePage(t *testing.T) {
 		t.Errorf("karge Prüfseite nicht erkannt: %q", k)
 	}
 }
+
+func TestCaptchaIframe(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	pg := pageInfo{Page: safety.Page{URL: "https://www.kicker.de/", Title: "kicker"}, Challenge: true}
+	if s.captchaOf(pg) != "iframe" {
+		t.Error("Captcha im iframe nicht erkannt")
+	}
+}

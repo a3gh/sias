@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 26; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 28; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -287,18 +287,21 @@ function pageLinks() {
     const r = el.getBoundingClientRect();
     return r.width >= w && r.height >= h && r.bottom > 0 && r.top < innerHeight;
   };
-  const noGame = /youtube|youtu\.be|vimeo|dailymotion|twitch|doubleclick|googlesyndication|adservice|amazon-adsystem|disqus|recaptcha|turnstile/i;
+  const noGame = /youtube|youtu\.be|vimeo|dailymotion|twitch|doubleclick|googlesyndication|adservice|amazon-adsystem|disqus|recaptcha|turnstile|captcha|consent|privacy|cmp|sourcepoint|didomi|usercentrics|onetrust|cookiebot|trustarc|quantcast|contentpass/i;
   const game = [...document.querySelectorAll("canvas")].some((c) => big(c, 400, 300)) ||
-    [...document.querySelectorAll("iframe")].some((f) => big(f, 480, 320) && !noGame.test(f.src || ""));
+    [...document.querySelectorAll("iframe")].some((f) => big(f, 480, 320) && /^https?:/.test(f.src || "") && !noGame.test(f.src));
+  // Captcha im iframe über der Seite (DataDome, hCaptcha, Cloudflare, reCAPTCHA, Arkose, PerimeterX).
+  const challengeRe = /captcha-delivery\.com|captcha|challenges\.cloudflare\.com|hcaptcha|arkoselabs|funcaptcha|perimeterx|px-cloud|px-cdn/i;
+  const challenge = [...document.querySelectorAll("iframe")].some((f) => big(f, 300, 200) && challengeRe.test(f.src || ""));
   // Sperrseite (Bot-/IP-Sperre, 7.4): kurzer Seitentext mit typischer Meldung.
   let blockpage = "";
   const body = document.body ? document.body.innerText : "";
   if (body.length < 4000) {
-    const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|zugriff verweigert|ihre anfrage wurde blockiert/i);
+    const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|not authorized to view this page|zugriff verweigert|ihre anfrage wurde blockiert/i);
     if (m) blockpage = m[0];
   }
   return {
-    blockpage,
+    blockpage, challenge,
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
     rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
     visibility: document.visibilityState, focus: document.hasFocus(), game,

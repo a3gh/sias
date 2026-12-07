@@ -67,7 +67,14 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 		s.o.OnPage()
 	}
 	_ = sleep(ctx, time.Duration(2500+s.rng.IntN(2000))*time.Millisecond, s.checkStop)
-	pg, err := s.readPage()
+	pg, err := s.page()
+	consented := ""
+	// Einwilligungsseite wie im Betrieb beantworten (7.4), dann neu lesen.
+	if err == nil && s.consent(pg.URL) {
+		consented = ", nach Einwilligung"
+		_ = sleep(ctx, 2*time.Second, s.checkStop)
+		pg, err = s.page()
+	}
 	switch {
 	case err != nil && strings.Contains(err.Error(), "error page"):
 		return "FEHLERSEITE (nicht erreichbar, nur HTTP oder Weiterleitung außerhalb der Positivliste)"
@@ -76,7 +83,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	case pg.BlockPage != "":
 		return fmt.Sprintf("SPERRSEITE (%q)", pg.BlockPage)
 	}
-	note := ""
+	note := consented
 	if k := s.captchaOf(pg); k != "" {
 		p2, ok := s.waitChallenge(ctx)
 		if !ok {

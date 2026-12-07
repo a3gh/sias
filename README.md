@@ -405,6 +405,10 @@ robot?“ soll YouTube nicht 24 Stunden sperren.
   Die Sitzung endet sofort, und der Daemon pausiert sias für 6 Stunden. Die Pause zeigt
   `sias status` an, `sias resume` hebt sie auf.
 
+**Captchas im iframe** (DataDome, hCaptcha, Cloudflare, reCAPTCHA, Arkose, PerimeterX) über
+der Seite erkennt die Erweiterung an der Adresse des großen iframes; kicker.de zeigte so der
+Test-Instanz am 07.12.2026 ein DataDome-Captcha (vorher hielt sias es für ein Spiel).
+
 **Sperrseiten** (Bot- oder IP-Sperre, z. B. Reddits „You've been blocked by network security“,
 „Access denied“, Cloudflare „Error 1020“) erkennt die Erweiterung am kurzen Seitentext, und
 nur auf kargen Seiten (unter 10 Links). sias
