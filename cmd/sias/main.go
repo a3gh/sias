@@ -195,6 +195,20 @@ func cmdStatus() error {
 		} else if age > safety.UpdateAfter {
 			fmt.Printf("Sperrlisten: %d Tage alt – sias blocklists update\n", int(age.Hours()/24))
 		}
+		if s.Entdeckung {
+			if _, ok := safety.UT1Age(dir); ok {
+				fmt.Println("Entdeckung: an (sias entdeckung zeigt Einzelheiten)")
+			} else {
+				fmt.Println("Entdeckung: an, aber UT1-Listen fehlen – nichts wird neu zugelassen (sias blocklists update)")
+			}
+		} else {
+			fmt.Println("Entdeckung: aus")
+		}
+	}
+	if g, err := persona.GeneratedFile(); err == nil {
+		if fi, err := os.Stat(g); err == nil {
+			fmt.Printf("Basis-Persona: erzeugt am %s\n", fi.ModTime().Format("2006-01-02"))
+		}
 	}
 	printProfileDiffs(false)
 	return nil
