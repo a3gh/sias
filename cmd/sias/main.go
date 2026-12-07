@@ -76,6 +76,7 @@ Dienst (P1):
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
   sias virt setup|remove      virtuellen Monitor für Rausch-Fenster anlegen/entfernen
+  sias captchas [-tage 30]     Captcha-Rate des Rauschens gegen deine (Abnahme 10.7)
   sias testinstanz [einrichten] eigenes Brave für Testsitzungen (drive -testinstanz)
                               (macht der Daemon selbst, solange er läuft)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
@@ -146,6 +147,8 @@ func main() {
 		err = cmdRun(args)
 	case "service":
 		err = cmdService(args)
+	case "captchas":
+		err = cmdCaptchas(args)
 	case "testinstanz":
 		err = cmdTestinstanz(args)
 	case "virt":

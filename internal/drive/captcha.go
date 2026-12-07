@@ -56,6 +56,22 @@ func captchaKind(p safety.Page, searchHost func(string) bool) string {
 	return ""
 }
 
+// CaptchaKind erkennt eine Captcha-Seite in einem Verlaufseintrag (Abnahme 10.7: deine eigene
+// Rate). Gängige Suchmaschinen gelten als solche.
+func CaptchaKind(rawURL, title string) string {
+	return captchaKind(safety.Page{URL: rawURL, Title: title}, commonSearchHost)
+}
+
+func commonSearchHost(h string) bool {
+	switch {
+	case strings.Contains(h, "google."), strings.HasSuffix(h, "bing.com"), h == "search.brave.com",
+		strings.HasSuffix(h, "duckduckgo.com"), strings.HasSuffix(h, "startpage.com"),
+		strings.HasSuffix(h, "ecosia.org"), strings.HasSuffix(h, "qwant.com"):
+		return true
+	}
+	return false
+}
+
 // avoided: Hosts, die in dieser Sitzung ein Captcha zeigten.
 func (s *session) avoided(target string) bool {
 	if len(s.avoid) == 0 {

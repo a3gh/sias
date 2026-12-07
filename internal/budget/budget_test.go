@@ -46,3 +46,17 @@ func TestCaptchas(t *testing.T) {
 		t.Errorf("nächster Tag %d/%d", d, m)
 	}
 }
+
+func TestMonthRate(t *testing.T) {
+	dir := t.TempDir()
+	day := time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)
+	_ = AddPages(dir, 40, day)
+	_ = AddCaptcha(dir, day)
+	u, _ := Load(dir)
+	if p, c := u.MonthRate(day); p != 40 || c != 1 {
+		t.Errorf("%d/%d", p, c)
+	}
+	if p, c := u.MonthRate(day.AddDate(0, 1, 0)); p != 0 || c != 0 {
+		t.Errorf("nächster Monat %d/%d", p, c)
+	}
+}

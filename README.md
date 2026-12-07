@@ -385,7 +385,10 @@ Suchbegriff.
   `sias status` an, `sias resume` hebt sie auf.
 
 Captchas werden je Tag und Monat gezählt (`usage.json`, nur Zahlen) und erscheinen in
-`sias status`. So lässt sich prüfen, ob das Rauschen öfter Captchas auslöst als du.
+`sias status`. `sias captchas` vergleicht die Rate je 1000 Seitenaufrufe mit deiner aus den
+letzten 30 Tagen. Dein Verlauf wird dafür wie bei der Kalibrierung lokal aus einer Kopie gelesen,
+gezählt werden nur Summen. Dein Wert ist eine Untergrenze: Der Verlauf speichert je Adresse nur den
+letzten Titel, gelöste Prüfseiten tragen danach den Titel der eigentlichen Seite.
 
 ## Cookie-Banner (7.4)
 

@@ -30,6 +30,7 @@ type Usage struct {
 	// Captchas des Rauschens (Abnahme 10.7: nicht häufiger als bei dir).
 	DayCaptchas   int `json:"day_captchas,omitempty"`
 	MonthCaptchas int `json:"month_captchas,omitempty"`
+	MonthPages    int `json:"month_pages,omitempty"` // Seitenaufrufe (Captcha-Rate)
 }
 
 // roll setzt die Zähler an Tages-/Monatsgrenzen zurück.
@@ -38,7 +39,7 @@ func (u *Usage) roll(now time.Time) {
 		u.Day, u.DayBytes, u.DayCaptchas = d, 0, 0
 	}
 	if m := now.Format("2006-01"); u.Month != m {
-		u.Month, u.MonthBytes, u.MonthCaptchas = m, 0, 0
+		u.Month, u.MonthBytes, u.MonthCaptchas, u.MonthPages = m, 0, 0, 0
 	}
 }
 
@@ -124,6 +125,7 @@ func AddPages(dir string, pages int, now time.Time) error {
 		return err
 	}
 	u.Add(int64(pages)*PageBytes, now)
+	u.MonthPages += pages
 	return Save(dir, u)
 }
 
@@ -143,4 +145,10 @@ func AddCaptcha(dir string, now time.Time) error {
 func (u Usage) Captchas(now time.Time) (day, month int) {
 	u.roll(now)
 	return u.DayCaptchas, u.MonthCaptchas
+}
+
+// MonthRate: Seitenaufrufe und Captchas in diesem Monat.
+func (u Usage) MonthRate(now time.Time) (pages, captchas int) {
+	u.roll(now)
+	return u.MonthPages, u.MonthCaptchas
 }
