@@ -395,7 +395,8 @@ sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, C
 `/cdn-cgi/challenge-platform` und `__cf_chl`, Pfad beginnt mit `/captcha`) und am Anfang des
 Titels („Just a moment“, „Verify you are human“, „Ungewöhnlicher Datenverkehr“ u. a., auch
 arabisch). Auf Suchmaschinen zählt nur die Adresse, denn der Titel einer Ergebnisseite enthält den
-Suchbegriff.
+Suchbegriff. Der Titel zählt nur auf kargen Seiten (unter 10 Links): Ein Video „Are you a
+robot?“ soll YouTube nicht 24 Stunden sperren.
 - **Wartesperre** („Just a moment …“, Cloudflare): Ein echter Browser kommt meist nach wenigen
   Sekunden von selbst durch. Die Persona wartet bis zu 12 s wie ein Mensch und liest die Seite
   dann neu; ist die Prüfung durch, geht es normal weiter. Angeklickt wird nichts.

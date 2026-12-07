@@ -91,3 +91,20 @@ func TestAvoidAcrossSessions(t *testing.T) {
 		t.Errorf("OnAvoid %q", got)
 	}
 }
+
+// Ein Titel wie eine Prüfseite auf einer Seite voller Links ist kein Captcha.
+func TestCaptchaOfNeedsSparsePage(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	pg := pageInfo{Page: safety.Page{URL: "https://www.youtube.com/watch?v=x", Title: "Are you a robot? (Official Video) - YouTube"}}
+	for range 30 {
+		pg.Links = append(pg.Links, link{Href: "https://www.youtube.com/watch?v=y", Text: "Ein anderes Video mit Titel"})
+	}
+	if k := s.captchaOf(pg); k != "" {
+		t.Errorf("Video als Captcha erkannt: %s", k)
+	}
+	pg.Links = pg.Links[:2]
+	if k := s.captchaOf(pg); k != "Titel" {
+		t.Errorf("karge Prüfseite nicht erkannt: %q", k)
+	}
+}

@@ -391,7 +391,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			continue
 		}
-		kind := captchaKind(page.Page, f.IsSearchHost)
+		kind := s.captchaOf(page)
 		if kind == "Cloudflare" || kind == "Titel" {
 			// Wartesperren („Just a moment …“) lässt ein echter Browser nach Sekunden von selbst
 			// durch: warten wie ein Mensch, nichts anklicken (7.4).

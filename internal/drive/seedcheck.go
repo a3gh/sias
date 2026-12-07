@@ -77,7 +77,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 		return fmt.Sprintf("SPERRSEITE (%q)", pg.BlockPage)
 	}
 	note := ""
-	if k := captchaKind(pg.Page, s.f.IsSearchHost); k != "" {
+	if k := s.captchaOf(pg); k != "" {
 		p2, ok := s.waitChallenge(ctx)
 		if !ok {
 			return "CAPTCHA (" + k + ", nach 12 s noch da)"

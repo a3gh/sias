@@ -74,6 +74,17 @@ func commonSearchHost(h string) bool {
 	return false
 }
 
+// captchaOf: captchaKind für eine gelesene Seite. Ein Titel-Treffer zählt nur auf Seiten mit
+// weniger als 10 Links – echte Prüfseiten sind karg, ein Video „Are you a robot?“ nicht. Das
+// verhindert, dass ein Fehlalarm einen großen Host 24 Stunden sperrt.
+func (s *session) captchaOf(pg pageInfo) string {
+	k := captchaKind(pg.Page, s.f.IsSearchHost)
+	if k == "Titel" && len(pg.Links) >= 10 {
+		return ""
+	}
+	return k
+}
+
 // waitChallenge wartet bis zu 12 s, ob eine Prüfseite von selbst verschwindet, und liest die
 // Seite dann neu. true mit der neuen Seite, wenn sie kein Captcha mehr ist.
 func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
@@ -88,7 +99,7 @@ func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
 		if err != nil {
 			return pageInfo{}, false
 		}
-		if captchaKind(p.Page, s.f.IsSearchHost) == "" && p.BlockPage == "" {
+		if s.captchaOf(p) == "" && p.BlockPage == "" {
 			return p, true
 		}
 	}
