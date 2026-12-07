@@ -57,6 +57,8 @@ type Options struct {
 	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
 	LowVideo func() bool
 	Rand     *rand.Rand
+	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
+	TabTest bool
 	// OnCaptcha: nach jeder erkannten Captcha-Seite (Zählung, Abnahme 10.7).
 	OnCaptcha func()
 	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
@@ -122,6 +124,12 @@ type session struct {
 	qLang        string          // Sprache der letzten Suche (F-P9)
 	captchas     int             // Captchas in dieser Sitzung
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
+	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
+	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
+	bgOpened     int
+	bgSwitched   int
+	reloads      int
+	aborted      int
 }
 
 // Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
@@ -381,9 +389,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			continue
 		}
 		s.pages++
-		if o.OnPage != nil {
+		if o.OnPage != nil && !s.skipCount {
 			o.OnPage()
 		}
+		s.skipCount = false
 		s.notePage(page)
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v)", step, shortURL(page.URL), page.Title, page.Visibility)
 
@@ -427,6 +436,15 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 				}
 			}
 		}
+		// Tabs (F-N4): zu einem Hintergrund-Tab wechseln oder selten neu laden.
+		_, swRate, rlRate := s.tabRates()
+		if len(s.bg) > 0 && s.rng.Float64() < swRate && s.switchBackground() {
+			continue
+		}
+		if s.rng.Float64() < rlRate {
+			s.reloadPage()
+			continue
+		}
 		x := s.rng.Float64()
 		switch {
 		case x < o.Mix.Search:
@@ -449,7 +467,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -577,6 +595,9 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
 	s.paging = 0
+	if open, _, _ := s.tabRates(); s.rng.Float64() < open {
+		s.openBackground(pg, onSearch)
+	}
 	for i := 0; i < 3; i++ {
 		next := chooseLink(s.rng, s.p, s.topic, s.f, pg, onSearch)
 		if next == "" {
@@ -610,8 +631,14 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 // Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
 // auf derselben Seite hängen.
 func (s *session) clickTo(next string) {
-	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next}, 45*time.Second)
+	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
+		if cr["loaded"] == false {
+			// Lädt zu lange: zurück, wie ein ungeduldiger Mensch (F-N4, Abbruch während des Ladens).
+			s.aborted++
+			s.trace("    lädt zu lange – zurück")
+			_, _ = s.srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second)
+		}
 		return
 	}
 	if err == nil && cr["clicked"] == true {

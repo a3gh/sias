@@ -5,13 +5,17 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 22; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 24; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
 let port = null;
 const owned = new Set(); // Fenster-IDs, die diese Erweiterung geöffnet hat
-const ownedTab = new Map(); // Fenster-ID → der eine Tab, den die Erweiterung darin steuert
+const ownedTabs = new Map(); // Fenster-ID → Set der Tabs, die die Erweiterung darin angelegt hat (F-N4)
+const allowOf = new Map(); // Fenster-ID → Positivliste, gilt für jeden Tab des Fensters
+let creating = 0; // eigene Tabs, die gerade angelegt werden (vor onCreated, siehe Schutz 2)
+const ownTab = (wid, tid) => { if (!ownedTabs.has(wid)) ownedTabs.set(wid, new Set()); ownedTabs.get(wid).add(tid); };
+const isOwnTab = (wid, tid) => ownedTabs.has(wid) && ownedTabs.get(wid).has(tid);
 
 const isPark = (u) => !!u && u.startsWith(PARK);
 // sias startet das Profil mit park.html?t=<Zeitstempel>. Ältere Park-Seiten stammen aus einer
@@ -70,32 +74,51 @@ function send(msg) {
 }
 
 async function closeOwned() {
-  for (const id of [...owned]) {
-    try { await chrome.windows.remove(id); } catch (_) {}
-    owned.delete(id);
-    ownedTab.delete(id);
-  }
+  for (const id of [...owned]) await closeWindow(id);
   await closeRemembered();
   await clearGuards();
 }
 
-// Rausch-Fenster werden zusätzlich gespeichert (Fenster-ID → Tab-ID): Startet der Service-Worker
-// neu oder wird die Erweiterung neu geladen, sind owned/ownedTab leer – ohne Gedächtnis bliebe
-// das Fenster beim Abbruch stehen. Geschlossen wird ein gemerktes Fenster nur, wenn es noch genau
-// den einen gemerkten Tab enthält (Fenster-IDs beginnen nach einem Brave-Neustart von vorn).
+// closeWindow schließt ein Rausch-Fenster samt Hintergrund-Tabs (F-N4). Erst die übrigen Tabs
+// einzeln, dann das Fenster; danach wird geprüft, ob es wirklich weg ist.
+async function closeWindow(wid) {
+  for (const t of [...(ownedTabs.get(wid) || [])]) await clearGuard(t);
+  owned.delete(wid);
+  ownedTabs.delete(wid);
+  allowOf.delete(wid);
+  await rememberOwned();
+  try {
+    const tabs = await chrome.tabs.query({ windowId: wid });
+    if (tabs.length > 1) await chrome.tabs.remove(tabs.slice(1).map((t) => t.id));
+  } catch (_) {}
+  for (let i = 0; i < 3; i++) {
+    try { await chrome.windows.remove(wid); } catch (_) {}
+    try { await chrome.windows.get(wid); } catch (_) { return true; } // weg
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return false;
+}
+
+// Rausch-Fenster werden zusätzlich gespeichert (Fenster-ID → Tab-IDs): Startet der Service-Worker
+// neu oder wird die Erweiterung neu geladen, sind owned/ownedTabs leer – ohne Gedächtnis bliebe
+// das Fenster beim Abbruch stehen. Geschlossen wird ein gemerktes Fenster nur, wenn es nur noch
+// gemerkte Tabs enthält (Fenster-IDs beginnen nach einem Brave-Neustart von vorn).
 async function rememberOwned() {
-  try { await chrome.storage.local.set({ ownedWins: [...ownedTab.entries()] }); } catch (_) {}
+  const list = [...ownedTabs.entries()].map(([wid, set]) => [wid, [...set]]);
+  try { await chrome.storage.local.set({ ownedWins: list }); } catch (_) {}
 }
 async function closeRemembered() {
   let n = 0;
   let list = [];
   try { list = (await chrome.storage.local.get("ownedWins")).ownedWins || []; } catch (_) {}
-  for (const [wid, tid] of list) {
+  for (const [wid, entry] of list) {
     if (owned.has(wid)) continue;
+    const tids = new Set(Array.isArray(entry) ? entry : [entry]); // Build ≤ 22: eine Tab-ID
     try {
       const w = await chrome.windows.get(wid, { populate: true });
-      if ((w.tabs || []).length === 1 && w.tabs[0].id === tid) {
-        await clearGuard(tid);
+      const tabs = w.tabs || [];
+      if (tabs.length > 0 && tabs.every((t) => tids.has(t.id))) {
+        for (const t of tabs) await clearGuard(t.id);
         await chrome.windows.remove(wid);
         n++;
       }
@@ -167,14 +190,19 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   // die Park-Seite diesem Profil zuordnen kann.
   if (isPark(tab.pendingUrl || tab.url)) { if (port) sendHello(); else connect(); }
   const wid = tab.windowId;
-  if (!owned.has(wid) || ownedTab.get(wid) === tab.id) return;
-  const ours = ownedTab.get(wid);
+  if (!owned.has(wid) || isOwnTab(wid, tab.id)) return;
+  // Eigener Hintergrund-Tab, der gerade entsteht (onCreated kommt vor dem Ergebnis von
+  // chrome.tabs.create): nur leere Seiten, die Zieladresse setzt openBg erst nach der Regel.
+  const u = tab.pendingUrl || tab.url || "";
+  if (creating > 0 && (u === "" || u === "about:blank")) { creating--; ownTab(wid, tab.id); rememberOwned(); return; }
+  const ours = [...(ownedTabs.get(wid) || [])];
   owned.delete(wid);
-  ownedTab.delete(wid);
+  ownedTabs.delete(wid);
+  allowOf.delete(wid);
   rememberOwned();
-  if (ours !== undefined) {
-    await clearGuard(ours);
-    try { await chrome.tabs.remove(ours); } catch (_) {}
+  for (const t of ours) {
+    await clearGuard(t);
+    try { await chrome.tabs.remove(t); } catch (_) {}
   }
   send({ event: "foreign", windowId: wid });
 });
@@ -206,10 +234,13 @@ chrome.windows.onCreated.addListener((w) => {
   }, 800);
 });
 chrome.windows.onRemoved.addListener((id) => {
-  const t = ownedTab.get(id);
-  if (t !== undefined) clearGuard(t);
-  if (ownedTab.has(id)) { owned.delete(id); ownedTab.delete(id); rememberOwned(); }
+  for (const t of ownedTabs.get(id) || []) clearGuard(t);
+  if (ownedTabs.has(id)) { owned.delete(id); ownedTabs.delete(id); allowOf.delete(id); rememberOwned(); }
   owned.delete(id); markLaunch(id, false);
+});
+chrome.tabs.onRemoved.addListener((tid, info) => {
+  const set = ownedTabs.get(info.windowId);
+  if (set && set.delete(tid)) { clearGuard(tid); rememberOwned(); }
 });
 
 function waitComplete(tabId, timeoutMs) {
@@ -425,9 +456,9 @@ async function onCommand(msg) {
         const w = await chrome.windows.create({ url: chrome.runtime.getURL("park.html"), focused: false, state: "normal", width: 1366, height: 768 });
         owned.add(w.id);
         const tab = w.tabs[0];
-        ownedTab.set(w.id, tab.id);
+        ownTab(w.id, tab.id);
         await rememberOwned();
-        if (msg.allow) await setGuard(tab.id, msg.allow);
+        if (msg.allow) { allowOf.set(w.id, msg.allow); await setGuard(tab.id, msg.allow); }
         await chrome.tabs.update(tab.id, { muted: true });
         await new Promise((r) => setTimeout(r, 400));
         await chrome.tabs.update(tab.id, { url: msg.url });
@@ -455,6 +486,55 @@ async function onCommand(msg) {
         const loaded = navigated ? await waitComplete(msg.tabId, msg.timeout || 30000) : false;
         return reply({ clicked: true, navigated, loaded, url });
       }
+      case "openBg": {
+        // Link im Hintergrund-Tab öffnen (F-N4), wie Strg+Klick: neben dem Tab, nicht aktiv.
+        // Erst leer anlegen, dann die Positivliste für den neuen Tab, erst dann die Adresse –
+        // so geht keine Anfrage an der Regel vorbei.
+        const src = await chrome.tabs.get(msg.tabId);
+        const wid = src.windowId;
+        if (!owned.has(wid) || !isOwnTab(wid, msg.tabId)) return fail("Tab gehört nicht sias");
+        const allow = allowOf.get(wid);
+        if (!allow) return fail("keine Positivliste für dieses Fenster");
+        const before = new Set(ownedTabs.get(wid) || []);
+        creating++;
+        let t;
+        try {
+          t = await chrome.tabs.create({ windowId: wid, url: "about:blank", active: false, index: src.index + 1, openerTabId: msg.tabId });
+        } finally {
+          creating = 0;
+        }
+        ownTab(wid, t.id);
+        // Hat zufällig im selben Moment eine Seite einen leeren Tab geöffnet, wurde er oben für
+        // unseren gehalten: er hat keine Regel und wird sofort geschlossen.
+        for (const x of [...(ownedTabs.get(wid) || [])]) {
+          if (x !== t.id && !before.has(x)) {
+            ownedTabs.get(wid).delete(x);
+            try { await chrome.tabs.remove(x); } catch (_) {}
+          }
+        }
+        await rememberOwned();
+        await setGuard(t.id, allow);
+        await chrome.tabs.update(t.id, { muted: true });
+        await chrome.tabs.update(t.id, { url: msg.url });
+        return reply({ tabId: t.id });
+      }
+      case "switchTab": {
+        const t = await chrome.tabs.get(msg.tabId);
+        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht sias");
+        await chrome.tabs.update(t.id, { active: true });
+        return reply({ loaded: await waitComplete(t.id, msg.timeout || 15000), url: t.url || "" });
+      }
+      case "closeTab": {
+        const t = await chrome.tabs.get(msg.tabId);
+        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht sias");
+        if ((ownedTabs.get(t.windowId) || new Set()).size <= 1) return fail("letzter Tab");
+        await clearGuard(t.id);
+        await chrome.tabs.remove(t.id);
+        return reply({});
+      }
+      case "reloadTab":
+        await chrome.tabs.reload(msg.tabId);
+        return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       case "links":
         return reply(await inPage(msg.tabId, pageLinks));
       case "consent": {
@@ -502,15 +582,8 @@ async function onCommand(msg) {
         return reply({ closed: n });
       }
       case "close":
-        if (owned.has(msg.windowId)) {
-          const t = ownedTab.get(msg.windowId);
-          if (t !== undefined) await clearGuard(t);
-          await chrome.windows.remove(msg.windowId);
-          owned.delete(msg.windowId);
-          ownedTab.delete(msg.windowId);
-          await rememberOwned();
-        }
-        return reply({});
+        if (owned.has(msg.windowId)) return reply({ closed: await closeWindow(msg.windowId) });
+        return reply({ closed: false });
       case "reload":
         // Neuen Code der Erweiterung von der Platte laden (nach Updates).
         reply({});

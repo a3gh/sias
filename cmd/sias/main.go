@@ -938,6 +938,7 @@ func cmdDrive(args []string) error {
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
 	testinst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
+	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
@@ -1062,6 +1063,7 @@ func cmdDrive(args []string) error {
 		Start:     *start,
 		Discovery: disc,
 		BraveArgs: testArgs(testDD),
+		TabTest:   *tabtest,
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,

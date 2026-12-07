@@ -1,0 +1,101 @@
+package drive
+
+import (
+	"time"
+)
+
+// Tabs (Pflichtenheft F-N4): Menschen öffnen Links im Hintergrund (Strg+Klick), lesen weiter
+// und wechseln später dorthin; sie laden manchmal neu und brechen ab, wenn eine Seite zu lange
+// lädt. Höchstens maxBgTabs zusätzliche Tabs (7.2: RAM). Jeder Tab bekommt in der Erweiterung
+// vor dem ersten Laden seine eigene Positivlisten-Regel.
+const (
+	maxBgTabs  = 2
+	bgOpenRate = 0.12 // beim Link-Folgen zusätzlich einen Link im Hintergrund öffnen
+	bgSwitch   = 0.35 // nach dem Lesen zu einem offenen Hintergrund-Tab wechseln
+	bgKeepOld  = 0.3  // den bisherigen Tab dabei offen lassen statt schließen
+	reloadRate = 0.015
+	patienceLo = 15 * time.Second // so lange wartet die Persona höchstens auf eine Seite …
+	patienceHi = 35 * time.Second // … dann geht sie zurück (Abbruch während des Ladens)
+)
+
+// tabRates: Wahrscheinlichkeiten für Hintergrund-Tab, Wechsel und Neuladen; Options.TabTest
+// erhöht sie für Testsitzungen.
+func (s *session) tabRates() (open, sw, reload float64) {
+	if s.o.TabTest {
+		return 0.6, 0.6, 0.15
+	}
+	return bgOpenRate, bgSwitch, reloadRate
+}
+
+type bgTab struct {
+	id  any
+	url string
+}
+
+// openBackground öffnet einen weiteren passenden Link der Seite im Hintergrund. Ruft nichts auf,
+// was der Filter nicht erlaubt; true bei Erfolg.
+func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
+	if len(s.bg) >= maxBgTabs || s.srv == nil {
+		return false
+	}
+	next := chooseLink(s.rng, s.p, s.topic, s.f, pg, onSearch)
+	if next == "" || s.avoided(next) || s.f.CheckURL(next) != nil {
+		return false
+	}
+	if err := s.f.Take(next, time.Now()); err != nil {
+		return false
+	}
+	r, err := s.srv.Call("openBg", map[string]any{"tabId": s.tab, "url": next}, 20*time.Second)
+	if err != nil {
+		s.trace("    Hintergrund-Tab nicht geöffnet: %v", err)
+		return false
+	}
+	s.bg = append(s.bg, bgTab{id: r["tabId"], url: next})
+	s.bgOpened++
+	if s.o.OnPage != nil {
+		s.o.OnPage() // die Seite lädt jetzt, gezählt wird beim Öffnen
+	}
+	s.trace("    im Hintergrund geöffnet: %s", shortURL(next))
+	return true
+}
+
+// switchBackground wechselt zum ältesten Hintergrund-Tab; der bisherige wird meist geschlossen.
+func (s *session) switchBackground() bool {
+	if len(s.bg) == 0 || s.srv == nil {
+		return false
+	}
+	next := s.bg[0]
+	s.bg = s.bg[1:]
+	if _, err := s.srv.Call("switchTab", map[string]any{"tabId": next.id}, 25*time.Second); err != nil {
+		s.trace("    Wechsel zum Hintergrund-Tab fehlgeschlagen: %v", err)
+		return false
+	}
+	old := s.tab
+	s.tab = next.id
+	s.depth, s.paging = 0, 0
+	s.skipCount = true
+	if len(s.bg) < maxBgTabs && s.rng.Float64() < bgKeepOld {
+		s.bg = append(s.bg, bgTab{id: old})
+		s.trace("    zum Hintergrund-Tab gewechselt (alter Tab bleibt offen)")
+	} else {
+		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": old}, 10*time.Second)
+		s.trace("    zum Hintergrund-Tab gewechselt, alter Tab geschlossen")
+	}
+	s.bgSwitched++
+	return true
+}
+
+// reloadPage lädt die aktuelle Seite neu.
+func (s *session) reloadPage() {
+	if s.srv == nil {
+		return
+	}
+	_, _ = s.srv.Call("reloadTab", map[string]any{"tabId": s.tab}, 45*time.Second)
+	s.reloads++
+	s.trace("    neu geladen")
+}
+
+// patience: wie lange die Persona auf das Laden einer angeklickten Seite wartet (ms).
+func (s *session) patience() int {
+	return int((patienceLo + time.Duration(s.rng.Int64N(int64(patienceHi-patienceLo)))).Milliseconds())
+}
