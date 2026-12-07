@@ -20,6 +20,7 @@ var ErrCaptcha = errors.New("Captcha einer Suchmaschine")
 
 var captchaTitles = []string{
 	"just a moment", "attention required! | cloudflare", "verify you are human", "verifying you are human",
+	"confirm you are human", "let's confirm you are human", "let’s confirm you are human",
 	"are you a robot", "are you human", "human verification", "please verify you are a human",
 	"unusual traffic", "ungewöhnlicher datenverkehr", "bist du ein mensch", "sind sie ein mensch",
 	"sind sie ein roboter", "bist du ein roboter", "ddos-guard", "security check", "sicherheitsüberprüfung",

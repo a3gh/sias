@@ -2,6 +2,8 @@ package drive
 
 import (
 	"math/rand/v2"
+
+	"sias/internal/safety"
 	"testing"
 	"time"
 )
@@ -21,5 +23,22 @@ func TestGameTime(t *testing.T) {
 	}
 	if d := gameTime(rng, 0.15); d > 108*time.Second {
 		t.Errorf("verkürzt %s", d)
+	}
+}
+
+func TestGameContext(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	for _, c := range []struct {
+		url, title string
+		want       bool
+	}{
+		{"https://www.wiwo.de/spiele/sudoku-online/1", "Sudoku kostenlos spielen", true},
+		{"https://www.crazygames.com/game/x", "X", true},
+		{"https://www.jstor.org/stable/community.28536373", "\"El Sassafras\" on JSTOR", false},
+	} {
+		if got := s.gameContext(pageInfo{Page: safety.Page{URL: c.url, Title: c.title}}); got != c.want {
+			t.Errorf("gameContext(%s) = %v, erwartet %v", c.url, got, c.want)
+		}
 	}
 }

@@ -621,6 +621,7 @@ func (s *session) readPage() (pageInfo, error) {
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
+	pi.Game = pi.Game && s.gameContext(pi)
 	// Ergebnisseiten von Suchmaschinen sind nie Spiele (Brave Search zeigte bei „io spiele“ eine
 	// große Fläche, 07.12.2026).
 	if u, err := url.Parse(pi.URL); err == nil && s.f.IsSearchHost(u.Hostname()) {

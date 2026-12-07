@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"math/rand/v2"
+	"strings"
 	"time"
 )
 
@@ -43,4 +44,25 @@ func (s *session) play(ctx context.Context, start time.Time) error {
 		s.o.OnVideo(int64(time.Since(t0).Seconds() * GameBytes))
 	}
 	return err
+}
+
+// gameWords: Adresse oder Titel einer Spielseite. Eine große Canvas allein ist kein Spiel
+// (Bildbetrachter auf JSTOR galten am 07.12.2026 als Spielfläche).
+var gameWords = []string{"game", "spiel", "play", "puzzle", "sudoku", "solitaire", "mahjong", "quiz",
+	"rätsel", "kreuzwort", "chess", "schach", "لعبة", "ألعاب"}
+
+// gameContext: Die Seite ist plausibel ein Spiel – Spielwort in Adresse oder Titel, oder der Host
+// steht in einem Spiele-Bereich der Persona (diep.io heißt nur „diep.io“).
+func (s *session) gameContext(pg pageInfo) bool {
+	t := strings.ToLower(pg.URL + " " + pg.Title)
+	for _, w := range gameWords {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	if i := s.areaOfPage(pg.URL); i >= 0 {
+		n := strings.ToLower(s.p.Bereiche[i].Name)
+		return strings.Contains(n, "game") || strings.Contains(n, "spiel")
+	}
+	return false
 }
