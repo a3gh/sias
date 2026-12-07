@@ -332,8 +332,10 @@ zählen gegen das Rate-Limit des Hosts. Links, die nur eine Variante der aktuell
 ## Captchas (7.4, Abnahme 10.7)
 
 sias löst nie ein Captcha. Erkannt wird es an der Adresse (Googles `/sorry/`, Cloudflare
-`/cdn-cgi/challenge-platform` und `__cf_chl`, `captcha` im Pfad) und am Titel („Just a moment“,
-„Verify you are human“, „Ungewöhnlicher Datenverkehr“ u. a., auch arabisch).
+`/cdn-cgi/challenge-platform` und `__cf_chl`, Pfad beginnt mit `/captcha`) und am Anfang des
+Titels („Just a moment“, „Verify you are human“, „Ungewöhnlicher Datenverkehr“ u. a., auch
+arabisch). Auf Suchmaschinen zählt nur die Adresse, denn der Titel einer Ergebnisseite enthält den
+Suchbegriff.
 - **Gewöhnliche Seite:** Die Persona verlässt sie und meidet den Host für den Rest der Sitzung.
 - **Suchmaschine:** Sie hat Bot-Verdacht gegen deine IP, und das trifft auch dein eigenes Surfen.
   Die Sitzung endet sofort, und der Daemon pausiert sias für 6 Stunden. Die Pause zeigt

@@ -339,7 +339,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			continue
 		}
-		if kind := captchaKind(page.Page); kind != "" {
+		if kind := captchaKind(page.Page, f.IsSearchHost); kind != "" {
 			o.Trace("    Captcha (%s): %s", kind, page.URL)
 			if s.onCaptcha(page.Page, kind) {
 				s.summary(start)

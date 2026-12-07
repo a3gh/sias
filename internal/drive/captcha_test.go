@@ -20,9 +20,20 @@ func TestCaptchaKind(t *testing.T) {
 		{"https://search.example/captcha?x=1", "", "Adresse"},
 		{"https://news.example/artikel", "Bundestag beschließt Haushalt", ""},
 		{"https://www.google.com/search?q=sorry", "sorry - Google Suche", ""},
+		// Ergebnisseiten: der Titel enthält den Suchbegriff – nie ein Captcha.
+		{"https://www.google.com/search?q=security+check+flughafen", "security check flughafen - Google Suche", ""},
+		{"https://search.brave.com/search?q=just+a+moment", "just a moment - Brave Search", ""},
+		{"https://duckduckgo.com/?q=captcha+geht+nicht", "captcha geht nicht at DuckDuckGo", ""},
+		{"https://www.google.com/search?q=recaptcha", "Just a moment lyrics - Google Suche", ""},
+		// Gewöhnliche Seiten: nur am Anfang des Titels, nicht das nackte Wort.
+		{"https://de.wikipedia.org/wiki/CAPTCHA", "CAPTCHA – Wikipedia", ""},
+		{"https://www.youtube.com/watch?v=x", "Song – Just a Moment (Live) - YouTube", ""},
+	}
+	search := func(h string) bool {
+		return h == "www.google.com" || h == "search.brave.com" || h == "duckduckgo.com"
 	}
 	for _, c := range cases {
-		if got := captchaKind(safety.Page{URL: c.url, Title: c.title}); got != c.want {
+		if got := captchaKind(safety.Page{URL: c.url, Title: c.title}, search); got != c.want {
 			t.Errorf("captchaKind(%s, %q) = %q, erwartet %q", c.url, c.title, got, c.want)
 		}
 	}

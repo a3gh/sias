@@ -21,28 +21,35 @@ var captchaTitles = []string{
 	"are you a robot", "are you human", "human verification", "please verify you are a human",
 	"unusual traffic", "ungewöhnlicher datenverkehr", "bist du ein mensch", "sind sie ein mensch",
 	"sind sie ein roboter", "bist du ein roboter", "ddos-guard", "security check", "sicherheitsüberprüfung",
-	"captcha", "التحقق من أنك إنسان", "هل أنت إنسان",
+	"التحقق من أنك إنسان", "هل أنت إنسان",
 }
 
 // captchaKind erkennt eine Captcha- oder Bot-Prüfseite an Adresse und Titel; "" wenn keine.
-func captchaKind(p safety.Page) string {
+// Prüfseiten haben kurze, feste Titel: verglichen wird nur der Anfang des Titels. Auf
+// Suchmaschinen zählt nur die Adresse – der Titel einer Ergebnisseite enthält den Suchbegriff
+// („security check flughafen – Google Suche“).
+func captchaKind(p safety.Page, searchHost func(string) bool) string {
 	u, err := url.Parse(p.URL)
-	if err == nil {
-		h, path := strings.ToLower(u.Hostname()), strings.ToLower(u.Path)
-		switch {
-		case strings.Contains(h, "google.") && strings.HasPrefix(path, "/sorry"):
-			return "Google"
-		case strings.Contains(path, "/cdn-cgi/challenge-platform") || strings.Contains(u.RawQuery, "__cf_chl"):
-			return "Cloudflare"
-		case h == "challenges.cloudflare.com":
-			return "Cloudflare"
-		case strings.Contains(path, "captcha"):
-			return "Adresse"
-		}
+	if err != nil {
+		return ""
 	}
-	t := strings.ToLower(p.Title)
+	h, path := strings.ToLower(u.Hostname()), strings.ToLower(u.Path)
+	switch {
+	case strings.Contains(h, "google.") && strings.HasPrefix(path, "/sorry"):
+		return "Google"
+	case strings.Contains(path, "/cdn-cgi/challenge-platform") || strings.Contains(u.RawQuery, "__cf_chl"):
+		return "Cloudflare"
+	case h == "challenges.cloudflare.com":
+		return "Cloudflare"
+	case strings.HasPrefix(path, "/captcha") || strings.Contains(path, "/sorry/captcha"):
+		return "Adresse"
+	}
+	if searchHost != nil && searchHost(h) {
+		return ""
+	}
+	t := strings.TrimSpace(strings.ToLower(p.Title))
 	for _, w := range captchaTitles {
-		if strings.Contains(t, w) {
+		if strings.HasPrefix(t, w) {
 			return "Titel"
 		}
 	}
