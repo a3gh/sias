@@ -958,13 +958,6 @@ func cmdDrive(args []string) error {
 		*steps = 0 // -minutes allein: die Dauer zählt, nicht die Standard-Seitenzahl
 	}
 
-	st, err := state.Load()
-	if err != nil {
-		return err
-	}
-	if !st.Active(time.Now()) {
-		return fmt.Errorf("sias ist %s — erst 'sias enable'", st.Describe(time.Now()))
-	}
 	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
 		return err
@@ -977,6 +970,18 @@ func cmdDrive(args []string) error {
 	}
 	if p == nil {
 		return fmt.Errorf("Persona %q nicht gefunden", id)
+	}
+	// Dieselbe Grenze wie im Daemon (daemon.Eligible): Personas mit hohem Erwachsenen-Anteil
+	// surfen erst mit der Positivliste F-X1a – auch nicht in der Test-Instanz.
+	if p.Persona.Erwachsen > daemon.AdultMax {
+		return fmt.Errorf("Persona %s: Erwachsenen-Anteil %.0f %% – erst mit der Positivliste (F-X1a)", id, p.Persona.Erwachsen*100)
+	}
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	if !st.Active(time.Now()) {
+		return fmt.Errorf("sias ist %s — erst 'sias enable'", st.Describe(time.Now()))
 	}
 	bin, err := brave.Binary()
 	if err != nil {

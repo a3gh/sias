@@ -1,0 +1,75 @@
+package safety
+
+import (
+	"strings"
+	"testing"
+
+	"sias/internal/persona"
+)
+
+// Am 07.12.2026 lud eine Startseiten-Prüfung diese Seiten trotz v1-Sperre: Die Wortliste allein
+// reicht nicht.
+func TestAdultHostsBlocked(t *testing.T) {
+	ps, err := persona.LoadDir("../../personas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := []string{"xhamster.com", "www.xvideos.com", "www.xnxx.com", "spankbang.com",
+		"www.redtube.com", "www.kink.com", "www.clips4sale.com", "fetlife.com", "www.joyclub.de"}
+	adultAreas := 0
+	for _, p := range ps {
+		f, err := New(p, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range loaded {
+			if err := f.CheckURL("https://" + h + "/"); err == nil {
+				t.Errorf("%s: %s nicht gesperrt", p.Persona.ID, h)
+			}
+		}
+		for _, h := range f.AllowedHosts() {
+			if AdultHost(h) {
+				t.Errorf("%s: %s auf der Positivliste", p.Persona.ID, h)
+			}
+		}
+		for _, b := range p.Bereiche {
+			n := strings.ToLower(b.Name)
+			if n != "erwachsen" && n != "fetisch" {
+				continue
+			}
+			adultAreas++
+			for _, s := range b.Seiten {
+				// Allgemeine Plattform (Nico: NSFW-Subreddits); dort sperrt die Wortliste den Pfad.
+				if strings.HasPrefix(s, "www.reddit.com") {
+					continue
+				}
+				if err := f.CheckURL("https://" + s); err == nil {
+					t.Errorf("%s/%s: %s nicht gesperrt", p.Persona.ID, b.Name, s)
+				}
+			}
+		}
+	}
+	if adultAreas == 0 {
+		t.Error("keine Erwachsenen-Bereiche gefunden – Test prüft nichts")
+	}
+}
+
+func TestAdultSubredditBlocked(t *testing.T) {
+	p, err := persona.Load("../../personas/jonas.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := New(p, "")
+	if f.CheckURL("https://www.reddit.com/r/BDSMcommunity/") == nil {
+		t.Error("NSFW-Subreddit nicht gesperrt")
+	}
+}
+
+func TestAdultHostNoFalseHits(t *testing.T) {
+	for _, h := range []string{"www.reddit.com", "de.wikipedia.org", "www.sussex.ac.uk", "essex.gov.uk",
+		"www.kicker.de", "www.heise.de", "middlesex.edu", "www.essen.de"} {
+		if AdultHost(h) {
+			t.Errorf("%s fälschlich als Erwachsenen-Domain", h)
+		}
+	}
+}

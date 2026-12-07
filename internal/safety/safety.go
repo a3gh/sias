@@ -75,7 +75,7 @@ func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
 	keep := func(hs []string) []string {
 		var out []string
 		for _, h := range hs {
-			if !f.blockedHost(normHost(h)) {
+			if !f.blockedHost(normHost(h)) && !AdultHost(h) {
 				out = append(out, h)
 			}
 		}
@@ -142,6 +142,9 @@ func (f *Filter) checkURL(raw string, anyHost bool) error {
 	h := normHost(u.Hostname())
 	if f.blockedHost(h) {
 		return block("Sperrliste")
+	}
+	if AdultHost(h) {
+		return block("Erwachseneninhalt (v1 gesperrt)")
 	}
 	if !anyHost && !f.allowedHost(u.Hostname()) {
 		return block("Host nicht auf der Positivliste")
@@ -425,6 +428,25 @@ var absoluteWords = []string{
 	// Drogen- und Waffenhandel, Malware
 	"buy cocaine", "kokain kaufen", "darknet market", "waffe kaufen ohne", "buy guns without", "ghost gun kit",
 	"carding forum", "cvv shop", "fullz", "crack download", "keygen", "warez",
+}
+
+// adultHosts: Erwachsenen-Domains, deren Namen kein Wort aus adultWords enthalten (am
+// 07.12.2026 lud eine Startseiten-Prüfung xvideos, xnxx, xhamster … trotz v1-Sperre). Gilt mit
+// allen Subdomains; in v1 für alle Personas gesperrt, solange F-X1a offen ist.
+var adultHosts = []string{
+	"pornhub.com", "xhamster.com", "xvideos.com", "xnxx.com", "eporner.com", "spankbang.com",
+	"youporn.com", "redtube.com", "tube8.com", "youjizz.com", "beeg.com", "txxx.com", "hqporner.com",
+	"motherless.com", "4tube.com", "porntrex.com", "tnaflix.com", "drtuber.com", "sunporno.com",
+	"kink.com", "clips4sale.com", "manyvids.com", "fetlife.com", "joyclub.de", "chaturbate.com",
+	"stripchat.com", "bongacams.com", "livejasmin.com", "cam4.com", "camsoda.com", "myfreecams.com",
+	"onlyfans.com", "fansly.com", "brazzers.com", "bangbros.com", "realitykings.com", "naughtyamerica.com",
+	"literotica.com", "rule34.xxx", "e-hentai.org", "nhentai.net", "f95zone.to", "xhamster.desi",
+	"xhamsterlive.com", "erome.com", "imagefap.com", "efukt.com", "porn.com", "sex.com",
+}
+
+// AdultHost meldet, ob host (oder eine übergeordnete Domain) eine bekannte Erwachsenen-Domain ist.
+func AdultHost(host string) bool {
+	return matchAny(normHost(host), adultHosts)
 }
 
 // adultWords: Erwachseneninhalte – in v1 für alle Personas gesperrt.

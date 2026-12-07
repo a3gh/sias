@@ -186,6 +186,11 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   Keine Entdeckung neuer Domains in v1 (kommt mit der Prüfkette F-D7).
 - **Erwachseneninhalte für alle Personas gesperrt**, bis die kuratierte Positivliste (F-X1a) steht
   (Jonas' `erwachsen = 0.03` wirkt in P1 also nicht).
+  Gesperrt wird über Wörter (porn, xxx, …) und über eine feste Liste bekannter
+  Erwachsenen-Domains mit allen Subdomains (xvideos, xhamster, xnxx, fetlife, joyclub …); die Wörter
+  allein ließen am 07.12.2026 bei einer Startseiten-Prüfung xvideos und Co. durch. Solche Hosts kommen
+  nie auf die Positivliste. `sias drive` weist Personas mit über 10 % Erwachsenen-Anteil ab wie der
+  Daemon, auch mit `-testinstanz`.
 - Sperrwörter (de/en/ar) in URL, Linktext, Seitentitel/H1, `<meta name="rating">`.
 - Keine Konto-, Kauf-, Formular-, Abo-, Teilen-/Melden-Links, keine Werbung (`rel=sponsored`,
   Ad-Hosts), keine ausführbaren Downloads/Archive, PDF nur wenn die Persona es erlaubt.
