@@ -472,6 +472,10 @@ var actionWords = []string{
 	"report", "melden", "share", "teilen", "delete", "löschen", "kommentieren", "reply",
 	"privacy", "datenschutz", "impressum", "cookie-policy", "cookie policy", "cookie-richtlinie", "agb", "terms",
 	"تسجيل الدخول", "تسجيل الخروج", "اشترك", "تحميل",
+	// Persönliche Seiten, die nur mit Konto Sinn ergeben (YouTube „Verlauf“ wurde am 07.12.2026
+	// angeklickt): Verlauf, Abos, Bibliothek, „Später ansehen“, Einstellungen, Postfach.
+	"/feed/history", "/feed/you", "/feed/library", "/feed/subscriptions", "/feed/playlists",
+	"/feed/downloads", "list=wl", "list=ll", "/settings", "/notifications", "/inbox", "/messages/compose",
 }
 
 // ---------- Rate-Limit pro Host ----------

@@ -169,3 +169,23 @@ func TestLoginPage(t *testing.T) {
 		}
 	}
 }
+
+func TestPersonalPagesBlocked(t *testing.T) {
+	p, err := persona.Load("../../personas/frank.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := New(p, "")
+	for _, h := range []string{"https://www.youtube.com/feed/history", "https://www.youtube.com/feed/subscriptions",
+		"https://www.youtube.com/playlist?list=WL", "https://www.youtube.com/feed/you"} {
+		if f.CheckLink(h, "", "") == nil {
+			t.Errorf("%s nicht gesperrt", h)
+		}
+	}
+	for _, h := range []string{"https://www.youtube.com/watch?v=abc", "https://www.youtube.com/feed/trending",
+		"https://de.wikipedia.org/wiki/History"} {
+		if err := f.CheckLink(h, "", ""); err != nil {
+			t.Errorf("%s fälschlich gesperrt: %v", h, err)
+		}
+	}
+}
