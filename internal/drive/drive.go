@@ -57,6 +57,8 @@ type Options struct {
 	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
 	LowVideo func() bool
 	Rand     *rand.Rand
+	// Now: nur Test – Zeitpunkt für die Drift (F-P3); leer = jetzt.
+	Now time.Time
 	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
 	TabTest bool
 	// OnCaptcha: nach jeder erkannten Captcha-Seite (Zählung, Abnahme 10.7).
@@ -123,6 +125,8 @@ type session struct {
 	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
 	qLang        string          // Sprache der letzten Suche (F-P9)
 	captchas     int             // Captchas in dieser Sitzung
+	now          time.Time       // Sitzungsbeginn (Drift, F-P3)
+	areaW        []float64       // Gewichte der Bereiche mit Drift
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
@@ -843,7 +847,20 @@ func (s *session) pickSeed() string {
 		return h + "/"
 	}
 	b := s.p.Bereiche[i]
-	return b.Seiten[s.rng.IntN(len(b.Seiten))]
+	// Lieblingsseiten mit langsamer Drift (F-D4, F-P3) statt Gleichverteilung.
+	var total float64
+	ws := make([]float64, len(b.Seiten))
+	for j, x := range b.Seiten {
+		ws[j] = seedWeight(s.p, b.Name, x, s.now)
+		total += ws[j]
+	}
+	r := s.rng.Float64() * total
+	for j, w := range ws {
+		if r -= w; r <= 0 {
+			return b.Seiten[j]
+		}
+	}
+	return b.Seiten[len(b.Seiten)-1]
 }
 
 // pickEngine wählt eine Suchmaschine nach Gewicht, ohne die in dieser Sitzung gescheiterten.

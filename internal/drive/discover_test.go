@@ -63,17 +63,13 @@ func TestNotePageAndBlock(t *testing.T) {
 	}
 }
 
-// Ohne Discovery bleibt die Wahl der Startseiten genau wie bisher (gleiche Zufallsfolge).
+// Ohne Discovery kommen nur Startseiten der Persona heraus.
 func TestPickSeedWithoutDiscovery(t *testing.T) {
 	p, f, _ := setup(t)
 	a := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
-	b := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
 	for range 200 {
-		x := a.pickSeed()
-		i := b.area(false)
-		bs := b.p.Bereiche[i].Seiten
-		if y := bs[b.rng.IntN(len(bs))]; x != y {
-			t.Fatalf("%q ≠ %q", x, y)
+		if x := a.pickSeed(); areaOf(p, x) < 0 {
+			t.Fatalf("%q ist keine Startseite", x)
 		}
 	}
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)

@@ -21,6 +21,11 @@ const (
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
 	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1}
+	s.now = o.Now
+	if s.now.IsZero() {
+		s.now = time.Now()
+	}
+	s.areaW = areaWeights(p, s.now)
 	s.topic = s.weighted(func(b persona.Bereich) bool { return len(b.Seiten) > 0 })
 	return s
 }
@@ -51,7 +56,7 @@ func (s *session) weighted(ok func(persona.Bereich) bool) int {
 	last := -1
 	for i, b := range s.p.Bereiche {
 		if ok(b) {
-			total += b.Gewicht
+			total += s.weight(i)
 			last = i
 		}
 	}
@@ -63,12 +68,20 @@ func (s *session) weighted(ok func(persona.Bereich) bool) int {
 		if !ok(b) {
 			continue
 		}
-		x -= b.Gewicht
+		x -= s.weight(i)
 		if x <= 0 {
 			return i
 		}
 	}
 	return last
+}
+
+// weight: Gewicht des Bereichs i in dieser Sitzung (mit Drift, F-P3).
+func (s *session) weight(i int) float64 {
+	if i < len(s.areaW) {
+		return s.areaW[i]
+	}
+	return s.p.Bereiche[i].Gewicht
 }
 
 // areaOf: Index des Bereichs, der seed als Startseite führt, oder -1.

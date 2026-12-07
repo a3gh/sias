@@ -318,6 +318,12 @@ kuratierten Startseiten. `sias blocklists check` zeigt trotzdem an, welche Start
 
 ## Sitzungsthema und Blättern
 
+**Langsame Drift (F-P3, F-D4):** Die Gewichte der Bereiche schwanken über Wochen um etwa
+±30 %; die Abschweifung bleibt fest. Innerhalb eines Bereichs gibt es Lieblingsseiten statt
+Gleichverteilung, und welche das sind, wechselt über Monate. Die Faktoren entstehen aus glattem
+Rauschen über Persona, Name und Kalenderwoche: ohne gespeicherten Zustand, von Tag zu Tag nur
+wenige Prozent Unterschied.
+
 **Themen-Cluster:** Jede Sitzung zieht nach den Gewichten der Persona einen Hauptbereich
 (z. B. „browsergames“). 70 % der Einstiege und Suchen bleiben dort, der Rest geht in einen
 anderen Bereich. Nach einem Ausflug wechselt in einem Viertel der Fälle das Thema der Sitzung,

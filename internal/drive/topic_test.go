@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"net/url"
 	"testing"
+	"time"
 
 	"sias/internal/safety"
 )
@@ -14,9 +15,16 @@ func TestTopicClusters(t *testing.T) {
 	share := make([]float64, len(p.Bereiche))
 	const sessions, entries = 4000, 12
 	inTopic, total := 0, 0
+	// Anteile folgen den Gewichten mit Drift (F-P3) zu einem festen Zeitpunkt.
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	want := areaWeights(p, at)
+	var sum float64
+	for _, w := range want {
+		sum += w
+	}
 	for i := 0; i < sessions; i++ {
 		rng := rand.New(rand.NewPCG(uint64(i), 7))
-		s := newSession(Options{Rand: rng}, p, f, nil)
+		s := newSession(Options{Rand: rng, Now: at}, p, f, nil)
 		start := s.topic
 		for j := 0; j < entries; j++ {
 			a := s.area(false)
@@ -32,8 +40,8 @@ func TestTopicClusters(t *testing.T) {
 	}
 	for i, b := range p.Bereiche {
 		got := share[i] / float64(total)
-		if math.Abs(got-b.Gewicht) > 0.03 {
-			t.Errorf("Bereich %s: Anteil %.3f, Gewicht %.3f", b.Name, got, b.Gewicht)
+		if math.Abs(got-want[i]/sum) > 0.03 {
+			t.Errorf("Bereich %s: Anteil %.3f, Gewicht %.3f", b.Name, got, want[i]/sum)
 		}
 	}
 }
