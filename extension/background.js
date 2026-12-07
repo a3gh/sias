@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 31; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 32; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -484,8 +484,10 @@ function pageClick(href) {
   return true;
 }
 
-async function inPage(tabId, func, args = [], world = "ISOLATED") {
-  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args, world });
+// now: sofort einspringen statt auf document_idle zu warten – Seiten, die lange nachladen,
+// ließen „links“ sonst in die 20-s-Grenze laufen (kindergesundheit-info.de, u.ae; 07.12.2026).
+async function inPage(tabId, func, args = [], world = "ISOLATED", now = false) {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args, world, injectImmediately: now });
   return res ? res.result : null;
 }
 
@@ -582,7 +584,7 @@ async function onCommand(msg) {
         await chrome.tabs.reload(msg.tabId);
         return reply({ loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       case "links":
-        return reply(await inPage(msg.tabId, pageLinks));
+        return reply(await inPage(msg.tabId, pageLinks, [], "ISOLATED", true));
       case "consent": {
         const rs = await chrome.scripting.executeScript({ target: { tabId: msg.tabId, allFrames: true }, func: pageConsent, args: [msg.mode || "ablehnen"] });
         const hit = rs.map((r) => r && r.result).find((r) => r && r.clicked);
