@@ -20,7 +20,7 @@ name = "boerse-krypto"
 art = "fokus"
 gewicht = 0.5
 seiten = [
-  "www.finanzen.net", "www.onvista.de", "www.ariva.de", "www.boerse-frankfurt.de", "www.justetf.com",
+  "www.finanzen.net", "www.onvista.de", "www.ariva.de", "live.deutsche-boerse.com", "www.justetf.com",
   "www.tradingview.com", "coinmarketcap.com", "www.coingecko.com", "www.wallstreet-online.de",
   "www.finanzfluss.de", "www.reddit.com/r/Finanzen", "www.reddit.com/r/wallstreetbets",
   "www.handelsblatt.com", "www.reuters.com/markets", "www.cnbc.com", "www.bloomberg.com",
@@ -35,7 +35,7 @@ name = "vertrieb"
 art = "arbeit"
 gewicht = 0.2
 seiten = [
-  "www.linkedin.com", "www.salesforce.com/de", "www.hubspot.de", "www.gruenderszene.de",
+  "www.linkedin.com", "www.salesforce.com/de", "www.hubspot.de", "www.businessinsider.de/gruenderszene",
   "www.wiwo.de", "www.xing.com",
 ]
 suchen.de = ["kaltakquise tipps b2b", "einwandbehandlung beispiele", "dienstwagen 1 prozent regel"]

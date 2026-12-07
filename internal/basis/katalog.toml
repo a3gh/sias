@@ -155,7 +155,7 @@ seiten = [
 erkennung_domains = [
   "finanzen.net", "onvista.de", "justetf.com", "finanztip.de", "comdirect.de", "consorsbank.de",
   "ing.de", "dkb.de", "trade-republic.com", "traderepublic.com", "scalable.capital",
-  "boerse-frankfurt.de", "ariva.de", "wallstreet-online.de", "morningstar.de", "bundesbank.de",
+  "boerse-frankfurt.de", "deutsche-boerse.com", "ariva.de", "wallstreet-online.de", "morningstar.de", "bundesbank.de",
   "elster.de", "check24.de", "verivox.de",
 ]
 erkennung_woerter = [
