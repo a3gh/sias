@@ -152,6 +152,8 @@ func main() {
 		err = cmdCaptchas(args)
 	case "testinstanz":
 		err = cmdTestinstanz(args)
+	case "spuren":
+		err = cmdSpuren()
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":

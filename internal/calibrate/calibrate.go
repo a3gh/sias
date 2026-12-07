@@ -130,11 +130,14 @@ func ScanVisits(profileDir string, since time.Time, fn func(t time.Time, rawURL,
 	})
 }
 
+// WithHistory: withHistory für andere Pakete (sias spuren).
+func WithHistory(profileDir string, fn func(*sql.DB) error) error { return withHistory(profileDir, fn) }
+
 // withHistory kopiert die History-Datei in ein privates Verzeichnis unter $XDG_RUNTIME_DIR
 // (tmpfs), öffnet die Kopie nur lesend und löscht sie danach wieder.
 func withHistory(profileDir string, fn func(*sql.DB) error) error {
 	src := filepath.Join(profileDir, "History")
-	tmp, err := os.MkdirTemp(os.Getenv("XDG_RUNTIME_DIR"), "sias-cal-")
+	tmp, err := os.MkdirTemp(os.Getenv("XDG_RUNTIME_DIR"), "rh-cal-")
 	if err != nil {
 		return err
 	}

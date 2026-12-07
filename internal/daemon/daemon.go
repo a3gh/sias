@@ -256,7 +256,7 @@ func Run(ctx context.Context, c Config) error {
 		return err
 	}
 	if !st.Enabled {
-		logf("sias ist AUS — Daemon beendet sich (einschalten: sias enable)")
+		logf("ausgeschaltet – beendet")
 		return nil
 	}
 	cal, err := LoadCalibration()
@@ -304,8 +304,8 @@ func Run(ctx context.Context, c Config) error {
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	logf("Daemon gestartet (Persona %s, Modus %s)", p.Persona.ID, st.ModeAt(time.Now()))
-	defer logf("Daemon beendet")
+	logf("gestartet (Modus %s)", st.ModeAt(time.Now()))
+	defer logf("beendet")
 	defer func() {
 		if f, err := StatusFile(); err == nil {
 			_ = os.Remove(f)
@@ -342,7 +342,7 @@ func Run(ctx context.Context, c Config) error {
 		}
 		if err := waitUntil(ctx, wake); err != nil {
 			if errors.Is(err, errOff) {
-				logf("sias wurde ausgeschaltet")
+				logf("ausgeschaltet")
 				return nil
 			}
 			return nil // ctx beendet (SIGTERM)
@@ -506,7 +506,7 @@ func Run(ctx context.Context, c Config) error {
 			fails = 0
 		case errors.Is(err, drive.ErrStopped):
 			if s, _ := state.Load(); !s.Enabled {
-				logf("sias wurde ausgeschaltet")
+				logf("ausgeschaltet")
 				return nil
 			}
 		case ctx.Err() != nil:
@@ -518,7 +518,7 @@ func Run(ctx context.Context, c Config) error {
 			if err := pauseFor(CaptchaPause); err != nil {
 				logf("Pause nach Captcha nicht gespeichert: %v", err)
 			}
-			logf("Captcha einer Suchmaschine – sias pausiert %s", CaptchaPause)
+			logf("Captcha einer Suchmaschine – Pause %s", CaptchaPause)
 		default:
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)

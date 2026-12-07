@@ -165,8 +165,8 @@ func Focused() int64 {
 // VirtOutput ist der Name des virtuellen Monitors (xrandr --setmonitor) außerhalb des sichtbaren
 // Bereichs; VirtWorkspace der i3-Workspace darauf.
 const (
-	VirtOutput    = "sias-virt"
-	VirtWorkspace = "sias"
+	VirtOutput    = "rh-virt"
+	VirtWorkspace = "rh"
 )
 
 // VirtReady meldet, ob der Workspace VirtWorkspace auf VirtOutput liegt und dort sichtbar ist

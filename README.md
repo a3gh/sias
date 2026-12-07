@@ -37,7 +37,7 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
-| `sias virt setup\|remove` | Virtuellen Monitor `sias-virt` mit Workspace `sias` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
+| `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
@@ -103,7 +103,7 @@ sias kill                            # alles aus, kein Neustart bis 'sias enable
 Start beim Anmelden – Zeile für `~/.config/i3/config`:
 `exec --no-startup-id systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service`.
 
-**Virtueller Monitor:** Der Daemon legt `sias-virt` beim Start an und entfernt ihn beim Beenden
+**Virtueller Monitor:** Der Daemon legt `rh-virt` beim Start an und entfernt ihn beim Beenden
 (auch `sias kill` räumt ihn ab). Die i3-Bar muss auf die echten Ausgänge beschränkt sein, sonst
 landen Bar und Tray auf dem unsichtbaren Monitor (besonders, wenn der primäre Ausgang abgeschaltet ist):
 
