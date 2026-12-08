@@ -118,7 +118,9 @@ func cmdSelbsttest() error {
 	}
 	rebuild := func(exe string) string { return "go build -o " + exe + " ./cmd/sias, dann Dienst neu starten" }
 	if state.Moved() {
-		rebuild = func(string) string { return "go build -o bin/sias ./cmd/sias && bin/sias umzug -ausfuehren, dann Dienst neu starten" }
+		rebuild = func(string) string {
+			return "go build -o bin/sias ./cmd/sias && bin/sias umzug -ausfuehren, dann Dienst neu starten"
+		}
 	}
 	if exe, err := serviceExe(); err != nil {
 		bad("Dienst nicht eingerichtet: sias service install")
