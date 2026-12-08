@@ -81,8 +81,17 @@ func planUmzug() (umzugPlan, error) {
 }
 
 // umzugHindernisse: Was einem Umzug jetzt im Weg steht (leer = frei).
-func umzugHindernisse(p umzugPlan) []string {
+//
+// Nach dem Umzug (Aktualisierung) stören laufender Dienst und Host nicht: Programm, Erweiterung
+// und Personas werden atomar ersetzt, ein laufender Prozess behält seine alte Datei.
+func umzugHindernisse(p umzugPlan, update bool) []string {
 	var out []string
+	if update {
+		if brave.RunningFor(p.testDD) {
+			out = append(out, "Test-Instanz läuft – erst beenden")
+		}
+		return out
+	}
 	for _, u := range []string{state.OldName + ".service", state.NewName + ".service"} {
 		b, _ := exec.Command("systemctl", "--user", "is-active", u).Output()
 		if s := strings.TrimSpace(string(b)); s == "active" || s == "activating" || s == "deactivating" {
@@ -154,7 +163,7 @@ func cmdUmzug(args []string) error {
 	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json"), p.prog)
 	fmt.Printf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
 	fmt.Printf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
-	if hs := umzugHindernisse(p); len(hs) > 0 {
+	if hs := umzugHindernisse(p, p.moved); len(hs) > 0 {
 		fmt.Println("\nGeht gerade nicht:")
 		for _, h := range hs {
 			fmt.Println("  ✗ " + h)
@@ -214,6 +223,9 @@ func cmdUmzug(args []string) error {
 	}
 	if p.moved {
 		fmt.Println("\nAktualisiert. Die Erweiterung lädt sias beim nächsten Einschalten selbst neu (gleicher Pfad).")
+		if service.Active() == "active" {
+			fmt.Println("Der Dienst läuft noch mit dem alten Programm – neu starten: sias disable && sias enable")
+		}
 		return nil
 	}
 	fmt.Println("\nErledigt. Jetzt bitte selbst:")
@@ -240,7 +252,7 @@ func umzugZurueck(p umzugPlan, run bool) error {
 	fmt.Printf("  Zustand            %s → %s\n", p.newState, p.oldState)
 	fmt.Printf("  Native-Messaging   → %s\n", info.AltesProgramm)
 	fmt.Printf("  Dienst             %s entfernen (die alte Unit %s muss wieder da sein)\n", p.unitNew, p.unitOld)
-	if hs := umzugHindernisse(p); len(hs) > 0 {
+	if hs := umzugHindernisse(p, false); len(hs) > 0 {
 		for _, h := range hs {
 			fmt.Println("  ✗ " + h)
 		}
