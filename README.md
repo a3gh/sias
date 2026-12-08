@@ -3,10 +3,10 @@
 Erzeugt Web-Traffic mit echtem Brave, der von menschlichem Browsen nicht zu unterscheiden sein soll.
 Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [personas/](personas/README.md) · Weg zum Open-Source-Projekt: [OPEN-SOURCE.md](OPEN-SOURCE.md)
 
-**Stand: Phase P1 (MVP).** Ein Daemon surft als systemd-User-Dienst nach deinem kalibrierten
-Tagesprofil mit der Persona Jonas im Rausch-Profil „Freizeit“. Der 24-h-Dauertest steht noch aus.
-P2 (Personas) läuft: Themen-Cluster pro Sitzung, Blättern, Sprachen je Persona,
-Sperrlisten-Prüfung, Mischung mehrerer Personas, Video und Suche innerhalb von Seiten sind umgesetzt.
+**Stand 08.12.2026: P1–P3 umgesetzt, P4 (Validierung) läuft.** Ein Daemon surft als
+systemd-User-Dienst (`reading-helper.service`) nach deinem kalibrierten Tagesprofil mit der Persona
+Jonas im Rausch-Profil „Freizeit“. Einen 24-h-Dauertest gibt es nicht: Der Rechner ist nachts aus
+(Entscheidung 08.12.2026).
 
 ## Bauen und testen
 
@@ -37,6 +37,7 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
+| `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
@@ -534,6 +535,39 @@ Umgezogen am 08.12.2026; die erste Sitzung danach lief ohne Fehler, `sias spuren
 nur noch die alten Besuche mit Kennung „von einer Erweiterung“ (vom 06./07.12.), die fehlenden
 getippten Aufrufe und die Shell-Historie.
 
+## Geräte-Klassifikator (Abnahme 10.3)
+
+`sias klassifikator` prüft, ob sich Rausch-Sitzungen allein an der History von deinen eigenen
+unterscheiden lassen – an dem, was ein Programm mit deinen Rechten (G3) dort sieht. Nur lesend, auf
+Kopien; ausgegeben werden nur Zahlen, keine Adressen oder Domains. Prozesse, Dateien und Sockets, der
+übrige Teil von 10.3, misst `sias spuren`.
+
+- **Sitzungen:** Besuche mit Lücken bis 30 min, mindestens 2 Besuche; dein Profil über 90 Tage
+  (`-tage`), ohne Besuche, die per Sync von anderen Geräten stammen (Handy); Rausch-Profile = alle
+  Profile der Personas, erst ab dem Fix der Kennung „von einer Erweiterung“ (`-seit`, Vorgabe
+  08.12.2026 00:55). Ältere Rausch-Sitzungen erscheinen nur zum Vergleich.
+- **Merkmale je Sitzung** (30, aus allen Spalten der Tabelle `visits`): Zahl der Besuche, Dauer,
+  Verweildauer, Abstände und deren Streuung, Anteile der Übergangsarten und Kennungen (Link, Formular,
+  Neuladen, Zurück/Vor, Weiterleitung, von einer Erweiterung …), Herkunftsbesuch, Opener (neuer Tab),
+  Kettentiefe, Domains und Adressen je Besuch, externer Referrer, Tageszeit. Kein Datum und kein
+  Wochentag: Deine History reicht Monate zurück, das Rauschen erst Tage – das trennte trivial.
+- **Modell:** L2-regularisierte logistische Regression mit Klassengewichten, Standardisierung nur aus
+  den Trainingsdaten, stratifizierte 5-fache Kreuzvalidierung, 20-mal wiederholt; AUC nach
+  Mann-Whitney mit 95-%-Bootstrap-Intervall. Zwei Werte: mit allen Merkmalen (die Zahl für die
+  Abnahme) und ohne die dokumentierte Grenze (getippt, Lesezeichen, Adressleiste, Segmente), damit
+  sichtbar bleibt, was der Persona-Motor sonst verrät.
+- **Ergebnis:** Ziel AUC ≤ 0,6. Unter 30 Rausch-Sitzungen gibt der Befehl „nicht aussagekräftig“
+  aus. Bei etwa 4 Sitzungen am Tag und nachts ausgeschaltetem Rechner reichen die Daten nach rund
+  1–2 Wochen Betrieb. Dazu die einzelnen Merkmale nach Auffälligkeit, mit den Medianen beider Seiten.
+- `-test` zählt Sitzungen der Test-Instanz als Rauschen mit (deren Timing ist mit `-fast` nicht
+  repräsentativ), `-alle` zeigt alle Merkmale.
+
+**Stand 08.12.2026:** 1 Rausch-Sitzung seit dem Fix, 336 eigene – noch nicht aussagekräftig. Die 6
+Sitzungen davor trennt der Klassifikator mit AUC 0,95, vor allem über die Kennung „von einer
+Erweiterung“. Hinweise zum Nachprüfen, sobald genug Sitzungen da sind: Beim Rauschen haben fast alle
+Besuche einen Herkunftsbesuch (bei dir ein Viertel), und ein Teil der Navigationen per
+`location.assign` steht als Client-Weiterleitung in der History (ohne Nutzergeste).
+
 ## Aufbau
 
 ```
@@ -551,6 +585,7 @@ internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
 internal/service/    systemd-User-Dienst
+internal/klassif/    Geräte-Klassifikator (Abnahme 10.3)
 internal/guard/      Ressourcen-Wächter (Videocall, Vollbild, Last, Akku)
 internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
 internal/xvfb/       unsichtbares X-Display
