@@ -509,11 +509,13 @@ Kennung bleiben in der History, bis sie verblassen.
 
 **Namen und Pfade:** Erweiterung („Reading Helper“), Native-Messaging-Host
 (`local.reading.helper`), Fenstertitel, i3-Regel, Beschreibung des Dienstes, virtueller Monitor
-(`rh-virt`) und Journaltexte nennen sias nicht. Noch verräterisch sind: Programmpfad
-(`…/Projects/sias/bin/sias`, auch in der Kommandozeile des Native-Messaging-Hosts, solange eine
-Sitzung läuft), Zustand `~/.local/state/sias`, Laufzeitordner `/run/user/<uid>/sias`, Dienstname
-`sias.service` (und damit das Journal), Pfad der entpackten Erweiterung in den Profil-Einstellungen,
-der Quelltext selbst, Kommentare in deiner i3-Konfiguration und deine Shell-Historie.
+(`rh-virt`) und Journaltexte nennen sias nicht. Vor dem Umzug (unten) verraten sias noch:
+Programmpfad (`…/Projects/sias/bin/sias`), Zustand `~/.local/state/sias`, Laufzeitordner
+`/run/user/<uid>/sias`, Dienstname `sias.service` (und damit das Journal) und der Pfad der entpackten
+Erweiterung in den Profil-Einstellungen. Der Native-Messaging-Host startet sich sofort mit dem
+neutralen Argument `stdio` neu (gleiche PID, gleiche Pipes); sonst stünde die ID der Erweiterung, mit
+der Brave ihn aufruft, die ganze Sitzung in seiner Kommandozeile. Immer bleiben: der Quelltext
+selbst und deine Shell-Historie.
 
 **Umzug auf neutrale Namen** (`sias umzug`, ohne `-ausfuehren` nur Probelauf): Programm nach
 `~/.local/lib/reading-helper/reading-helper`, Erweiterung (ins Programm eingebettet) und Personas
@@ -528,6 +530,9 @@ und ruft `systemctl` nie auf. Danach machst du selbst: alte Unit `sias.service` 
 `reading-helper.service` ändern. Nach jedem neuen Build aktualisiert ein weiteres
 `sias umzug -ausfuehren` Programm, Erweiterung und Personas (`sias selbsttest` meldet eine veraltete
 Erweiterung). `sias kill` trifft beide Namen. Rückgängig: `sias umzug -zurueck -ausfuehren`.
+Umgezogen am 08.12.2026; die erste Sitzung danach lief ohne Fehler, `sias spuren` meldet seitdem
+nur noch die alten Besuche mit Kennung „von einer Erweiterung“ (vom 06./07.12.), die fehlenden
+getippten Aufrufe und die Shell-Historie.
 
 ## Aufbau
 

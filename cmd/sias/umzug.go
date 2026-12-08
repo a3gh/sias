@@ -108,7 +108,7 @@ func umzugHindernisse(p umzugPlan) []string {
 		switch {
 		case len(parts) > 1 && (parts[1] == "run" || parts[1] == "drive"):
 			out = append(out, fmt.Sprintf("Prozess %d (%s %s) läuft", pid, base, parts[1]))
-		case len(parts) > 1 && strings.HasPrefix(parts[1], "chrome-extension://"):
+		case len(parts) > 1 && (strings.HasPrefix(parts[1], "chrome-extension://") || parts[1] == hostArg):
 			out = append(out, fmt.Sprintf("Native-Messaging-Host %d läuft (ein Rausch-Profil ist offen) – Fenster des Profils schließen", pid))
 		}
 	}

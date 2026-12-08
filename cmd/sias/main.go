@@ -97,9 +97,20 @@ Phase P0 (Testaufbau S1):
   sias probe compare <echt.json> <test.json>
 `
 
+// hostArg: Argument des Native-Messaging-Hosts nach dem Neustart (siehe main).
+const hostArg = "stdio"
+
 func main() {
 	// Von Brave als Native-Messaging-Host gestartet: Argument ist die Herkunft der Erweiterung.
+	// Die Herkunft (ID der Erweiterung) stünde sonst die ganze Sitzung in /proc/<pid>/cmdline, die
+	// jedes Programm mit Nutzerrechten liest (P3): sofort mit neutralem Argument neu starten –
+	// gleiche PID, gleiche Pipes zu Brave. Schlägt das fehl, läuft der Host eben so.
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "chrome-extension://") {
+		_ = syscall.Exec("/proc/self/exe", []string{os.Args[0], hostArg}, os.Environ())
+		_ = bridge.RunHost(os.Stdin, os.Stdout)
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == hostArg {
 		_ = bridge.RunHost(os.Stdin, os.Stdout)
 		return
 	}
