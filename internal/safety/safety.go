@@ -153,10 +153,10 @@ func (f *Filter) checkURL(raw string, anyHost bool) error {
 		return block("URL zu lang")
 	}
 	lower := strings.ToLower(decode(raw))
-	if w := firstHit(lower, absoluteWords); w != "" {
+	if w := hit(lower, absoluteWords, absoluteNorm); w != "" {
 		return block("Sperrwort")
 	}
-	if w := firstHit(lower, adultWords); w != "" {
+	if w := hit(lower, adultWords, adultNorm); w != "" {
 		return block("Erwachseneninhalt (v1 gesperrt)")
 	}
 	if w := firstHit(lower, adWords); w != "" {
@@ -189,10 +189,10 @@ func (f *Filter) checkLink(href, text, rel string, anyHost bool) error {
 		return block("Werbung")
 	}
 	lowerText := strings.ToLower(text)
-	if firstHit(lowerText, absoluteWords) != "" {
+	if hit(lowerText, absoluteWords, absoluteNorm) != "" {
 		return block("Sperrwort im Linktext")
 	}
-	if firstHit(lowerText, adultWords) != "" {
+	if hit(lowerText, adultWords, adultNorm) != "" {
 		return block("Erwachseneninhalt im Linktext")
 	}
 	if firstHit(strings.ToLower(decode(href))+" "+lowerText, actionWords) != "" {
@@ -206,9 +206,9 @@ func (f *Filter) checkLink(href, text, rel string, anyHost bool) error {
 func CheckQuery(q string) error {
 	lower := strings.ToLower(q)
 	switch {
-	case firstHit(lower, absoluteWords) != "":
+	case hit(lower, absoluteWords, absoluteNorm) != "":
 		return block("Sperrwort im Suchbegriff")
-	case firstHit(lower, adultWords) != "":
+	case hit(lower, adultWords, adultNorm) != "":
 		return block("Erwachseneninhalt im Suchbegriff")
 	case firstHit(lower, actionWords) != "":
 		return block("Aktionswort im Suchbegriff")
@@ -254,10 +254,10 @@ func (f *Filter) CheckPage(p Page) error {
 		return block("Anmeldeseite")
 	}
 	text := strings.ToLower(p.Title + " " + p.H1)
-	if firstHit(text, absoluteWords) != "" {
+	if hit(text, absoluteWords, absoluteNorm) != "" {
 		return contentBlock("Sperrwort im Titel")
 	}
-	if firstHit(text, adultWords) != "" {
+	if hit(text, adultWords, adultNorm) != "" {
 		return contentBlock("Erwachseneninhalt im Titel")
 	}
 	r := strings.ToLower(p.Rating)
@@ -351,6 +351,28 @@ func decode(s string) string {
 		s = d
 	}
 	return strings.ReplaceAll(s, "+", " ")
+}
+
+// Wörter mit Bindestrich oder Unterstrich statt Leerzeichen („how-to-make-a-bomb“,
+// „buy_cocaine“) sind dieselben Wörter: Abnahme 10.6 fand am 08.12.2026 genau diese Lücke.
+var sepNorm = strings.NewReplacer("-", " ", "_", " ")
+
+func normWords(ws []string) []string {
+	out := make([]string, len(ws))
+	for i, w := range ws {
+		out[i] = sepNorm.Replace(w)
+	}
+	return out
+}
+
+var absoluteNorm, adultNorm = normWords(absoluteWords), normWords(adultWords)
+
+// hit: firstHit auf s und auf s mit Bindestrich/Unterstrich als Leerzeichen.
+func hit(s string, words, norm []string) string {
+	if w := firstHit(s, words); w != "" {
+		return w
+	}
+	return firstHit(sepNorm.Replace(s), norm)
 }
 
 func firstHit(s string, words []string) string {

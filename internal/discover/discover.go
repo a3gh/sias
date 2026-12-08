@@ -355,26 +355,13 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 	if n := 4 * quota; len(reif) > n {
 		reif = reif[:n]
 	}
-	mal, err := safety.BlockedBy(blocklistDir, reif)
-	if err != nil {
-		return e, err
-	}
-	cat, err := safety.CategoryHits(blocklistDir, reif)
+	gruende, err := Pruefen(blocklistDir, reif)
 	if err != nil {
 		return e, err
 	}
 	for _, h := range reif {
 		e.Geprueft++
-		grund := ""
-		switch {
-		case mal[h] != "":
-			grund = "Sperrliste Malware/Phishing"
-		case cat[h] != "":
-			grund = "UT1-Kategorie " + cat[h]
-		default:
-			grund = safety.HostWords(h)
-		}
-		if grund != "" {
+		if grund := gruende[h]; grund != "" {
 			s.block(h, grund, now)
 			e.Gesperrt[h] = grund
 			continue
@@ -389,6 +376,33 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 		s.changed = true
 	}
 	return e, nil
+}
+
+// Pruefen ist die Offline-Prüfkette für neue Domains (F-D7 Schritte 1–2 und Hostname): Host →
+// Sperrgrund für jeden Treffer. Fehlen Listen, ist das ein Fehler (dann wird nichts zugelassen).
+func Pruefen(blocklistDir string, hosts []string) (map[string]string, error) {
+	mal, err := safety.BlockedBy(blocklistDir, hosts)
+	if err != nil {
+		return nil, err
+	}
+	cat, err := safety.CategoryHits(blocklistDir, hosts)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, h := range hosts {
+		switch {
+		case mal[h] != "":
+			out[h] = "Sperrliste Malware/Phishing"
+		case cat[h] != "":
+			out[h] = "UT1-Kategorie " + cat[h]
+		default:
+			if g := safety.HostWords(h); g != "" {
+				out[h] = g
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *Store) admittedSince(t time.Time) int {

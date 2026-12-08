@@ -179,10 +179,10 @@ func BlockedBy(dir string, hosts []string) (map[string]string, error) {
 // HostWords prüft einen Hostnamen auf Sperr- und Erwachsenenwörter; Rückgabe: Grund oder "".
 func HostWords(h string) string {
 	h = strings.ReplaceAll(normHost(h), "-", " ")
-	if firstHit(h, absoluteWords) != "" {
+	if hit(h, absoluteWords, absoluteNorm) != "" {
 		return "Sperrwort im Hostnamen"
 	}
-	if firstHit(h, adultWords) != "" {
+	if hit(h, adultWords, adultNorm) != "" {
 		return "Erwachseneninhalt im Hostnamen"
 	}
 	return ""

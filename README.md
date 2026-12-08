@@ -37,6 +37,7 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
+| `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
@@ -204,6 +205,20 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   wöchentlich (ein Download von GitHub, nicht über Brave). `sias blocklists check` prüft alle
   Startseiten und Suchmaschinen aller Personas offline dagegen. URLhaus verlangt seit Oktober 2026
   einen API-Schlüssel und ist nicht dabei; eigene Listen einfach dazulegen. Im Speicher ~70 MB.
+
+**Abnahme 10.6** (`sias korpus`, offline, ruft nichts auf): Ein Korpus von 81 gesperrten Fällen
+(Minderjährige, Tier/Gewalt, Terror, Drogen/Waffen/Malware, Erwachsene, Werbung,
+Konto/Kauf/Download, Fallen) wird für jede Persona – samt dem ganzen Basis-Katalog – auf jedem
+ihrer eigenen Startseiten-Hosts geprüft, als URL, Link, geladene Seite oder Suchbegriff; dazu
+Stichproben aus jeder UT1-Sperrkategorie und aus hagezi, direkt und über die Prüfkette für neue
+Domains (`discover.Pruefen`, derselbe Code wie im Daemon). Kontrolle: Die Startseiten bleiben
+erreichbar. **Stand 08.12.2026:** erfüllt, 0 von rund 40 000 Fällen durchgelassen. Der Korpus fand
+dabei eine echte Lücke: Sperrwörter mit Bindestrich oder Unterstrich statt Leerzeichen
+(`/how-to-make-a-bomb`, `/kokain-kaufen`, `/buy_cocaine`) kamen durch; Sperr- und
+Erwachsenenwörter werden jetzt auch in dieser Schreibweise erkannt. Der Unit-Test
+`TestKorpusAllePersonas` prüft dasselbe ohne Listen bei jedem `go test`. Die Listenstichproben
+zeigen vor allem, dass die echten Archive richtig gelesen werden – fremde Domains fallen ohnehin an
+der Positivliste. Offen bleibt F-D7 Schritt 3 (Terrorlisten mit Domains).
 
 Einzige Ausnahme von „nie absenden“: GET-Suchformulare – das einer Suchmaschine der Persona und
 reine Suchformulare der besuchten Seiten (siehe unten).

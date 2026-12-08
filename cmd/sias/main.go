@@ -76,6 +76,8 @@ Dienst (P1):
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
+  sias korpus [-proben 40]     Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas
+                              (Korpus, Stichproben aus UT1 und hagezi; offline)
   sias klassifikator [-seit DATUM] [-tage 90] [-alle]
                               Abnahme 10.3: Rauschen gegen dein Surfen allein aus der History
                               unterscheidbar? (nur lesend, nur Zahlen)
@@ -175,6 +177,8 @@ func main() {
 		err = cmdUmzug(args)
 	case "klassifikator":
 		err = cmdKlassifikator(args)
+	case "korpus":
+		err = cmdKorpus(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":
