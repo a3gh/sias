@@ -37,6 +37,8 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
+| `sias messung [-tage 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
+| `sias killtest start\|pruefen` | Abnahme 10.4: `start` schaltet sias aus; `pruefen` zeigt, ob seitdem nichts passiert ist (24 h Betriebszeit) |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
@@ -583,6 +585,34 @@ Erweiterung“. Hinweise zum Nachprüfen, sobald genug Sitzungen da sind: Beim R
 Besuche einen Herkunftsbesuch (bei dir ein Viertel), und ein Teil der Navigationen per
 `location.assign` steht als Client-Weiterleitung in der History (ohne Nutzergeste).
 
+## Abnahmen 10.4 und 10.5 (über die Betriebszeit)
+
+Der Rechner ist nachts aus; „24 h“ und „7 Tage“ heißen deshalb Betriebszeit über mehrere Tage
+(Entscheidung 08.12.2026). Einen Netz-Mitschnitt gibt es nicht (ebenfalls entschieden).
+
+**10.5, `sias messung`:** Der Dienst schreibt, solange sias an ist, jede Minute eine Stichprobe nach
+`~/.local/state/reading-helper/messung/` (30 Tage aufbewahrt): ob eine Sitzung läuft, Speicher des
+Daemons, Gesamtspeicher deines Brave (PSS, ohne Test-Instanz), Last, Datenvolumen des Tages und Monats.
+Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
+- **Datenvolumen** je Tag gegen 10 GB, im Monat gegen 200 GB. Der Zähler ist eine Schätzung
+  (Seiten × 3 MB plus Videorate), kein Mitschnitt.
+- **Arbeitsspeicher:** je Sitzung Brave-Spitze minus dem Wert direkt vor Beginn, dazu der Daemon;
+  Median gegen 1,5 GB, Höchstwert gegen 2,5 GB, mindestens 10 Sitzungen. Im Parallelmodus steckt
+  dein eigenes Surfen mit darin – der Wert ist eine Obergrenze: darunter erfüllt, darüber „nicht
+  entscheidbar“.
+- **Ladezeiten** deiner Seiten (≤ +20 %): nicht gemessen; das ginge nur mit zusätzlicher Netzmessung.
+
+**10.4, `sias killtest start | pruefen`:** `start` führt `sias kill` aus und merkt sich Zeitpunkt
+und Zählerstände – **sias bleibt danach aus**, bis 24 h Betriebszeit zusammen sind (laut Bootliste
+des Journals). Das Rausch-Profil währenddessen nicht öffnen. Statt „0 Requests im Mitschnitt“ prüft
+`pruefen` rückwirkend die Spuren im Gerät: keine Besuche in der History der Rausch-Profile, keine
+Schreibzugriffe von Brave in ihren Profilordnern (Brave schreibt dort nur, solange ein Profil
+geladen ist – nach Sitzungsende noch bis etwa 10 min, deshalb zählen erst Zugriffe ab 15 min nach
+dem Kill), Profil nicht als zuletzt aktiv vermerkt, Datenvolumen-Zähler unverändert, kein Lauf des
+Daemons im Journal (Starts beim Anmelden, die sofort „ausgeschaltet – beendet“ melden, sind
+erwartet), gerade kein Prozess von sias. Reihenfolge: erst 10.5 und 10.3 Daten sammeln lassen
+(1–2 Wochen), dann den Kill-Test.
+
 ## Aufbau
 
 ```
@@ -601,6 +631,7 @@ internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
 internal/service/    systemd-User-Dienst
 internal/klassif/    Geräte-Klassifikator (Abnahme 10.3)
+internal/messung/    Stichproben im Betrieb, Auswertung Abnahme 10.5
 internal/guard/      Ressourcen-Wächter (Videocall, Vollbild, Last, Akku)
 internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
 internal/xvfb/       unsichtbares X-Display

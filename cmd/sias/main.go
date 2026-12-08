@@ -76,6 +76,10 @@ Dienst (P1):
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
+  sias messung [-tage 30]     Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des
+                              Dienstes (7 Betriebstage)
+  sias killtest start|pruefen Abnahme 10.4: sias kill, dann über 24 h Betriebszeit prüfen, dass
+                              nichts mehr passiert (start schaltet sias aus!)
   sias korpus [-proben 40]     Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas
                               (Korpus, Stichproben aus UT1 und hagezi; offline)
   sias klassifikator [-seit DATUM] [-tage 90] [-alle]
@@ -179,6 +183,10 @@ func main() {
 		err = cmdKlassifikator(args)
 	case "korpus":
 		err = cmdKorpus(args)
+	case "messung":
+		err = cmdMessung(args)
+	case "killtest":
+		err = cmdKilltest(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":

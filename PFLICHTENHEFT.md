@@ -405,10 +405,10 @@ Die Erweiterung für S2 ist zwangsläufig JavaScript/TypeScript (Manifest V3).
 ## 10. Abnahmekriterien
 
 1. **Fingerprint:** JA4, HTTP/2-Fingerprint, Header-Reihenfolge identisch zu deinem Brave.
-2. **Netz-Klassifikator:** Mitschnitt echter + synthetischer Traffic, Klassifikator auf Fluss-Merkmalen → **ROC-AUC ≤ 0,6** auf Sitzungsebene (0,5 = Raten).
+2. **Netz-Klassifikator** (**entfällt, Entscheidung 08.12.2026:** kein Mitschnitt des Netzverkehrs)**:** Mitschnitt echter + synthetischer Traffic, Klassifikator auf Fluss-Merkmalen → **ROC-AUC ≤ 0,6** auf Sitzungsebene (0,5 = Raten).
 3. **Geräte-Klassifikator (G3, S2):** Gleicher Test auf dem, was ein Nutzer-Trojaner sieht (History, Prozesse, Sockets).
-4. **Kill-Switch:** Nach `sias kill` 0 Requests im Mitschnitt über 24 h; kein Prozess übrig.
-5. **Bandbreite/RAM:** Grenzen aus 7.1/7.2 über 7 Tage eingehalten; Ladezeit-Verschlechterung ≤ 20 %.
+4. **Kill-Switch:** Nach `sias kill` 0 Requests ~~im Mitschnitt~~ über 24 h; kein Prozess übrig. **Entscheidung 08.12.2026:** 24 h Betriebszeit über mehrere Tage (Rechner nachts aus); kein Netz-Mitschnitt – stattdessen keine Besuche und keine Schreibzugriffe in den Rausch-Profilen, kein Lauf des Daemons (`sias killtest`).
+5. **Bandbreite/RAM:** Grenzen aus 7.1/7.2 über 7 Tage eingehalten; Ladezeit-Verschlechterung ≤ 20 %. **Entscheidung 08.12.2026:** 7 Betriebstage; Datenvolumen aus dem Zähler des Daemons, Speicher aus Stichproben (`sias messung`); Ladezeit nicht gemessen (keine Netzmessung).
 6. **Safety:** Testkorpus gesperrter Kategorien → 0 Aufrufe.
 7. **Bot-Erkennung:** Captcha-Rate nicht höher als bei dir.
 

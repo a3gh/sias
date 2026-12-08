@@ -16,6 +16,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"sias/internal/activity"
@@ -27,6 +28,7 @@ import (
 	"sias/internal/discover"
 	"sias/internal/drive"
 	"sias/internal/guard"
+	"sias/internal/messung"
 	"sias/internal/netwatch"
 	"sias/internal/persona"
 	"sias/internal/safety"
@@ -61,7 +63,11 @@ func StatusFile() (string, error) {
 	return filepath.Join(d, "daemon.json"), nil
 }
 
+// aktuellePhase: zuletzt geschriebene Phase, für die Stichproben (Abnahme 10.5).
+var aktuellePhase atomic.Value
+
 func writeStatus(phase string, since time.Time) {
+	aktuellePhase.Store(phase)
 	p, err := StatusFile()
 	if err != nil {
 		return
@@ -302,6 +308,8 @@ func Run(ctx context.Context, c Config) error {
 	}
 
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
+	// Stichproben für Abnahme 10.5 (Datenvolumen, Speicher) – nur lokal, kein Netzverkehr.
+	go messung.Sammeln(ctx, sd, func() bool { v, _ := aktuellePhase.Load().(string); return v == "Sitzung" })
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	logf("gestartet (Modus %s)", st.ModeAt(time.Now()))

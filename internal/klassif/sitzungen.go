@@ -280,3 +280,13 @@ func ProfilSitzungen(profileDir string, since time.Time, minBesuche int) ([]Sitz
 	}
 	return Sitzungen(bs, minBesuche), fremd, nil
 }
+
+// BesucheSeit zählt alle Besuche eines Profils seit t (Abnahme 10.4: nach dem Kill darf keiner
+// dazukommen).
+func BesucheSeit(profileDir string, t time.Time) (int, error) {
+	n := 0
+	err := calibrate.WithHistory(profileDir, func(db *sql.DB) error {
+		return db.QueryRow(`SELECT count(*) FROM visits WHERE visit_time >= ?`, t.UnixMicro()+chromeToUnixUS).Scan(&n)
+	})
+	return n, err
+}
