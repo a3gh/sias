@@ -20,9 +20,6 @@ func BrowserDir() (string, error) {
 	return b, os.MkdirAll(b, 0o700)
 }
 
-// ServiceName ist der systemd-User-Service des Daemons.
-const ServiceName = "sias.service"
-
 // Kill schaltet sias dauerhaft aus und beendet alles, was sias gestartet hat.
 // Rückgabe: Anzahl beendeter Prozesse.
 func Kill() (int, error) {
@@ -38,7 +35,9 @@ func Kill() (int, error) {
 	}
 
 	// Daemon stoppen (falls installiert). systemd beendet die ganze cgroup.
-	_ = exec.Command("systemctl", "--user", "stop", ServiceName).Run()
+	// Beide Namen: Kill muss auch mitten im Umzug alles treffen.
+	_ = exec.Command("systemctl", "--user", "stop", OldName+".service").Run()
+	_ = exec.Command("systemctl", "--user", "stop", NewName+".service").Run()
 
 	// Alle Prozesse, deren Kommandozeile auf ein sias-eigenes Browser-Verzeichnis zeigt
 	// (S1-Testinstanzen), sowie laufende sias-Daemons beenden.
@@ -89,5 +88,6 @@ func isDaemon(cmdline []byte) bool {
 		return false
 	}
 	cmd := string(parts[1])
-	return filepath.Base(string(parts[0])) == "sias" && (cmd == "run" || cmd == "drive")
+	base := filepath.Base(string(parts[0]))
+	return (base == OldName || base == NewName) && (cmd == "run" || cmd == "drive")
 }

@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sias/internal/state"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -37,12 +38,8 @@ const ExtensionID = "encejepfeoefekmmfcnpcaejjlhemdnb"
 
 // SocketPath liegt im flüchtigen Laufzeitverzeichnis des Nutzers.
 func SocketPath() (string, error) {
-	rt := os.Getenv("XDG_RUNTIME_DIR")
-	if rt == "" {
-		return "", errors.New("XDG_RUNTIME_DIR nicht gesetzt")
-	}
-	d := filepath.Join(rt, "sias")
-	if err := os.MkdirAll(d, 0o700); err != nil {
+	d, err := state.RuntimeDir() // Daemon und Native-Messaging-Host ermitteln denselben Namen
+	if err != nil {
 		return "", err
 	}
 	return filepath.Join(d, "bridge.sock"), nil
@@ -127,7 +124,12 @@ func Install(braveDataDir, exe string) (string, error) {
 	}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	p := filepath.Join(d, HostName+".json")
-	return p, os.WriteFile(p, b, 0o644)
+	// Atomar: Brave liest die Datei bei jedem Start des Hosts.
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return p, err
+	}
+	return p, os.Rename(tmp, p)
 }
 
 // ---------- Daemon-Seite ----------

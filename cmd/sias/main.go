@@ -76,6 +76,9 @@ Dienst (P1):
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
+  sias umzug [-ausfuehren] [-zurueck]
+                              auf neutrale Namen (reading-helper) umziehen bzw. aktualisieren;
+                              ohne -ausfuehren nur Probelauf
   sias virt setup|remove      virtuellen Monitor für Rausch-Fenster anlegen/entfernen
   sias captchas [-tage 30]     Captcha-Rate des Rauschens gegen deine (Abnahme 10.7)
   sias testinstanz [einrichten] eigenes Brave für Testsitzungen (drive -testinstanz)
@@ -154,6 +157,8 @@ func main() {
 		err = cmdTestinstanz(args)
 	case "spuren":
 		err = cmdSpuren()
+	case "umzug":
+		err = cmdUmzug(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":
@@ -1308,13 +1313,22 @@ func cmdService(args []string) error {
 		if _, err := persona.LoadDir(dir); err != nil {
 			return err
 		}
-		p, err := service.Install(exe, dir, *id)
+		unitExe, unitDir, unitID := exe, dir, *id
+		if state.Moved() {
+			// Nach dem Umzug: installiertes Programm, Personas aus dem Datenordner, Persona aus
+			// dem Zustand (sias persona …) – nichts davon in Kommandozeile oder Umgebung.
+			if unitExe, err = state.ProgramPath(); err != nil {
+				return err
+			}
+			unitDir, unitID = "", ""
+		}
+		p, err := service.Install(unitExe, unitDir, unitID)
 		if err != nil {
 			return err
 		}
 		fmt.Println("Dienst eingerichtet:", p)
 		fmt.Printf("\nFür den Start beim Anmelden diese Zeile in %s eintragen:\n\n", i3Config())
-		fmt.Printf("  exec --no-startup-id %s\n\n", service.StartCmd)
+		fmt.Printf("  exec --no-startup-id %s\n\n", service.StartCmd())
 		fmt.Println("Die i3-Bar muss auf die echten Ausgänge beschränkt sein (output/tray_output im bar-Block, siehe README).")
 		fmt.Println("Jetzt starten: sias enable (der Dienst beendet sich von selbst, solange sias AUS ist).")
 		return nil

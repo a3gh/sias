@@ -41,6 +41,12 @@ func cmdSpuren() error {
 			continue
 		}
 		cl := strings.ReplaceAll(strings.TrimRight(string(raw), "\x00"), "\x00", " ")
+		// Umgebung: SIAS_*-Variablen sähe jedes Programm mit Nutzerrechten.
+		if env, err := os.ReadFile(filepath.Join("/proc", e.Name(), "environ")); err == nil && strings.Contains(string(env), "SIAS_") {
+			comm, _ := os.ReadFile(filepath.Join("/proc", e.Name(), "comm"))
+			procs++
+			bad("Prozess %s mit SIAS_*-Variable in der Umgebung", strings.TrimSpace(string(comm)))
+		}
 		comm, _ := os.ReadFile(filepath.Join("/proc", e.Name(), "comm"))
 		c := strings.TrimSpace(string(comm))
 		switch {
@@ -65,7 +71,11 @@ func cmdSpuren() error {
 		}
 	}
 	if sd, err := state.Dir(); err == nil {
-		bad("Zustand: %s", sd)
+		if tell(sd) {
+			bad("Zustand: %s", sd)
+		} else {
+			ok("Zustand: %s", sd)
+		}
 	}
 	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" {
 		if _, err := os.Stat(filepath.Join(rt, "sias")); err == nil {
@@ -116,7 +126,7 @@ func cmdSpuren() error {
 	}
 
 	fmt.Println("Protokolle")
-	if out, err := exec.Command("journalctl", "--user", "-u", "sias", "--no-pager", "-o", "cat").Output(); err == nil {
+	if out, err := exec.Command("journalctl", "--user", "-u", state.ServiceUnit(), "--no-pager", "-o", "cat").Output(); err == nil {
 		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 		n, s := 0, 0
 		for _, l := range lines {

@@ -24,25 +24,36 @@ func UnitPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cfg, "systemd", "user", state.ServiceName), nil
+	return filepath.Join(cfg, "systemd", "user", state.ServiceUnit()), nil
 }
 
 // Unit erzeugt die Unit-Datei.
+//
+// Nach dem Umzug (P3) ohne Persona und ohne SIAS_PERSONAS: Kommandozeile und Umgebung des
+// Prozesses sieht jedes Programm mit Nutzerrechten; die Persona steht im Zustand, die Personas im
+// Datenordner.
 func Unit(exe, personaDir, personaID string) string {
 	q := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"` }
+	start := q(exe) + " run"
+	if personaID != "" {
+		start += " -persona " + personaID
+	}
+	env := ""
+	if personaDir != "" {
+		env = fmt.Sprintf("Environment=\"SIAS_PERSONAS=%s\"\n", personaDir)
+	}
 	return fmt.Sprintf(`[Unit]
 Description=Reading helper
 After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%s run -persona %s
-Environment="SIAS_PERSONAS=%s"
-Restart=no
+ExecStart=%s
+%sRestart=no
 KillMode=control-group
 TimeoutStopSec=10
 Nice=10
-`, q(exe), personaID, personaDir)
+`, start, env)
 }
 
 // Install schreibt die Unit und lädt systemd neu. Rückgabe: Pfad der Unit.
@@ -67,7 +78,7 @@ func Install(exe, personaDir, personaID string) (string, error) {
 
 // Uninstall stoppt den Dienst und entfernt die Unit.
 func Uninstall() error {
-	_ = exec.Command("systemctl", "--user", "stop", state.ServiceName).Run()
+	_ = exec.Command("systemctl", "--user", "stop", state.ServiceUnit()).Run()
 	p, err := UnitPath()
 	if err != nil {
 		return err
@@ -90,7 +101,7 @@ func Installed() bool {
 
 // Start startet den Dienst (bei sias enable).
 func Start() error {
-	out, err := exec.Command("systemctl", "--user", "start", state.ServiceName).CombinedOutput()
+	out, err := exec.Command("systemctl", "--user", "start", state.ServiceUnit()).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("systemctl start: %v: %s", err, bytes.TrimSpace(out))
 	}
@@ -99,9 +110,11 @@ func Start() error {
 
 // Active meldet den systemd-Zustand (active, inactive, failed …).
 func Active() string {
-	out, _ := exec.Command("systemctl", "--user", "is-active", state.ServiceName).Output()
+	out, _ := exec.Command("systemctl", "--user", "is-active", state.ServiceUnit()).Output()
 	return strings.TrimSpace(string(out))
 }
 
 // StartCmd übergibt DISPLAY/XAUTHORITY an systemd und startet den Dienst (beim Anmelden aus i3).
-const StartCmd = `systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service`
+func StartCmd() string {
+	return "systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start " + state.ServiceUnit()
+}

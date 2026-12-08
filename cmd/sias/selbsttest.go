@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"sias/extension"
 	"sort"
 	"strings"
 	"time"
@@ -129,6 +130,16 @@ func cmdSelbsttest() error {
 			bad("Native-Messaging-Host zeigt auf %s, das fehlt – sias bridge install", m.Path)
 		} else {
 			ok("Native-Messaging-Host → %s", m.Path)
+		}
+	}
+
+	if state.Moved() {
+		if d, err := state.DataDir(); err == nil {
+			if extension.Matches(filepath.Join(d, "extension")) {
+				ok("Erweiterung in %s passt zum Programm", filepath.Join(d, "extension"))
+			} else {
+				bad("Erweiterung in %s veraltet – sias umzug -ausfuehren", filepath.Join(d, "extension"))
+			}
 		}
 	}
 

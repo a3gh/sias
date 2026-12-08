@@ -37,6 +37,7 @@ go test ./...
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
+| `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
@@ -94,7 +95,7 @@ Voraussetzungen: `sias calibrate` (Zeitmodell), Rausch-Profil „Freizeit“ mit
 i3-Regel für Rausch-Fenster, virtueller Monitor.
 
 ```sh
-sias service install                 # Unit nach ~/.config/systemd/user/sias.service
+sias service install                 # Unit nach ~/.config/systemd/user/sias.service (nach dem Umzug reading-helper.service)
 sias plan                            # Vorschau des Zeitplans aus deiner Kalibrierung
 sias enable                          # einschalten, Dienst startet
 sias kill                            # alles aus, kein Neustart bis 'sias enable'
@@ -512,9 +513,21 @@ Kennung bleiben in der History, bis sie verblassen.
 (`…/Projects/sias/bin/sias`, auch in der Kommandozeile des Native-Messaging-Hosts, solange eine
 Sitzung läuft), Zustand `~/.local/state/sias`, Laufzeitordner `/run/user/<uid>/sias`, Dienstname
 `sias.service` (und damit das Journal), Pfad der entpackten Erweiterung in den Profil-Einstellungen,
-der Quelltext selbst, Kommentare in deiner i3-Konfiguration und deine Shell-Historie. Ein Umzug auf
-einen neutralen Namen braucht Handgriffe von dir (Erweiterung neu laden, Dienst neu einrichten) und
-ist noch nicht gemacht.
+der Quelltext selbst, Kommentare in deiner i3-Konfiguration und deine Shell-Historie.
+
+**Umzug auf neutrale Namen** (`sias umzug`, ohne `-ausfuehren` nur Probelauf): Programm nach
+`~/.local/lib/reading-helper/reading-helper`, Erweiterung (ins Programm eingebettet) und Personas
+nach `~/.local/share/reading-helper/`, Zustand nach `~/.local/state/reading-helper` (verschoben,
+mit Markierung `.installiert`), Laufzeitordner `/run/user/<uid>/reading-helper`, Native-Messaging-Host
+auf das neue Programm, Dienst `reading-helper.service` ohne Persona in der Kommandozeile und ohne
+`SIAS_PERSONAS` in der Umgebung (die Persona kommt aus dem Zustand, `sias persona …`). Der Befehl
+verweigert, solange der Dienst, ein Daemon, ein Native-Messaging-Host oder die Test-Instanz läuft,
+und ruft `systemctl` nie auf. Danach machst du selbst: alte Unit `sias.service` entfernen und
+`systemctl --user daemon-reload`, in jedem Rausch-Profil die Erweiterung aus
+`~/.local/share/reading-helper/extension` neu laden, die Startzeile in der i3-Konfiguration auf
+`reading-helper.service` ändern. Nach jedem neuen Build aktualisiert ein weiteres
+`sias umzug -ausfuehren` Programm, Erweiterung und Personas (`sias selbsttest` meldet eine veraltete
+Erweiterung). `sias kill` trifft beide Namen. Rückgängig: `sias umzug -zurueck -ausfuehren`.
 
 ## Aufbau
 

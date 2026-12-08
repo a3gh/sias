@@ -30,17 +30,13 @@ type State struct {
 	ChangedAt  time.Time `json:"changed_at"`
 }
 
-// Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/sias bzw. ~/.local/state/sias).
+// Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/<Name()> bzw. ~/.local/state/<Name()>).
 func Dir() (string, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := StateBase()
+	if err != nil {
+		return "", err
 	}
-	d := filepath.Join(base, "sias")
+	d := filepath.Join(base, Name())
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", err
 	}
@@ -123,13 +119,13 @@ func (s State) ModeAt(now time.Time) string {
 	return s.Mode
 }
 
-// RuntimeDir liefert $XDG_RUNTIME_DIR/sias (flüchtig, nur im RAM).
+// RuntimeDir liefert $XDG_RUNTIME_DIR/<Name()> (flüchtig, nur im RAM).
 func RuntimeDir() (string, error) {
 	rt := os.Getenv("XDG_RUNTIME_DIR")
 	if rt == "" {
 		return "", errors.New("XDG_RUNTIME_DIR nicht gesetzt")
 	}
-	d := filepath.Join(rt, "sias")
+	d := filepath.Join(rt, Name())
 	return d, os.MkdirAll(d, 0o700)
 }
 

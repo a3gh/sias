@@ -6,6 +6,8 @@ import (
 	"hash/fnv"
 	"os"
 	"path/filepath"
+	"sias/extension"
+	"strings"
 	"syscall"
 	"time"
 
@@ -32,7 +34,7 @@ func testDataDir() (string, error) {
 
 func testExtDir(dd string) string { return dd + "-extension" }
 
-// syncTestExtension kopiert extension/ (Arbeitsverzeichnis) in die Kopie der Test-Instanz. Die
+// syncTestExtension kopiert extension/ (Arbeitsverzeichnis, sonst eingebettet) in die Kopie der Test-Instanz. Die
 // Kopie bekommt eine eigene Versionsnummer aus dem Inhalt: Bei gleicher Version hält Brave am
 // alten Service Worker fest.
 func syncTestExtension(dd string) error {
@@ -40,22 +42,28 @@ func syncTestExtension(dd string) error {
 	if err := os.MkdirAll(dst, 0o700); err != nil {
 		return err
 	}
-	es, err := os.ReadDir("extension")
+	// Arbeitsverzeichnis mit extension/ (Entwicklung, Diagnose-Builds), sonst die eingebettete.
+	files, names, err := extension.Files()
 	if err != nil {
-		return fmt.Errorf("Ordner extension/ nicht gefunden – im sias-Verzeichnis aufrufen (%w)", err)
+		return err
 	}
-	files := map[string][]byte{}
+	if es, err := os.ReadDir("extension"); err == nil {
+		files, names = map[string][]byte{}, nil
+		for _, e := range es {
+			if e.IsDir() || strings.HasSuffix(e.Name(), ".go") {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join("extension", e.Name()))
+			if err != nil {
+				return err
+			}
+			files[e.Name()] = b
+			names = append(names, e.Name())
+		}
+	}
 	h := fnv.New32a()
-	for _, e := range es {
-		if e.IsDir() {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join("extension", e.Name()))
-		if err != nil {
-			return err
-		}
-		files[e.Name()] = b
-		h.Write(b)
+	for _, n := range names {
+		h.Write(files[n])
 	}
 	var man map[string]any
 	if err := json.Unmarshal(files["manifest.json"], &man); err != nil {

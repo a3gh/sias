@@ -262,6 +262,15 @@ func DirFromEnv() string {
 	if d := os.Getenv("SIAS_PERSONAS"); d != "" {
 		return d
 	}
+	// Im Repo (Entwicklung) die Personas des Arbeitsverzeichnisses; der Dienst läuft im
+	// Home-Verzeichnis und liest nach dem Umzug die installierten – ohne SIAS_*-Variable, die ein
+	// Programm mit Nutzerrechten in /proc/<pid>/environ sähe (P3).
+	if fi, err := os.Stat("personas"); err == nil && fi.IsDir() {
+		return "personas"
+	}
+	if d, err := state.DataDir(); err == nil {
+		return filepath.Join(d, "personas")
+	}
 	return "personas"
 }
 
