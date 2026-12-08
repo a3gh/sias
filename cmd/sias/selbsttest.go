@@ -107,15 +107,25 @@ func cmdSelbsttest() error {
 
 	fmt.Println("Programm")
 	head := ""
-	if out, err := exec.Command("git", "-C", filepath.Dir(dir), "rev-parse", "HEAD").Output(); err == nil {
-		head = strings.TrimSpace(string(out))
+	// Quellstand nur aus dem sias-Repo – nach dem Umzug liegen die Personas außerhalb, und ein
+	// Git-Repo darüber (etwa das Home-Verzeichnis) hätte einen fremden Stand.
+	if out, err := exec.Command("git", "-C", filepath.Dir(dir), "rev-parse", "--show-toplevel", "HEAD").Output(); err == nil {
+		if ls := strings.Fields(string(out)); len(ls) == 2 {
+			if fi, err := os.Stat(filepath.Join(ls[0], "cmd", "sias")); err == nil && fi.IsDir() {
+				head = ls[1]
+			}
+		}
+	}
+	rebuild := func(exe string) string { return "go build -o " + exe + " ./cmd/sias, dann Dienst neu starten" }
+	if state.Moved() {
+		rebuild = func(string) string { return "go build -o bin/sias ./cmd/sias && bin/sias umzug -ausfuehren, dann Dienst neu starten" }
 	}
 	if exe, err := serviceExe(); err != nil {
 		bad("Dienst nicht eingerichtet: sias service install")
 	} else if rev, err := binaryRev(exe); err != nil {
-		bad("Dienst-Programm %s ist veraltet (Stand nicht lesbar) – go build -o %s ./cmd/sias, dann Dienst neu starten", exe, exe)
+		bad("Dienst-Programm %s ist veraltet (Stand nicht lesbar) – %s", exe, rebuild(exe))
 	} else if head != "" && rev != head {
-		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – go build -o %s ./cmd/sias, dann Dienst neu starten", rev[:7], head[:7], exe)
+		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – %s", rev[:7], head[:7], rebuild(exe))
 	} else {
 		ok("Dienst-Programm %s auf Stand %s", exe, rev[:7])
 	}
