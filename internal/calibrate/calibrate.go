@@ -19,7 +19,8 @@ import (
 type Visit struct {
 	Time       time.Time
 	Duration   time.Duration
-	Transition int // Kern-Übergangstyp (transition & 0xFF)
+	Transition int  // Kern-Übergangstyp (transition & 0xFF)
+	Opener     bool // in einem neuen Tab geöffnet (opener_visit gesetzt)
 }
 
 // Chromium-Übergangstypen (Kern).
@@ -58,6 +59,9 @@ type Stats struct {
 	VerweildauerSek     Quantile           `json:"verweildauer_sek"`
 	AbstandInSitzungSek Quantile           `json:"abstand_in_sitzung_sek"`
 	Uebergaenge         map[string]float64 `json:"uebergaenge"` // Anteil link/getippt/lesezeichen/suche/...
+	// NeuerTab: Anteil der Link-Besuche, die in einem neuen Tab geöffnet wurden (P4: beim
+	// Rauschen fehlten neue Tabs – 38 % der Links ohne Herkunft und ohne Opener, bei dir 4 %).
+	NeuerTab float64 `json:"links_neuer_tab"`
 }
 
 // Quantile fasst eine Verteilung zusammen.
@@ -84,21 +88,21 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 	var out []Visit
 	err := withHistory(profileDir, func(db *sql.DB) error {
 		// Nur die Tabelle visits — keine URLs, keine Titel.
-		rows, err := db.Query(`SELECT visit_time, visit_duration, transition FROM visits WHERE visit_time >= ? ORDER BY visit_time`, toChrome(since))
+		rows, err := db.Query(`SELECT visit_time, visit_duration, transition, opener_visit FROM visits WHERE visit_time >= ? ORDER BY visit_time`, toChrome(since))
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var t, d, tr int64
-			if err := rows.Scan(&t, &d, &tr); err != nil {
+			var t, d, tr, op int64
+			if err := rows.Scan(&t, &d, &tr, &op); err != nil {
 				return err
 			}
 			u := uint32(tr)
 			if !keepVisit(u) {
 				continue
 			}
-			out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF)})
+			out = append(out, Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Opener: op != 0})
 		}
 		return rows.Err()
 	})
@@ -239,8 +243,18 @@ func Compute(vs []Visit) Stats {
 	st.VerweildauerSek = quantile(verweil)
 	st.AbstandInSitzungSek = quantile(abstand)
 
+	links, neu := 0, 0
 	for _, v := range vs {
 		st.Uebergaenge[transitionName(v.Transition)]++
+		if v.Transition == tLink {
+			links++
+			if v.Opener {
+				neu++
+			}
+		}
+	}
+	if links > 0 {
+		st.NeuerTab = float64(neu) / float64(links)
 	}
 	for k := range st.Uebergaenge {
 		st.Uebergaenge[k] /= float64(len(vs))

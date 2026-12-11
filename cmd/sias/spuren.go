@@ -199,6 +199,26 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 				}
 			}
 		}
+		// Popup-Erlaubnis von clickNew (neuer Tab wie Strg+Klick) gilt nur Sekunden; bleibt sie
+		// stehen (Absturz mitten im Klick), sähe man sie in den Einstellungen des Profils.
+		if b, err := os.ReadFile(filepath.Join(dir, "Preferences")); err == nil {
+			var m struct {
+				Profile struct {
+					ContentSettings struct {
+						Exceptions struct {
+							Popups map[string]json.RawMessage `json:"popups"`
+						} `json:"exceptions"`
+					} `json:"content_settings"`
+				} `json:"profile"`
+			}
+			if json.Unmarshal(b, &m) == nil {
+				if n := len(m.Profile.ContentSettings.Exceptions.Popups); n > 0 {
+					bad("Profil „%s“: %d Popup-Ausnahme(n) in den Einstellungen", pr.Name, n)
+				} else {
+					ok("Profil „%s“: keine Popup-Ausnahmen", pr.Name)
+				}
+			}
+		}
 		_ = calibrate.WithHistory(dir, func(db *sql.DB) error {
 			var n, ext, api int
 			_ = db.QueryRow(`select count(*) from visits`).Scan(&n)

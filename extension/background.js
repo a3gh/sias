@@ -199,6 +199,101 @@ async function clearGuards() {
   } catch (_) {}
 }
 
+// --- Neuer Tab wie Strg+Klick (P4) ---
+// Eine Erweiterung kann ohne Nutzergeste keinen Tab öffnen, der in der History wie ein Klick in
+// einen neuen Tab aussieht (Opener, Referrer): chrome.tabs.create/update tragen die Kennung „von
+// einer Erweiterung“, window.open und target=_blank blockiert der Popup-Blocker. Deshalb erlaubt
+// clickNew Popups für genau die aktuelle Seite für höchstens 3 s und klickt den Link mit
+// target=_blank. Solange gilt die Positivliste für das ganze Rausch-Profil, nicht nur für den
+// Tab – auch für Popups, die die Seite im selben Moment selbst öffnet.
+let expectNew = null;
+async function globalGuard(allow) {
+  const rules = await chrome.declarativeNetRequest.getSessionRules();
+  const next = rules.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+  await chrome.declarativeNetRequest.updateSessionRules({
+    addRules: [
+      { id: next, priority: 1, action: { type: "block" }, condition: { resourceTypes: ["main_frame"] } },
+      { id: next + 1, priority: 2, action: { type: "allow" }, condition: { resourceTypes: ["main_frame"], requestDomains: allow } },
+    ],
+  });
+  return [next, next + 1];
+}
+function pageClickNew(href, create) {
+  let a;
+  if (create) {
+    a = document.createElement("a");
+    a.href = href;
+    a.style.cssText = "position:absolute;left:-9999px";
+    document.body.appendChild(a);
+  } else {
+    const deepLinks = (root, acc = [], depth = 0) => {
+      acc.push(...root.querySelectorAll("a[href]"));
+      if (depth < 8) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) deepLinks(e.shadowRoot, acc, depth + 1);
+      return acc;
+    };
+    const all = deepLinks(document).filter((x) => x.href === href);
+    const shown = (x) => { const r = x.getBoundingClientRect(); return r.width >= 2 && r.height >= 2; };
+    a = all.find(shown) || all[0];
+    if (!a) return false;
+    a.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  // Strg+Klick wie ein Mensch, der einen Link im neuen Tab öffnet: Nur so leitet der Browser den
+  // Link selbst in einen neuen Tab um und trägt in der History den Opener ein. target=_blank
+  // oder window.open legt die Seite ein Popup an – ohne Opener (Test 11.12.2026).
+  // Den selbst angelegten Link (Einstieg, Suche) sieht die Seite nicht: Spiele und Single-Page-Apps
+  // fangen Klicks auf Dokumentebene ab (11.12.2026: diep.io, lichess.org).
+  const ev = new MouseEvent("click", { bubbles: !create, cancelable: true, view: window, ctrlKey: true, button: 0 });
+  setTimeout(() => { a.dispatchEvent(ev); if (create) a.remove(); }, create ? 50 : 400 + Math.random() * 600);
+  return true;
+}
+async function clickNew(tabId, href, create) {
+  const src = await chrome.tabs.get(tabId);
+  const wid = src.windowId;
+  if (!owned.has(wid) || !isOwnTab(wid, tabId)) throw new Error("Tab gehört nicht sias");
+  const allow = allowOf.get(wid);
+  if (!allow) throw new Error("keine Positivliste für dieses Fenster");
+  if (!chrome.contentSettings) throw new Error("contentSettings fehlt");
+  const u = new URL(src.url);
+  if (!/^https?:$/.test(u.protocol)) throw new Error("keine Webseite");
+  const pattern = u.protocol + "//" + u.hostname + "/*";
+  // Normalisiert vergleichen: „https://host“ und „https://host/“ sind dieselbe Adresse
+  // (11.12.2026: der richtige Tab wurde als fremdes Popup geschlossen).
+  const strip = (x) => { try { return new URL(x).href.split("#")[0]; } catch (_) { return (x || "").split("#")[0]; } };
+  const ruleIds = await globalGuard(allow);
+  let got = null;
+  const done = new Promise((resolve) => {
+    expectNew = {
+      src: tabId, wid,
+      onTab: async (t) => {
+        const tu = t.pendingUrl || t.url || "";
+        if (!got && t.windowId === wid && (tu === "" || tu === "about:blank" || strip(tu) === strip(href))) {
+          got = t;
+          ownTab(wid, t.id);
+          rememberOwned();
+          await setGuard(t.id, allow);
+          resolve();
+        } else {
+          try { await chrome.tabs.remove(t.id); } catch (_) {}
+        }
+      },
+    };
+    setTimeout(resolve, 3000);
+  });
+  try {
+    await chrome.contentSettings.popups.set({ primaryPattern: pattern, setting: "allow" });
+    const ok = await inPage(tabId, pageClickNew, [href, !!create]);
+    if (ok) await done;
+  } finally {
+    expectNew = null;
+    try { await chrome.contentSettings.popups.clear({}); } catch (_) {}
+    try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ruleIds }); } catch (_) {}
+  }
+  if (got) {
+    try { await chrome.tabs.update(got.id, { muted: true }); } catch (_) {}
+  }
+  return got ? got.id : null;
+}
+
 // Schutz 1: Alte Park-Fenster (versteckt durch die i3-Regel, z. B. von Brave wiederhergestellt).
 // Öffnet der Nutzer das Profil, werden sie durch ein normales, sichtbares Fenster ersetzt.
 // Startet gerade sias (es gibt eine frische Park-Seite), werden sie nur still geschlossen –
@@ -225,6 +320,12 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   // die Park-Seite diesem Profil zuordnen kann.
   if (isPark(tab.pendingUrl || tab.url)) { if (port) sendHello(); else connect(); }
   const wid = tab.windowId;
+  // Erwarteter neuer Tab aus clickNew (Link mit target=_blank): übernehmen; andere Tabs, die die
+  // Seite im selben Moment öffnet (Werbe-Popups), sofort schließen.
+  if (expectNew && (tab.openerTabId === expectNew.src || wid === expectNew.wid)) {
+    expectNew.onTab(tab);
+    return;
+  }
   if (!owned.has(wid) || isOwnTab(wid, tab.id)) return;
   // Eigener Hintergrund-Tab, der gerade entsteht (onCreated kommt vor dem Ergebnis von
   // chrome.tabs.create): nur leere Seiten, die Zieladresse setzt openBg erst nach der Regel.
@@ -275,7 +376,14 @@ chrome.windows.onRemoved.addListener((id) => {
 });
 chrome.tabs.onRemoved.addListener((tid, info) => {
   const set = ownedTabs.get(info.windowId);
-  if (set && set.delete(tid)) { clearGuard(tid); rememberOwned(); }
+  if (set && set.delete(tid)) { clearGuard(tid); rememberOwned(); send({ event: "tabGone", tabId: tid, windowClosing: info.isWindowClosing }); }
+});
+// Brave tauscht den Inhalt eines Tabs manchmal aus (Vorladen) – dann ändert sich die Tab-ID.
+chrome.tabs.onReplaced.addListener((added, removed) => {
+  for (const [wid, set] of ownedTabs) {
+    if (set.delete(removed)) { set.add(added); clearGuard(removed); const a = allowOf.get(wid); if (a) setGuard(added, a); rememberOwned(); }
+  }
+  send({ event: "tabReplaced", added, removed });
 });
 
 function waitComplete(tabId, timeoutMs) {
@@ -632,6 +740,12 @@ async function onCommand(msg) {
         await chrome.tabs.update(t.id, { muted: true });
         await go(t.id, msg.url);
         return reply({ tabId: t.id });
+      }
+      case "clickNew": {
+        const id = await clickNew(msg.tabId, msg.href, msg.create);
+        let info = {};
+        if (id != null) { try { const t = await chrome.tabs.get(id); info = { windowId: t.windowId, srcWindow: (await chrome.tabs.get(msg.tabId)).windowId, url: t.pendingUrl || t.url || "" }; } catch (e) { info = { gone: String(e) }; } }
+        return reply({ tabId: id, info });
       }
       case "switchTab": {
         const t = await chrome.tabs.get(msg.tabId);

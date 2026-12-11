@@ -87,10 +87,18 @@ type Mix struct {
 	// Omnibox: Anteil der Suchen über die Adressleiste (Ergebnisseite direkt, ohne Tippen im
 	// Suchfeld der Seite und damit ohne Vorschlags-Anfragen); der Rest tippt im Seitenformular.
 	Omnibox float64
+	// NeuerTab: Anteil der Links auf derselben Seite, die in einem neuen Tab geöffnet werden;
+	// Links auf andere Seiten fast immer (crossSiteNewTab), Einstiege und Suchen ebenso.
+	NeuerTab float64
 }
 
 // DefaultMix gilt ohne Kalibrierung.
-var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5}
+var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5, NeuerTab: 0.6}
+
+// Ein Seitenwechsel im selben Tab steht ohne Herkunft in der History (Brave kürzt den Referrer
+// auf fremde Seiten): beim Rauschen 38 % der Links, bei dir 4 % (08.12.2026). Menschen öffnen
+// andere Seiten in neuen Tabs.
+const crossSiteNewTab = 0.95
 
 // MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
 // (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
@@ -105,6 +113,9 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, 0.1, 0.9)
 	}
+	if st.NeuerTab > 0 {
+		m.NeuerTab = clamp(st.NeuerTab, 0.2, 0.9)
+	}
 	return m
 }
 
@@ -117,6 +128,7 @@ type session struct {
 	f            *safety.Filter
 	rng          *rand.Rand
 	tab          any
+	started      bool // im Tab ist schon eine Seite geladen (danach neue Tabs möglich)
 	depth        int
 	badMach      map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
 	searches     int
@@ -146,6 +158,7 @@ type session struct {
 	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
 	bgOpened     int
 	bgSwitched   int
+	newTabs      int // Links, Einstiege und Suchen in einem neuen Tab
 	reloads      int
 	aborted      int
 }
@@ -313,6 +326,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 	}
 	s.tab = r["tabId"]
+	s.started = true
 	win := r["windowId"]
 	o.Trace("Startfenster geschlossen: %v", closeLaunch(srv, launched))
 	// Reste früherer Sitzungen (leere Fenster, z. B. nach hartem Abbruch) aufräumen.
@@ -336,6 +350,24 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		for {
 			select {
 			case ev := <-srv.Events():
+				if e := ev["event"]; e == "tabGone" || e == "tabReplaced" {
+					o.Trace("    Erweiterung: %v", ev)
+					if e == "tabReplaced" && ev["removed"] == s.tab {
+						s.tab = ev["added"]
+					}
+					// Aktiver Tab weg (von Brave oder der Seite geschlossen): zu einem offenen
+					// Hintergrund-Tab wechseln, sonst Sitzung beenden – jeder weitere Befehl ginge
+					// sonst ins Leere (11.12.2026: 20 Einstiege auf einen toten Tab).
+					if e == "tabGone" && ev["tabId"] == s.tab {
+						if len(s.bg) == 0 {
+							logf("Tab der Sitzung geschlossen – Sitzung beendet")
+							return true
+						}
+						s.tab, s.bg = s.bg[0].id, s.bg[1:]
+						_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
+					}
+					continue
+				}
 				if ev["event"] == "foreign" {
 					n := wm.Show(hidden)
 					logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
@@ -537,7 +569,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d „Zustimmen oder Abo“, Tabs: %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.walls, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d „Zustimmen oder Abo“, Tabs: %d neu, %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.walls, s.newTabs, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
@@ -661,6 +693,27 @@ func (s *session) navigate(target string) bool {
 		return false
 	}
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
+	s.started = true
+	return true
+}
+
+// navigateNew: wie navigate, aber ein Wechsel auf eine andere Seite (Einstieg, Suche) öffnet
+// meist einen neuen Tab, sobald schon eine Seite offen ist.
+func (s *session) navigateNew(target string) bool {
+	if !s.started || s.rng.Float64() >= crossSiteNewTab {
+		return s.navigate(target)
+	}
+	if s.avoided(target) || s.f.CheckURL(target) != nil {
+		return s.navigate(target) // meldet den Grund
+	}
+	if err := s.f.Take(target, time.Now()); err != nil {
+		s.o.Trace("    später (%v): %s", err, shortURL(target))
+		return false
+	}
+	if s.openNewTab(target, false) {
+		return true
+	}
+	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
 	return true
 }
 
@@ -678,7 +731,7 @@ func (s *session) recover(ctx context.Context) error {
 func (s *session) entry() {
 	for i := 0; i < 5; i++ {
 		seed := "https://" + s.pickSeed()
-		if s.navigate(seed) {
+		if s.navigateNew(seed) {
 			s.depth = 0
 			s.paging = 0
 			s.o.Trace("    neuer Einstieg: %s", seed)
@@ -715,7 +768,11 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 				continue
 			}
 		}
-		s.clickTo(next)
+		if s.rng.Float64() < s.newTabRate(pg.URL, next) && s.openNewTab(next, true) {
+			s.trace("    in neuem Tab")
+		} else {
+			s.clickTo(next)
+		}
 		s.depth++
 		s.o.Trace("    → %s", shortURL(next))
 		return
@@ -758,14 +815,14 @@ func (s *session) clickTo(next string) {
 func (s *session) search(ctx context.Context) {
 	m := s.pickEngine()
 	if m != "" && s.rng.Float64() < s.o.Mix.Omnibox {
-		if q := s.pickQuery(); q != "" && s.navigate(OmniboxURL(m, q)) {
+		if q := s.pickQuery(); q != "" && s.navigateNew(OmniboxURL(m, q)) {
 			s.searches++
 			s.depth = 0
 			s.o.Trace("    Adressleiste: %q bei %s", q, m)
 			return
 		}
 	}
-	if m == "" || !s.navigate("https://"+m+"/") {
+	if m == "" || !s.navigateNew("https://"+m+"/") {
 		s.entry()
 		return
 	}

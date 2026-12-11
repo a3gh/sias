@@ -13,6 +13,7 @@ import (
 )
 
 type node struct {
+	Type             string `json:"type"`
 	Window           *int64 `json:"window"`
 	WindowProperties struct {
 		Class string `json:"class"`
@@ -250,6 +251,51 @@ type workspace struct {
 	Name    string `json:"name"`
 	Output  string `json:"output"`
 	Visible bool   `json:"visible"`
+	Focused bool   `json:"focused"`
+}
+
+// wsEmpty meldet, ob der Workspace name keine Fenster hat.
+func wsEmpty(name string) bool {
+	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	if err != nil {
+		return false
+	}
+	var t node
+	if json.Unmarshal(out, &t) != nil {
+		return false
+	}
+	empty, found := true, false
+	var walk func(n node, in bool)
+	walk = func(n node, in bool) {
+		if n.Type == "workspace" {
+			in = n.Name == name
+			found = found || in
+		}
+		if in && n.Window != nil {
+			empty = false
+		}
+		for _, c := range n.Nodes {
+			walk(c, in)
+		}
+		for _, c := range n.FloatingNodes {
+			walk(c, in)
+		}
+	}
+	walk(t, false)
+	return found && empty
+}
+
+// freeNumber: die kleinste Workspace-Nummer, die es noch nicht gibt (wie i3 sie selbst vergäbe).
+func freeNumber(ws []workspace) string {
+	used := map[string]bool{}
+	for _, w := range ws {
+		used[w.Name] = true
+	}
+	for i := 1; ; i++ {
+		if n := strconv.Itoa(i); !used[n] {
+			return n
+		}
+	}
 }
 
 func workspaces() []workspace {
@@ -306,6 +352,11 @@ func SetupVirt() (bool, error) {
 		switch {
 		case onVirt == "" || onVirt == VirtWorkspace:
 			// i3 hat den Ausgang noch nicht übernommen bzw. gleich fertig
+		case exists && strayVisible(VirtWorkspace):
+			// „rh“ liegt leer und sichtbar auf einem echten Monitor (nach einem Abbau, 11.12.2026):
+			// dort verschwindet es nie von selbst. Es bekommt eine freie Nummer wie jeder neue
+			// Workspace, danach kann der auf dem virtuellen Monitor „rh“ heißen.
+			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(VirtWorkspace)+" to "+strconv.Quote(freeNumber(workspaces()))).Run()
 		case exists:
 			// Workspace „sias“ gibt es schon (z. B. mit zurückgebliebenen Fenstern), aber nicht
 			// sichtbar auf dem virtuellen Monitor: Fenster auf den dort sichtbaren Workspace
@@ -337,6 +388,36 @@ func TeardownVirt() (bool, error) {
 	if !have {
 		return false, nil
 	}
+	// Was auf den echten Monitoren zu sehen ist und wo der Fokus liegt, merken: Beim Entfernen des
+	// Ausgangs schiebt i3 dessen Workspace „rh“ auf einen echten Monitor, wo er sichtbar werden und
+	// den Fokus bekommen kann (11.12.2026: leeres „rh“ statt deines Workspaces).
+	var shown []string
+	focus := ""
+	for _, w := range workspaces() {
+		if w.Output != VirtOutput && w.Visible {
+			shown = append(shown, w.Name)
+		}
+		if w.Output != VirtOutput && w.Focused {
+			focus = w.Name
+		}
+	}
+	defer func() {
+		changed := false
+		for _, w := range workspaces() {
+			if w.Visible && w.Name == VirtWorkspace {
+				changed = true
+			}
+		}
+		if !changed {
+			return
+		}
+		for _, n := range shown {
+			_ = exec.Command("i3-msg", "workspace "+strconv.Quote(n)).Run()
+		}
+		if focus != "" {
+			_ = exec.Command("i3-msg", "workspace "+strconv.Quote(focus)).Run()
+		}
+	}()
 	if out, err := exec.Command("xrandr", "--delmonitor", VirtOutput).CombinedOutput(); err != nil {
 		return false, fmt.Errorf("xrandr --delmonitor: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -347,4 +428,14 @@ func TeardownVirt() (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// strayVisible: Workspace name ist leer und sichtbar auf einem echten Monitor.
+func strayVisible(name string) bool {
+	for _, w := range workspaces() {
+		if w.Name == name && w.Output != VirtOutput && w.Visible {
+			return wsEmpty(name)
+		}
+	}
+	return false
 }

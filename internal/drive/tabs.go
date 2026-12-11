@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"net/url"
 	"strings"
 	"time"
 )
@@ -46,8 +47,10 @@ func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
 	if err := s.f.Take(next, time.Now()); err != nil {
 		return false
 	}
-	r, err := s.srv.Call("openBg", map[string]any{"tabId": s.tab, "url": next}, 20*time.Second)
-	if err != nil {
+	// Strg+Klick auf den Link (wie openNewTab, aber ohne Wechsel): Der alte Weg (leerer Tab, dann
+	// tabs.update) trug in der History die Kennung „von einer Erweiterung“ und keinen Opener.
+	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": next, "create": false}, 20*time.Second)
+	if err != nil || r["tabId"] == nil {
 		s.trace("    Hintergrund-Tab nicht geöffnet: %v", err)
 		return false
 	}
@@ -110,4 +113,53 @@ func (s *session) inBackground(next string) bool {
 		}
 	}
 	return false
+}
+
+// newTabRate: Wahrscheinlichkeit, den Link next von der Seite cur in einem neuen Tab zu öffnen.
+func (s *session) newTabRate(cur, next string) float64 {
+	if siteOf(cur) != siteOf(next) {
+		return crossSiteNewTab
+	}
+	return s.o.Mix.NeuerTab
+}
+
+// siteOf: Host ohne „www.“ (für gleiche/andere Seite).
+func siteOf(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Hostname(), "www.")
+}
+
+// openNewTab öffnet target in einem neuen Tab und wechselt sofort dorthin, wie ein Klick auf
+// einen Link, der sich in einem neuen Tab öffnet. link=true: der Link steht auf der Seite und
+// wird angeklickt; sonst (Einstieg, Suche) legt die Erweiterung einen unsichtbaren Link an. Der
+// alte Tab bleibt manchmal offen (als Hintergrund-Tab), sonst wird er geschlossen. Filter und
+// Rate-Limit hat der Aufrufer geprüft.
+func (s *session) openNewTab(target string, link bool) bool {
+	if s.srv == nil || !s.started {
+		return false
+	}
+	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": !link}, 20*time.Second)
+	if err != nil || r["tabId"] == nil {
+		s.trace("    neuer Tab nicht geöffnet: %v", err)
+		return false
+	}
+	id := r["tabId"]
+	s.trace("    neuer Tab %v (alter %v): %v", id, s.tab, r["info"])
+	if _, err := s.srv.Call("switchTab", map[string]any{"tabId": id, "timeout": s.patience()}, 45*time.Second); err != nil {
+		s.trace("    Wechsel zum neuen Tab fehlgeschlagen: %v", err)
+		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": id}, 10*time.Second)
+		return false
+	}
+	old := s.tab
+	s.tab = id
+	if len(s.bg) < maxBgTabs && s.rng.Float64() < bgKeepOld {
+		s.bg = append(s.bg, bgTab{id: old})
+	} else {
+		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": old}, 10*time.Second)
+	}
+	s.newTabs++
+	return true
 }
