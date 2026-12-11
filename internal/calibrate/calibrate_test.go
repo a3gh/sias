@@ -66,3 +66,39 @@ func TestKeepVisit(t *testing.T) {
 		}
 	}
 }
+
+func TestComputeNeuerTab(t *testing.T) {
+	base := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
+	var vs []Visit
+	add := func(n int, h int, opener bool) {
+		for i := 0; i < n; i++ {
+			vs = append(vs, Visit{Time: base.Add(time.Duration(len(vs)) * time.Second), Transition: tLink, Herkunft: h, Opener: opener})
+		}
+	}
+	add(8, HerkunftGleich, true)
+	add(2, HerkunftGleich, false)
+	add(1, HerkunftFremd, true)
+	add(3, HerkunftFremd, false)
+	add(3, HerkunftUnbekannt, false)
+	add(5, HerkunftSync, true) // zählt nicht
+	vs = append(vs, Visit{Time: base.Add(time.Hour), Transition: tTyped, Herkunft: HerkunftUnbekannt})
+	st := Compute(vs)
+	if st.LinksGleich != 10 || st.LinksFremd != 4 || st.LinksOhneHerkunft != 3 {
+		t.Fatalf("Anzahlen: %d %d %d", st.LinksGleich, st.LinksFremd, st.LinksOhneHerkunft)
+	}
+	if st.NeuerTabGleich != 0.8 || st.NeuerTabFremd != 0.25 || st.NeuerTabEinstieg != 0.25 {
+		t.Fatalf("Anteile: %v %v %v", st.NeuerTabGleich, st.NeuerTabFremd, st.NeuerTabEinstieg)
+	}
+}
+
+func TestSite(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://www.example.org/a": "example.org",
+		"https://forum.example.org": "forum.example.org",
+		"about:blank":               "",
+	} {
+		if got := Site(in); got != want {
+			t.Errorf("Site(%q) = %q, erwartet %q", in, got, want)
+		}
+	}
+}

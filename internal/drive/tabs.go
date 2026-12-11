@@ -1,9 +1,10 @@
 package drive
 
 import (
-	"net/url"
 	"strings"
 	"time"
+
+	"sias/internal/calibrate"
 )
 
 // Tabs (Pflichtenheft F-N4): Menschen öffnen Links im Hintergrund (Strg+Klick), lesen weiter
@@ -117,19 +118,10 @@ func (s *session) inBackground(next string) bool {
 
 // newTabRate: Wahrscheinlichkeit, den Link next von der Seite cur in einem neuen Tab zu öffnen.
 func (s *session) newTabRate(cur, next string) float64 {
-	if siteOf(cur) != siteOf(next) {
-		return crossSiteNewTab
+	if calibrate.Site(cur) != calibrate.Site(next) {
+		return s.o.Mix.NeuerTabFremd
 	}
-	return s.o.Mix.NeuerTab
-}
-
-// siteOf: Host ohne „www.“ (für gleiche/andere Seite).
-func siteOf(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(u.Hostname(), "www.")
+	return s.o.Mix.NeuerTabGleich
 }
 
 // openNewTab öffnet target in einem neuen Tab und wechselt sofort dorthin, wie ein Klick auf

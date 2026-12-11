@@ -87,18 +87,21 @@ type Mix struct {
 	// Omnibox: Anteil der Suchen über die Adressleiste (Ergebnisseite direkt, ohne Tippen im
 	// Suchfeld der Seite und damit ohne Vorschlags-Anfragen); der Rest tippt im Seitenformular.
 	Omnibox float64
-	// NeuerTab: Anteil der Links auf derselben Seite, die in einem neuen Tab geöffnet werden;
-	// Links auf andere Seiten fast immer (crossSiteNewTab), Einstiege und Suchen ebenso.
-	NeuerTab float64
+	// Neue Tabs: Anteil der Links auf derselben Seite (NeuerTabGleich) und auf eine andere
+	// Seite (NeuerTabFremd), die in einem neuen Tab geöffnet werden, sowie der Einstiege und
+	// Suchen, sobald schon eine Seite offen ist (NeuerTabEinstieg).
+	NeuerTabGleich   float64
+	NeuerTabFremd    float64
+	NeuerTabEinstieg float64
 }
 
 // DefaultMix gilt ohne Kalibrierung.
-var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5, NeuerTab: 0.6}
+var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5,
+	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25}
 
-// Ein Seitenwechsel im selben Tab steht ohne Herkunft in der History (Brave kürzt den Referrer
-// auf fremde Seiten): beim Rauschen 38 % der Links, bei dir 4 % (08.12.2026). Menschen öffnen
-// andere Seiten in neuen Tabs.
-const crossSiteNewTab = 0.95
+// minLinksTab: so viele Links je Herkunft braucht ein Anteil aus der Kalibrierung, sonst gilt
+// der Vorgabewert.
+const minLinksTab = 50
 
 // MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
 // (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
@@ -113,8 +116,16 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, 0.1, 0.9)
 	}
-	if st.NeuerTab > 0 {
-		m.NeuerTab = clamp(st.NeuerTab, 0.2, 0.9)
+	// Neue Tabs (11.12.2026, dein Verlauf): Links auf derselben Seite 84 % im neuen Tab, auf
+	// eine andere Seite nur 24 % – die bleiben meist im selben Tab und behalten ihre Herkunft.
+	if st.LinksGleich >= minLinksTab {
+		m.NeuerTabGleich = clamp(st.NeuerTabGleich, 0.1, 0.9)
+	}
+	if st.LinksFremd >= minLinksTab {
+		m.NeuerTabFremd = clamp(st.NeuerTabFremd, 0.05, 0.9)
+	}
+	if st.LinksOhneHerkunft >= minLinksTab {
+		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, 0.05, 0.9)
 	}
 	return m
 }
@@ -697,10 +708,12 @@ func (s *session) navigate(target string) bool {
 	return true
 }
 
-// navigateNew: wie navigate, aber ein Wechsel auf eine andere Seite (Einstieg, Suche) öffnet
-// meist einen neuen Tab, sobald schon eine Seite offen ist.
+// navigateNew: wie navigate, aber ein Einstieg oder eine Suche öffnet manchmal einen neuen Tab,
+// sobald schon eine Seite offen ist. Im selben Tab steht der Besuch ohne Herkunft in der
+// History, im neuen Tab als Link von einer anderen Seite – NeuerTabEinstieg hält beide im
+// Verhältnis wie bei dir (getippte Aufrufe kann eine Erweiterung nicht erzeugen).
 func (s *session) navigateNew(target string) bool {
-	if !s.started || s.rng.Float64() >= crossSiteNewTab {
+	if !s.started || s.rng.Float64() >= s.o.Mix.NeuerTabEinstieg {
 		return s.navigate(target)
 	}
 	if s.avoided(target) || s.f.CheckURL(target) != nil {

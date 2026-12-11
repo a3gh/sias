@@ -812,6 +812,8 @@ func printCalibration(st calibrate.Stats) {
 		}
 	}
 	fmt.Println()
+	fmt.Printf("  Neue Tabs: Links auf derselben Seite %.0f%% (von %d), auf andere Seiten %.0f%% (von %d), Einstiege %.0f%% (%d Links ohne Herkunft)\n",
+		st.NeuerTabGleich*100, st.LinksGleich, st.NeuerTabFremd*100, st.LinksFremd, st.NeuerTabEinstieg*100, st.LinksOhneHerkunft)
 	fmt.Println("  Aktivität nach Stunde (alle Wochentage):")
 	var hours [24]float64
 	maxv := 0.0
