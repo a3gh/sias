@@ -7,6 +7,7 @@ sprachen = { de = 0.6, en = 0.4 }
 accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
 suchmaschinen = { "search.brave.com" = 0.6, "www.google.com" = 0.35, "duckduckgo.com" = 0.05 }
 erwachsen = 0.03
+orte = ["Döner in der Nähe", "Bouldern in der Nähe", "Kino in der Nähe", "Elektronikmarkt in der Nähe", "Burger in der Nähe", "Pizza in der Nähe", "Escape Room in der Nähe", "Fitnessstudio in der Nähe", "Gaming Bar", "Späti in der Nähe"]
 
 [entdeckung]
 stammseiten = 0.6

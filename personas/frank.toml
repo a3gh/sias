@@ -7,6 +7,7 @@ sprachen = { de = 0.5, en = 0.5 }
 accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
 suchmaschinen = { "www.google.com" = 0.5, "search.brave.com" = 0.4, "duckduckgo.com" = 0.1 }
 erwachsen = 0.0
+orte = ["Baumarkt in der Nähe", "Elektronik Bauteile", "Werkstatt in der Nähe", "Makerspace", "Schrottplatz in der Nähe", "Modellbau in der Nähe", "Tankstelle in der Nähe", "Wertstoffhof"]
 
 [entdeckung]
 stammseiten = 0.45      # bewusst niedrig: Frank landet ständig auf neuen Nischenseiten

@@ -630,6 +630,47 @@ async function pageScroll(steps, minDelay, maxDelay) {
   return { y: window.scrollY, h: document.body.scrollHeight };
 }
 
+// pageMapPan: Karte (Google Maps) wie mit der Maus bewegen – ziehen oder mit dem Mausrad zoomen.
+// Die Ereignisse gehen an das Element in der Mitte der Karte; Maps schreibt die neue Ansicht danach
+// in die Adresse (in der History ein Besuch je Ansicht, wie beim Nutzer).
+async function pageMapPan(kind) {
+  const before = location.href;
+  const cx = window.innerWidth * (0.45 + Math.random() * 0.25);
+  const cy = window.innerHeight * (0.35 + Math.random() * 0.3);
+  const el = document.elementFromPoint(cx, cy);
+  if (!el) return { found: false };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const opt = (x, y, buttons) => ({ bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons, pointerId: 1, pointerType: "mouse", isPrimary: true });
+  if (kind === "zoom") {
+    const dir = Math.random() < 0.65 ? -1 : 1; // meist hineinzoomen
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      el.dispatchEvent(new WheelEvent("wheel", { ...opt(cx, cy, 0), deltaY: dir * 100, deltaMode: 0 }));
+      await wait(120 + Math.random() * 200);
+    }
+  } else {
+    const ang = Math.random() * 2 * Math.PI;
+    const dist = 120 + Math.random() * 260;
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+    el.dispatchEvent(new PointerEvent("pointerdown", opt(cx, cy, 1)));
+    el.dispatchEvent(new MouseEvent("mousedown", opt(cx, cy, 1)));
+    const steps = 8 + Math.floor(Math.random() * 10);
+    for (let i = 1; i <= steps; i++) {
+      const x = cx + (dx * i) / steps, y = cy + (dy * i) / steps;
+      const t = document.elementFromPoint(x, y) || el;
+      t.dispatchEvent(new PointerEvent("pointermove", opt(x, y, 1)));
+      t.dispatchEvent(new MouseEvent("mousemove", opt(x, y, 1)));
+      await wait(12 + Math.random() * 25);
+    }
+    const ex = cx + dx, ey = cy + dy;
+    const t = document.elementFromPoint(ex, ey) || el;
+    t.dispatchEvent(new PointerEvent("pointerup", opt(ex, ey, 0)));
+    t.dispatchEvent(new MouseEvent("mouseup", opt(ex, ey, 0)));
+  }
+  await wait(1500);
+  return { found: true, tag: el.tagName, moved: location.href !== before, url: location.href };
+}
+
 function pageClick(href) {
   // Sichtbare Treffer zuerst: dieselbe Adresse steht oft auch in versteckten Menüs/Karussells.
   // Links auch in offenen Shadow Roots (Web-Komponenten, z. B. archive.org).
@@ -781,6 +822,8 @@ async function onCommand(msg) {
         await new Promise((res) => setTimeout(res, 800));
         return reply({ ...r, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
+      case "mapPan":
+        return reply(await inPage(msg.tabId, pageMapPan, [msg.kind || "drag"]));
       case "scroll":
         return reply(await inPage(msg.tabId, pageScroll, [msg.steps || 5, msg.minDelay || 800, msg.maxDelay || 3000]));
       case "back": {

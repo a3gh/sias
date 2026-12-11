@@ -1,0 +1,87 @@
+package drive
+
+import (
+	"context"
+	"math"
+	"net/url"
+	"time"
+)
+
+// Maps-Ausflüge (P4, 11.12.2026): In deinem Verlauf stammen die meisten schnellen Besuchsketten
+// (1–2 s Abstand, je Besuch ein Opener, Dauer etwa 1 s) aus Google Maps – jede neue Kartenansicht
+// steht als eigener Besuch in der History. Das Rauschen hatte nichts Vergleichbares.
+
+// wantMaps: jetzt einen Maps-Ausflug machen? Höchstens einer je Sitzung (bei dir meist einer),
+// mit Wahrscheinlichkeit Mix.Karte, zu einem zufälligen Zeitpunkt. MapsTest: gleich und öfter.
+func (s *session) wantMaps() bool {
+	if len(s.p.Persona.Orte) == 0 {
+		return false
+	}
+	if s.o.MapsTest {
+		return s.maps == 0 || s.rng.Float64() < 0.3
+	}
+	if s.mapsPlan == 0 {
+		s.mapsPlan = -1
+		if s.rng.Float64() < s.o.Mix.Karte {
+			s.mapsPlan = 1
+		}
+	}
+	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < 0.2
+}
+
+// mapsMoves: Zahl der Kartenbewegungen. Maps schreibt je Bewegung etwa 1,5 Ansichten in die
+// History (Test 11.12.2026: 25 Besuche aus 16 Bewegungen); Streuung log-normal wie bei dir
+// (Median 21, 10 % bei 3, 90 % bei 81).
+func (s *session) mapsMoves() int {
+	med := max(s.o.Mix.KarteAnsichten, 3) / 1.5
+	n := int(math.Round(med * math.Exp(0.9*s.rng.NormFloat64())))
+	return min(max(n, 2), 50)
+}
+
+// mapsTrip sucht einen Ort auf Google Maps und bewegt die Karte einige Male (ziehen, zoomen).
+func (s *session) mapsTrip(ctx context.Context) bool {
+	if s.srv == nil {
+		return false
+	}
+	orte := s.p.Persona.Orte
+	if len(orte) == 0 {
+		return false
+	}
+	q := orte[s.rng.IntN(len(orte))]
+	target := "https://www.google.com/maps/search/" + url.PathEscape(q) + "/"
+	s.trace("    Karte: %s", q)
+	if !s.navigateNew(target) {
+		return false
+	}
+	if err := sleep(ctx, time.Duration(2500+s.rng.IntN(2500))*time.Millisecond, s.checkStop); err != nil {
+		return false
+	}
+	if pg, err := s.page(); err == nil {
+		if s.consent(pg.URL) {
+			s.trace("    Karte: Zustimmungsseite beantwortet")
+			_ = sleep(ctx, 3*time.Second, s.checkStop)
+		}
+	}
+	n, moved := s.mapsMoves(), 0
+	for i := 0; i < n; i++ {
+		kind := "drag"
+		if s.rng.Float64() < 0.3 {
+			kind = "zoom"
+		}
+		r, err := s.srv.Call("mapPan", map[string]any{"tabId": s.tab, "kind": kind}, 30*time.Second)
+		if err != nil {
+			s.trace("    Karte: %s fehlgeschlagen: %v", kind, err)
+			break
+		}
+		if r["moved"] == true {
+			moved++
+		}
+		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
+		if err := sleep(ctx, time.Duration(1500+s.rng.IntN(4500))*time.Millisecond, s.checkStop); err != nil {
+			return true
+		}
+	}
+	s.maps++
+	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse", moved, n)
+	return true
+}

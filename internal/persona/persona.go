@@ -24,6 +24,10 @@ type Meta struct {
 	AcceptLanguage string             `toml:"accept_language"`
 	Suchmaschinen  map[string]float64 `toml:"suchmaschinen"`
 	Erwachsen      float64            `toml:"erwachsen"`
+	// Orte: Ortssuchen für Google Maps („Döner in der Nähe“). Maps bezieht „in der Nähe“ auf den
+	// Standort der IP-Adresse – so passt die Gegend, ohne dass ein Ort in der Datei steht.
+	// Leer = keine Maps-Ausflüge.
+	Orte []string `toml:"orte"`
 	// Cookies: Antwort auf Cookie-Banner (7.4): "ablehnen" (Standard) oder "akzeptieren".
 	Cookies string `toml:"cookies"`
 }
@@ -164,6 +168,11 @@ func (p *Persona) Validate() []error {
 	}
 	if m.Erwachsen < 0 || m.Erwachsen > 1 {
 		add("persona.erwachsen muss zwischen 0 und 1 liegen")
+	}
+	for _, o := range m.Orte {
+		if strings.TrimSpace(o) == "" || len(o) > 80 {
+			add("persona.orte: leerer oder zu langer Eintrag %q", o)
+		}
 	}
 
 	e := p.Entdeckung

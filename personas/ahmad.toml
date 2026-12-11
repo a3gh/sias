@@ -7,6 +7,7 @@ sprachen = { ar = 0.7, en = 0.2, de = 0.1 }
 accept_language = "ar,en-US;q=0.9,en;q=0.8,de;q=0.7"
 suchmaschinen = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
 erwachsen = 0.0
+orte = ["Moschee in der Nähe", "Bibliothek in der Nähe", "Buchhandlung in der Nähe", "arabischer Supermarkt in der Nähe", "مسجد", "مكتبة", "Antiquariat in der Nähe"]
 
 [entdeckung]
 stammseiten = 0.65

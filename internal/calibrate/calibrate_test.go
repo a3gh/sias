@@ -102,3 +102,22 @@ func TestSite(t *testing.T) {
 		}
 	}
 }
+
+func TestKarten(t *testing.T) {
+	base := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
+	at := func(m float64) time.Time { return base.Add(time.Duration(m * float64(time.Minute))) }
+	vs := []Visit{
+		// Sitzung 1: Ausflug mit 3 Ansichten, andere Seite, nach 5 min ein zweiter mit 2
+		{Time: at(0)}, {Time: at(1), Karte: true}, {Time: at(1.1), Karte: true}, {Time: at(1.2), Karte: true},
+		{Time: at(2)}, {Time: at(7)}, {Time: at(8), Karte: true}, {Time: at(8.1), Karte: true},
+		// Sitzung 2: ohne Maps
+		{Time: at(120)}, {Time: at(121)},
+	}
+	share, q := karten(vs)
+	if share != 0.5 {
+		t.Fatalf("Anteil = %v, erwartet 0.5", share)
+	}
+	if q.Mittel != 2.5 {
+		t.Fatalf("Ansichten je Ausflug: %+v, erwartet Mittel 2.5", q)
+	}
+}

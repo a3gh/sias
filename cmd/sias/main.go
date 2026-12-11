@@ -814,6 +814,8 @@ func printCalibration(st calibrate.Stats) {
 	fmt.Println()
 	fmt.Printf("  Neue Tabs: Links auf derselben Seite %.0f%% (von %d), auf andere Seiten %.0f%% (von %d), Einstiege %.0f%% (%d Links ohne Herkunft)\n",
 		st.NeuerTabGleich*100, st.LinksGleich, st.NeuerTabFremd*100, st.LinksFremd, st.NeuerTabEinstieg*100, st.LinksOhneHerkunft)
+	fmt.Printf("  Google Maps: in %.0f%% der Sitzungen, Ansichten je Ausflug Median %.0f (10%%: %.0f · 90%%: %.0f)\n",
+		st.KartenSitzungen*100, st.KartenAnsichten.P50, st.KartenAnsichten.P10, st.KartenAnsichten.P90)
 	fmt.Println("  Aktivität nach Stunde (alle Wochentage):")
 	var hours [24]float64
 	maxv := 0.0
@@ -984,6 +986,7 @@ func cmdDrive(args []string) error {
 	testinst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
 	seedcheck := fs.Bool("startseiten", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstanz)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
+	mapstest := fs.Bool("mapstest", false, "gleich zu Beginn und danach oft ein Maps-Ausflug (Test)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
@@ -1128,6 +1131,7 @@ func cmdDrive(args []string) error {
 		Queries:   queries,
 		BraveArgs: testArgs(testDD),
 		TabTest:   *tabtest,
+		MapsTest:  *mapstest,
 		SeedCheck: *seedcheck,
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),

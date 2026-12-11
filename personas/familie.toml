@@ -7,6 +7,7 @@ sprachen = { de = 0.85, en = 0.15 }
 accept_language = "de-DE,de;q=0.9,en;q=0.7"
 suchmaschinen = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
 erwachsen = 0.0
+orte = ["Spielplatz in der Nähe", "Kinderarzt in der Nähe", "Drogerie in der Nähe", "Schwimmbad in der Nähe", "Zoo", "Supermarkt in der Nähe", "Eisdiele in der Nähe", "Indoorspielplatz", "Grundschule in der Nähe"]
 
 [entdeckung]
 stammseiten = 0.55

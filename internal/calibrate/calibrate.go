@@ -27,6 +27,17 @@ type Visit struct {
 	// Herkunft: ob der Opener- bzw. Vorgänger-Besuch auf derselben Seite lag (behalten wird
 	// nur das Ergebnis des Vergleichs, keine Adresse).
 	Herkunft int
+	Karte    bool // Google Maps (jede Kartenansicht ist ein eigener Besuch)
+}
+
+// IsMaps: Adresse ist eine Ansicht von Google Maps.
+func IsMaps(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	return (h == "www.google.com" || h == "google.com" || h == "maps.google.com") && strings.HasPrefix(u.Path, "/maps")
 }
 
 // Herkunft eines Besuchs.
@@ -93,6 +104,10 @@ type Stats struct {
 	LinksGleich       int `json:"links_gleiche_seite"`
 	LinksFremd        int `json:"links_andere_seite"`
 	LinksOhneHerkunft int `json:"links_ohne_herkunft"`
+	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
+	// ohne längere Unterbrechung).
+	KartenSitzungen float64  `json:"karten_sitzungen"`
+	KartenAnsichten Quantile `json:"karten_ansichten"`
 }
 
 // Quantile fasst eine Verteilung zusammen.
@@ -142,7 +157,7 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 			if !keepVisit(u) || fromChrome(t).Before(since) {
 				continue
 			}
-			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Opener: op != 0}
+			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Opener: op != 0, Karte: IsMaps(raw)}
 			src := op
 			if src == 0 {
 				src = fv
@@ -293,6 +308,7 @@ func Compute(vs []Visit) Stats {
 		}
 	}
 
+	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
 	st.SitzungenProTag = quantile(tage)
 	st.SitzungsdauerMin = quantile(dauer)
 	st.SeitenProSitzung = quantile(seiten)
@@ -391,4 +407,45 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// karten: Anteil der Sitzungen mit Maps und Ansichten je Ausflug. Ein Ausflug endet, wenn
+// mehr als 2 min andere Seiten dazwischenliegen oder 10 min keine Kartenansicht kam.
+func karten(vs []Visit) (float64, Quantile) {
+	var trips []float64
+	sessions, withMaps := 0, 0
+	run, inSession := 0, false
+	var last, prev time.Time
+	flush := func() {
+		if run > 0 {
+			trips = append(trips, float64(run))
+		}
+		run = 0
+	}
+	for i, v := range vs {
+		if i == 0 || v.Time.Sub(prev) > SessionGap {
+			flush()
+			sessions++
+			inSession = false
+		}
+		prev = v.Time
+		if v.Karte {
+			if run > 0 && v.Time.Sub(last) > 10*time.Minute {
+				flush()
+			}
+			if !inSession {
+				withMaps++
+				inSession = true
+			}
+			run++
+			last = v.Time
+		} else if run > 0 && v.Time.Sub(last) > 2*time.Minute {
+			flush()
+		}
+	}
+	flush()
+	if sessions == 0 {
+		return 0, Quantile{}
+	}
+	return float64(withMaps) / float64(sessions), quantile(trips)
 }

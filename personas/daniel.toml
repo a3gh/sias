@@ -7,6 +7,7 @@ sprachen = { de = 0.5, en = 0.5 }
 accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
 suchmaschinen = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
 erwachsen = 0.03
+orte = ["Bank in der Nähe", "Geldautomat in der Nähe", "Café in der Nähe", "Restaurant in der Nähe", "Fitnessstudio in der Nähe", "Tankstelle in der Nähe", "Coworking Space"]
 
 [entdeckung]
 stammseiten = 0.7       # sehr routiniert: immer wieder dieselben Kursseiten

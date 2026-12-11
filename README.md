@@ -421,6 +421,24 @@ einer Erweiterung“, 7 % ohne Herkunft (vorher 38 %, bei dir 5 %).
 ≈ 690 MB. Darin stecken Browser- und GPU-Prozess, die im Betrieb dein Brave ohnehin hat. Das
 Ziel von höchstens 1,5 GB zusätzlich hält damit deutlich.
 
+## Maps-Ausflüge (P4)
+
+In deinem Verlauf steht Google Maps für 14 % aller Besuche: Jede neue Kartenansicht ist ein eigener
+Besuch, 1–2 s nach dem vorigen, mit diesem als Opener. Diese Ketten machten den größten Teil deiner
+kurzen Abstände aus, die das Rauschen nicht hatte (Klassifikator, 11.12.2026). Deshalb sucht eine
+Persona mit `orte` ab und zu einen Ort auf Google Maps und bewegt die Karte: ziehen oder mit dem
+Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, 1,5–6 s Pause dazwischen.
+
+- **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (bei dir 25 %
+  der Sitzungen), Vorgabe 15 %.
+- **Wie lange:** Maps schreibt je Bewegung etwa 1,5 Ansichten in die History; die Zahl der
+  Bewegungen streut log-normal um deinen Median (bei dir 18 Ansichten je Ausflug), 2–50.
+- **Orte:** Suchen mit „in der Nähe“ – Maps bezieht sie auf den Standort der IP-Adresse; in den
+  Personas steht keine Stadt.
+- Test in der Test-Instanz am 11.12.2026: 15 von 16 Bewegungen änderten die Kartenansicht; in der
+  History stehen sie wie bei dir (Opener auf den vorigen Besuch, Parameter `entry`/`g_ep`).
+  `sias drive … -mapstest` macht gleich zu Beginn und danach oft einen Ausflug.
+
 ## Browser-Games (F-N7)
 
 Erkennt die Erweiterung eine große Spielfläche (Canvas ab 400×300 oder ein großes iframe, das

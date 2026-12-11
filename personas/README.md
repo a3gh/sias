@@ -29,6 +29,7 @@ accept_language = "de-DE,de;q=0.9,en;q=0.8"     # fest pro Brave-Profil
 suchmaschinen   = { "search.brave.com" = 0.6, … }
 erwachsen       = 0.0 … 1.0                     # Anteil der Sitzungen mit Erwachseneninhalten
 cookies         = "ablehnen" | "akzeptieren"    # Antwort auf Cookie-Banner (Standard: ablehnen)
+orte            = ["Döner in der Nähe", …]       # Ortssuchen für Maps-Ausflüge (leer = keine)
 
 [entdeckung]                                    # selbstständiges Browsing, Pflichtenheft 5.8
 stammseiten  = 0.6    # Anteil der Aufrufe auf bekannten Seiten

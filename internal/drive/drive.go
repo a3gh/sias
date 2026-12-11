@@ -63,6 +63,8 @@ type Options struct {
 	SeedCheck bool
 	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
 	TabTest bool
+	// MapsTest: nur Test – gleich zu Beginn und danach oft ein Maps-Ausflug.
+	MapsTest bool
 	// OnCaptcha: nach jeder erkannten Captcha- oder Sperrseite (Zählung, Abnahme 10.7).
 	OnCaptcha func()
 	// Avoid: Hosts, die vorerst gemieden werden (Captcha/Sperrseite in früheren Sitzungen).
@@ -93,11 +95,16 @@ type Mix struct {
 	NeuerTabGleich   float64
 	NeuerTabFremd    float64
 	NeuerTabEinstieg float64
+	// Karte: Anteil der Sitzungen mit einem Maps-Ausflug; KarteAnsichten: Median der
+	// Kartenansichten je Ausflug (nur Personas mit Orten).
+	Karte          float64
+	KarteAnsichten float64
 }
 
 // DefaultMix gilt ohne Kalibrierung.
 var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5,
-	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25}
+	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25,
+	Karte: 0.15, KarteAnsichten: 15}
 
 // minLinksTab: so viele Links je Herkunft braucht ein Anteil aus der Kalibrierung, sonst gilt
 // der Vorgabewert.
@@ -126,6 +133,13 @@ func MixFromStats(st calibrate.Stats) Mix {
 	}
 	if st.LinksOhneHerkunft >= minLinksTab {
 		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, 0.05, 0.9)
+	}
+	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
+	if st.Sitzungen >= 30 {
+		m.Karte = clamp(st.KartenSitzungen, 0, 0.5)
+		if st.KartenAnsichten.P50 > 0 {
+			m.KarteAnsichten = clamp(st.KartenAnsichten.P50, 3, 60)
+		}
 	}
 	return m
 }
@@ -163,6 +177,8 @@ type session struct {
 	areaW        []float64       // Gewichte der Bereiche mit Drift
 	wall         bool            // letzte Einwilligung war „Zustimmen oder Abo“
 	walls        int             // deshalb verlassene Seiten
+	maps         int             // Maps-Ausflüge
+	mapsPlan     int             // 0 = noch nicht entschieden, 1 = Ausflug geplant, -1 = keiner
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
@@ -555,6 +571,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			s.reloadPage()
 			continue
 		}
+		if s.wantMaps() && s.mapsTrip(ctx) {
+			continue
+		}
 		x := s.rng.Float64()
 		switch {
 		case x < o.Mix.Search:
@@ -580,7 +599,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 }
 
 func (s *session) summary(start time.Time) {
-	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d „Zustimmen oder Abo“, Tabs: %d neu, %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.walls, s.newTabs, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
+	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d Karten, %d „Zustimmen oder Abo“, Tabs: %d neu, %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.maps, s.walls, s.newTabs, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
 // closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
