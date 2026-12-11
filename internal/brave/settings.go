@@ -299,15 +299,16 @@ func unionKeys(a, b map[string]any) []string {
 
 // UserDir wählt dein Profil: das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst
 // "Default" bzw. das erste Nicht-Rausch-Profil.
+//
+// „Default“ hat Vorrang vor dem zuletzt genutzten Profil: Hast du weitere eigene Profile (am
+// 11.12.2026 „Lesen“, leer), würde sonst das zuletzt geöffnete zur Vorlage der Einstellungen und
+// zum Vergleich des Klassifikators.
 func UserDir(profs []Profile, lastUsed string, noise []string) string {
 	isNoise := map[string]bool{}
 	for _, n := range noise {
 		isNoise[n] = true
 	}
-	if lastUsed != "" && !isNoise[lastUsed] {
-		return lastUsed
-	}
-	first := ""
+	first, hasLast := "", false
 	for _, p := range profs {
 		if isNoise[p.Dir] {
 			continue
@@ -315,11 +316,42 @@ func UserDir(profs []Profile, lastUsed string, noise []string) string {
 		if p.Dir == "Default" {
 			return p.Dir
 		}
+		if p.Dir == lastUsed {
+			hasLast = true
+		}
 		if first == "" {
 			first = p.Dir
 		}
 	}
+	if hasLast {
+		return lastUsed
+	}
 	return first
+}
+
+// NoiseDirs: die Rausch-Profile unter profs. Ein Profil gilt nur dann als Rausch-Profil, wenn
+// es den Namen einer Persona trägt UND die Erweiterung extID darin installiert ist (aktiviert
+// oder nicht). Der Name allein genügt nicht: Am 11.12.2026 hieß ein eigenes Profil des Nutzers
+// wie das der Persona Ahmad („Lesen“) – sias hat darin Sprachen und Einstellungen überschrieben.
+func NoiseDirs(dataDir string, profs []Profile, personaNames map[string]bool, extID string) []string {
+	var out []string
+	for _, p := range profs {
+		if personaNames[p.Name] && ExtensionInstalled(dataDir, p.Dir, extID) {
+			out = append(out, p.Dir)
+		}
+	}
+	return out
+}
+
+// ExtensionInstalled: Erweiterung id ist im Profil installiert, gleich ob aktiviert.
+func ExtensionInstalled(dataDir, dir, id string) bool {
+	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
+	if err != nil {
+		return false
+	}
+	ext, _ := get(p, "extensions.settings").(map[string]any)
+	_, ok := ext[id].(map[string]any)
+	return ok
 }
 
 func readPrefs(path string) (map[string]any, error) {

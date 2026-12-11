@@ -171,8 +171,12 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 	for _, p := range ps {
 		names[p.Persona.Profil] = true
 	}
+	noise := map[string]bool{}
+	for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
+		noise[d] = true
+	}
 	for _, pr := range profs {
-		if !names[pr.Name] {
+		if !noise[pr.Dir] {
 			continue
 		}
 		dir := filepath.Join(dd, pr.Dir)

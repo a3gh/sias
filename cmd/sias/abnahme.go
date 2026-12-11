@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"sias/internal/brave"
+	"sias/internal/bridge"
 	"sias/internal/budget"
 	"sias/internal/klassif"
 	"sias/internal/messung"
@@ -242,8 +243,12 @@ func killPruefen(kt killTest, sd string) error {
 		_ = json.Unmarshal(b, &ls)
 		aktiv = ls.Profile.LastActive
 	}
+	noise := map[string]bool{}
+	for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
+		noise[d] = true
+	}
 	for _, pr := range profs {
-		if !names[pr.Name] {
+		if !noise[pr.Dir] {
 			continue
 		}
 		dir := filepath.Join(dd, pr.Dir)

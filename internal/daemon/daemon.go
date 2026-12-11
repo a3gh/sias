@@ -23,6 +23,7 @@ import (
 	"sias/internal/avoid"
 	"sias/internal/basis"
 	"sias/internal/brave"
+	"sias/internal/bridge"
 	"sias/internal/budget"
 	"sias/internal/calibrate"
 	"sias/internal/discover"
@@ -595,7 +596,8 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 	}
 	langs = map[string]string{}
 	for _, pr := range profs {
-		if p := names[pr.Name]; p != nil {
+		// Name allein genügt nicht (brave.NoiseDirs): ohne Erweiterung ist es dein Profil.
+		if p := names[pr.Name]; p != nil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
 			noise = append(noise, pr.Dir)
 			langs[pr.Dir] = p.BraveLanguages()
 		}

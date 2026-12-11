@@ -69,8 +69,35 @@ func TestUserDir(t *testing.T) {
 	if UserDir(profs, "Profile 1", []string{"Profile 1"}) != "Default" {
 		t.Fatal("Rausch-Profil als Nutzerprofil")
 	}
-	if UserDir(profs, "Profile 2", []string{"Profile 1"}) != "Profile 2" {
-		t.Fatal("zuletzt genutztes ignoriert")
+	if UserDir(profs, "Profile 2", []string{"Profile 1"}) != "Default" {
+		t.Fatal("Default hat Vorrang vor einem weiteren eigenen Profil")
+	}
+	noDefault := []Profile{{Dir: "Profile 1"}, {Dir: "Profile 2"}, {Dir: "Profile 3"}}
+	if UserDir(noDefault, "Profile 3", []string{"Profile 1"}) != "Profile 3" {
+		t.Fatal("ohne Default: zuletzt genutztes ignoriert")
+	}
+	if UserDir(noDefault, "Profile 1", []string{"Profile 1"}) != "Profile 2" {
+		t.Fatal("ohne Default: Rausch-Profil als Nutzerprofil")
+	}
+}
+
+func TestNoiseDirs(t *testing.T) {
+	dd := t.TempDir()
+	write := func(dir, prefs string) {
+		if err := os.MkdirAll(filepath.Join(dd, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dd, dir, "Preferences"), []byte(prefs), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("Profile 1", `{"extensions":{"settings":{"abc":{"disable_reasons":1}}}}`)
+	write("Profile 2", `{"extensions":{"settings":{"xyz":{}}}}`)
+	write("Profile 3", `{"extensions":{"settings":{"abc":{}}}}`)
+	profs := []Profile{{Dir: "Profile 1", Name: "Freizeit"}, {Dir: "Profile 2", Name: "Lesen"}, {Dir: "Profile 3", Name: "Eigenes"}}
+	got := NoiseDirs(dd, profs, map[string]bool{"Freizeit": true, "Lesen": true}, "abc")
+	if len(got) != 1 || got[0] != "Profile 1" {
+		t.Fatalf("Rausch-Profile = %v, erwartet nur Profile 1 (Name und Erweiterung, auch deaktiviert)", got)
 	}
 }
 

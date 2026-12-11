@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sias/internal/brave"
+	"sias/internal/bridge"
 	"sias/internal/klassif"
 	"sias/internal/persona"
 	"sias/internal/state"
@@ -57,12 +58,7 @@ func cmdKlassifikator(args []string) error {
 	for _, p := range ps {
 		names[p.Persona.Profil] = true
 	}
-	var noiseDirs []string
-	for _, pr := range profs {
-		if names[pr.Name] {
-			noiseDirs = append(noiseDirs, pr.Dir)
-		}
-	}
+	noiseDirs := brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
 	echtDir := brave.UserDir(profs, last, noiseDirs)
 
 	var echt, rausch, vorher []klassif.Sitzung
