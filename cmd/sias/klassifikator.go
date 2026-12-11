@@ -17,9 +17,10 @@ import (
 // fixFromAPI: Commit 09701c7 (Navigation ohne Kennung „von einer Erweiterung“, Park-Seiten
 // gelöscht). Rausch-Sitzungen davor tragen ein längst behobenes Merkmal und würden die AUC
 // verfälschen; sie erscheinen nur getrennt zum Vergleich.
-// Neu gesetzt auf Commit 5a4c7d0 (neue Tabs per Strg+Klick mit Opener), installiert
-// am 11.12.2026 um 19:02: davor fehlte der Opener fast immer.
-const fixFromAPI = "2026-12-11 19:02"
+// Neu gesetzt auf Commit 5a4c7d0 (neue Tabs per Strg+Klick mit Opener, installiert am
+// 11.12.2026 um 19:02: davor fehlte der Opener fast immer) und Commit 5ac99a6 (Anteile neuer
+// Tabs nach Herkunft, Einstiege 25 % statt 95 %), installiert am 11.12.2026 um 20:09.
+const fixFromAPI = "2026-12-11 20:09"
 
 // Unter so vielen Rausch-Sitzungen ist die AUC kein Abnahmeergebnis.
 const minRauschSitzungen = 30
