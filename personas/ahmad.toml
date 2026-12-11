@@ -1,6 +1,6 @@
 [persona]
 id = "ahmad"
-profil = "Lesen"
+profil = "Bücher"
 avatar = "buch"
 beschreibung = "41, Lehrer, liest und recherchiert klassische islamische Literatur: Tafsir, Hadith, Fiqh, Geschichte, Biografien"
 sprachen = { ar = 0.7, en = 0.2, de = 0.1 }
