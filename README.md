@@ -163,7 +163,8 @@ Seite) werden nicht übernommen.
 Verlauf (Profil `Default`, 90 Tage) neu aus.
 
 **Was aus der Kalibrierung kommt:** wann (Wochenprofil, Sitzungen/Tag) und wie lange
-(Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg. Verweildauer und Abstände im
+(Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg sowie wie oft du Links in einem
+neuen Tab öffnest (siehe Tabs). Verweildauer und Abstände im
 Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
 übernommen. Verweildauer pro Seite: Log-Normal, Median 25 s, je nach Seitentyp
 (F-N2) etwa 9 s auf Ergebnisseiten, 15 s auf Startseiten und 35 s auf Artikeln, Threads und
@@ -397,6 +398,24 @@ Jeder Tab bekommt vor dem ersten Laden seine eigene Positivlisten-Regel in der E
 sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze Fenster als deins.
 `sias drive … -tabtest` macht all das für Tests viel häufiger.
 
+**Neue Tabs wie bei dir (11.12.2026):** Ein Link öffnet sich so oft in einem neuen Tab, wie du es
+tust, getrennt nach Links auf derselben Seite und auf eine andere. `sias calibrate` misst dafür,
+ob Opener- bzw. Vorgänger-Besuch auf derselben Seite lagen; der Vergleich läuft nur im Speicher,
+gespeichert wird nur der Anteil. Bei dir (90 Tage): derselbe Host 88 %, ein anderer 63 %. Einstiege
+und Suchen öffnen einen neuen Tab im Verhältnis „andere Seite im neuen Tab“ zu „Link ohne Herkunft“
+(bei dir 25 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab steht ein Einstieg ohne
+Herkunft in der History. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
+
+Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen auf einen
+unsichtbaren Link): nur so trägt Brave den Opener ein. `target=_blank`, `window.open` oder
+`chrome.tabs.create` liefern keinen Opener bzw. die Kennung „von einer Erweiterung“. Weil ein
+synthetischer Klick als Popup gilt, erlaubt die Erweiterung Popups für die Quellseite für höchstens
+3 s (Berechtigung `contentSettings`) und entfernt die Ausnahme danach wieder; `sias spuren` prüft,
+dass keine zurückbleibt. Den neuen Tab ordnet sie über die normalisierte Adresse zu und setzt seine
+Positivlisten-Regel; solange sie wartet, blockiert eine Regel für das ganze Profil jede andere
+Navigation. Test in der Test-Instanz am 11.12.2026: 14 Link-Besuche, keiner mit der Kennung „von
+einer Erweiterung“, 7 % ohne Herkunft (vorher 38 %, bei dir 5 %).
+
 **Speicher (7.2):** Gemessen am 07.12.2026 in der Test-Instanz mit `-tabtest -virt` (bis zu
 3 Tabs, Proportional Set Size aller Prozesse der Instanz alle 5 s): im Mittel ≈ 500 MB, Spitze
 ≈ 690 MB. Darin stecken Browser- und GPU-Prozess, die im Betrieb dein Brave ohnehin hat. Das
@@ -523,7 +542,9 @@ History (Berechtigung `history`). **Grenze:** Getippte Aufrufe, Lesezeichen-Klic
 der Adressleiste kann keine Erweiterung erzeugen – auch `chrome.search.query` trägt die Kennung
 „von einer Erweiterung“. Ein Rausch-Profil ohne einen einzigen getippten Aufruf bleibt daher als
 Ganzes auffällig, wenn jemand die Übergangsarten je Profil vergleicht. Ältere Besuche mit der
-Kennung bleiben in der History, bis sie verblassen.
+Kennung bleiben in der History, bis sie verblassen. Neue Tabs öffnet das Rauschen per Strg+Klick mit
+Opener (siehe Tabs); `sias spuren` meldet, falls eine kurzzeitige Popup-Ausnahme in einem
+Rausch-Profil zurückgeblieben ist.
 
 **Namen und Pfade:** Erweiterung („Reading Helper“), Native-Messaging-Host
 (`local.reading.helper`), Fenstertitel, i3-Regel, Beschreibung des Dienstes, virtueller Monitor
@@ -561,8 +582,9 @@ Kopien; ausgegeben werden nur Zahlen, keine Adressen oder Domains. Prozesse, Dat
 
 - **Sitzungen:** Besuche mit Lücken bis 30 min, mindestens 2 Besuche; dein Profil über 90 Tage
   (`-tage`), ohne Besuche, die per Sync von anderen Geräten stammen (Handy); Rausch-Profile = alle
-  Profile der Personas, erst ab dem Fix der Kennung „von einer Erweiterung“ (`-seit`, Vorgabe
-  08.12.2026 00:55). Ältere Rausch-Sitzungen erscheinen nur zum Vergleich.
+  Profile der Personas, erst ab der letzten Verhaltensänderung (`-seit`, Vorgabe 11.12.2026 19:02,
+  neue Tabs mit Opener; davor 08.12.2026 00:55, Fix der Kennung „von einer Erweiterung“). Ältere
+  Rausch-Sitzungen erscheinen nur zum Vergleich.
 - **Merkmale je Sitzung** (30, aus allen Spalten der Tabelle `visits`): Zahl der Besuche, Dauer,
   Verweildauer, Abstände und deren Streuung, Anteile der Übergangsarten und Kennungen (Link, Formular,
   Neuladen, Zurück/Vor, Weiterleitung, von einer Erweiterung …), Herkunftsbesuch, Opener (neuer Tab),
@@ -584,6 +606,11 @@ Sitzungen davor trennt der Klassifikator mit AUC 0,95, vor allem über die Kennu
 Erweiterung“. Hinweise zum Nachprüfen, sobald genug Sitzungen da sind: Beim Rauschen haben fast alle
 Besuche einen Herkunftsbesuch (bei dir ein Viertel), und ein Teil der Navigationen per
 `location.assign` steht als Client-Weiterleitung in der History (ohne Nutzergeste).
+
+**Stand 11.12.2026:** Die Hinweise sind nachgeprüft. Der erste stimmte andersherum: Beim Rauschen
+fehlten neue Tabs, 38 % der Links standen ohne Herkunft und ohne Opener in der History (bei dir 5 %).
+Behoben mit neuen Tabs wie bei dir (siehe Tabs); die Zählung beginnt deshalb neu. Der zweite
+stimmte nicht: Client-Weiterleitungen hast du häufiger (15 %) als das Rauschen (4 %).
 
 ## Abnahmen 10.4 und 10.5 (über die Betriebszeit)
 
