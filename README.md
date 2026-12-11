@@ -600,8 +600,8 @@ Kopien; ausgegeben werden nur Zahlen, keine Adressen oder Domains. Prozesse, Dat
 
 - **Sitzungen:** Besuche mit Lücken bis 30 min, mindestens 2 Besuche; dein Profil über 90 Tage
   (`-tage`), ohne Besuche, die per Sync von anderen Geräten stammen (Handy); Rausch-Profile = alle
-  Profile der Personas, erst ab der letzten Verhaltensänderung (`-seit`, Vorgabe 11.12.2026 20:09,
-  neue Tabs mit Opener und Anteilen nach Herkunft; davor 08.12.2026 00:55, Fix der Kennung „von einer Erweiterung“). Ältere
+  Profile der Personas, erst ab der letzten Verhaltensänderung (`-seit`, Vorgabe 11.12.2026 21:34,
+  Maps-Ausflüge; davor 11.12.2026 20:09, neue Tabs mit Anteilen nach Herkunft; davor 08.12.2026 00:55, Fix der Kennung „von einer Erweiterung“). Ältere
   Rausch-Sitzungen erscheinen nur zum Vergleich.
 - **Merkmale je Sitzung** (30, aus allen Spalten der Tabelle `visits`): Zahl der Besuche, Dauer,
   Verweildauer, Abstände und deren Streuung, Anteile der Übergangsarten und Kennungen (Link, Formular,
