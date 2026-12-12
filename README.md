@@ -401,9 +401,12 @@ sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze 
 **Neue Tabs wie bei dir (11.12.2026):** Ein Link öffnet sich so oft in einem neuen Tab, wie du es
 tust, getrennt nach Links auf derselben Seite und auf eine andere. `sias calibrate` misst dafür,
 ob Opener- bzw. Vorgänger-Besuch auf derselben Seite lagen; der Vergleich läuft nur im Speicher,
-gespeichert wird nur der Anteil. Bei dir (90 Tage): derselbe Host 88 %, ein anderer 63 %. Einstiege
+gespeichert wird nur der Anteil. Bei dir (90 Tage): derselbe Host 43 %, ein anderer 64 %. Ein neuer
+Tab zählt nur, wenn der Opener laut Tab-Kennung (`context_annotations`) in einem anderen Tab liegt:
+Brave setzt den Opener auch, wenn eine Web-App im selben Tab nur ihre Adresse ändert (Maps). Bis
+12.12.2026 fehlte diese Prüfung, gemessen wurden deshalb fälschlich 88 % auf derselben Seite. Einstiege
 und Suchen öffnen einen neuen Tab im Verhältnis „andere Seite im neuen Tab“ zu „Link ohne Herkunft“
-(bei dir 25 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab steht ein Einstieg ohne
+(bei dir 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab steht ein Einstieg ohne
 Herkunft in der History. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
 
 Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen auf einen
@@ -414,7 +417,8 @@ synthetischer Klick als Popup gilt, erlaubt die Erweiterung Popups für die Quel
 dass keine zurückbleibt. Den neuen Tab ordnet sie über die normalisierte Adresse zu und setzt seine
 Positivlisten-Regel; solange sie wartet, blockiert eine Regel für das ganze Profil jede andere
 Navigation. Test in der Test-Instanz am 11.12.2026: 14 Link-Besuche, keiner mit der Kennung „von
-einer Erweiterung“, 7 % ohne Herkunft (vorher 38 %, bei dir 5 %).
+einer Erweiterung“, 7 % ohne Herkunft. Vergleichswerte ohne Adressänderungen innerhalb einer Seite:
+bei dir 21 %, im Rausch-Profil (alle Sitzungen bis 11.12.) 44 %.
 
 **Speicher (7.2):** Gemessen am 07.12.2026 in der Test-Instanz mit `-tabtest -virt` (bis zu
 3 Tabs, Proportional Set Size aller Prozesse der Instanz alle 5 s): im Mittel ≈ 500 MB, Spitze
@@ -605,7 +609,7 @@ Kopien; ausgegeben werden nur Zahlen, keine Adressen oder Domains. Prozesse, Dat
   Rausch-Sitzungen erscheinen nur zum Vergleich.
 - **Merkmale je Sitzung** (30, aus allen Spalten der Tabelle `visits`): Zahl der Besuche, Dauer,
   Verweildauer, Abstände und deren Streuung, Anteile der Übergangsarten und Kennungen (Link, Formular,
-  Neuladen, Zurück/Vor, Weiterleitung, von einer Erweiterung …), Herkunftsbesuch, Opener (neuer Tab),
+  Neuladen, Zurück/Vor, Weiterleitung, von einer Erweiterung …), Herkunftsbesuch, Opener (neuer Tab oder neue Ansicht im selben Tab),
   Kettentiefe, Domains und Adressen je Besuch, externer Referrer, Tageszeit. Kein Datum und kein
   Wochentag: Deine History reicht Monate zurück, das Rauschen erst Tage – das trennte trivial.
 - **Modell:** L2-regularisierte logistische Regression mit Klassengewichten, Standardisierung nur aus
@@ -626,7 +630,8 @@ Besuche einen Herkunftsbesuch (bei dir ein Viertel), und ein Teil der Navigation
 `location.assign` steht als Client-Weiterleitung in der History (ohne Nutzergeste).
 
 **Stand 11.12.2026:** Die Hinweise sind nachgeprüft. Der erste stimmte andersherum: Beim Rauschen
-fehlten neue Tabs, 38 % der Links standen ohne Herkunft und ohne Opener in der History (bei dir 5 %).
+fehlten neue Tabs, 44 % der Links standen ohne Herkunft und ohne Opener in der History (bei dir 21 %;
+am 12.12. korrigiert: die zuerst genannten 5 % enthielten Adressänderungen innerhalb einer Seite).
 Behoben mit neuen Tabs wie bei dir (siehe Tabs); die Zählung beginnt deshalb neu. Der zweite
 stimmte nicht: Client-Weiterleitungen hast du häufiger (15 %) als das Rauschen (4 %).
 

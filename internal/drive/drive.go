@@ -123,8 +123,8 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, 0.1, 0.9)
 	}
-	// Neue Tabs (11.12.2026, dein Verlauf): Links auf derselben Seite 84 % im neuen Tab, auf
-	// eine andere Seite nur 24 % – die bleiben meist im selben Tab und behalten ihre Herkunft.
+	// Neue Tabs (12.12.2026, dein Verlauf): Links auf derselben Seite 43 % im neuen Tab, auf
+	// eine andere Seite 64 %.
 	if st.LinksGleich >= minLinksTab {
 		m.NeuerTabGleich = clamp(st.NeuerTabGleich, 0.1, 0.9)
 	}

@@ -22,8 +22,11 @@ import (
 type Visit struct {
 	Time       time.Time
 	Duration   time.Duration
-	Transition int  // Kern-Übergangstyp (transition & 0xFF)
-	Opener     bool // in einem neuen Tab geöffnet (opener_visit gesetzt)
+	Transition int // Kern-Übergangstyp (transition & 0xFF)
+	// Opener: in einem neuen Tab geöffnet – opener_visit gesetzt UND der Opener liegt in einem
+	// anderen Tab. Im selben Tab setzt Brave opener_visit auch bei Adressänderungen innerhalb
+	// einer Seite (Maps, Web-Apps): HerkunftAnsicht.
+	Opener bool
 	// Herkunft: ob der Opener- bzw. Vorgänger-Besuch auf derselben Seite lag (behalten wird
 	// nur das Ergebnis des Vergleichs, keine Adresse).
 	Herkunft int
@@ -46,6 +49,8 @@ const (
 	HerkunftGleich           // Opener/Vorgänger auf derselben Seite
 	HerkunftFremd            // Opener/Vorgänger auf einer anderen Seite
 	HerkunftSync             // von einem anderen Gerät synchronisiert
+	HerkunftAnsicht          // neue Ansicht innerhalb derselben Seite (Opener im selben Tab)
+	HerkunftUnklar           // Herkunft bekannt, aber Tab unbekannt – zählt nicht
 )
 
 // Site: Host ohne „www.“ – derselbe Vergleich wie beim Rauschen (gleiche/andere Seite).
@@ -104,6 +109,9 @@ type Stats struct {
 	LinksGleich       int `json:"links_gleiche_seite"`
 	LinksFremd        int `json:"links_andere_seite"`
 	LinksOhneHerkunft int `json:"links_ohne_herkunft"`
+	// LinksAnsicht: neue Ansichten innerhalb einer Seite (kein Klick auf eine neue Seite, kein
+	// neuer Tab); zählen nicht in die Anteile.
+	LinksAnsicht int `json:"links_ansichten"`
 	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
 	// ohne längere Unterbrechung).
 	KartenSitzungen float64  `json:"karten_sitzungen"`
@@ -136,28 +144,32 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		// Adressen nur für den Vergleich gleiche/andere Seite: der Host je Besuch bleibt im
 		// Speicher, behalten wird nur das Ergebnis (Herkunft). Keine Titel.
 		rows, err := db.Query(`SELECT v.id, v.visit_time, v.visit_duration, v.transition, v.from_visit, v.opener_visit,
-			v.originator_cache_guid != '', COALESCE(u.url, '')
-			FROM visits v LEFT JOIN urls u ON u.id = v.url WHERE v.visit_time >= ? ORDER BY v.visit_time`,
+			v.originator_cache_guid != '', COALESCE(u.url, ''), COALESCE(a.tab_id, -1)
+			FROM visits v LEFT JOIN urls u ON u.id = v.url
+			LEFT JOIN context_annotations a ON a.visit_id = v.id
+			WHERE v.visit_time >= ? ORDER BY v.visit_time`,
 			toChrome(since.Add(-24*time.Hour)))
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		site := map[int64]string{}
+		tabs := map[int64]int64{}
 		for rows.Next() {
-			var id, t, d, tr, fv, op int64
+			var id, t, d, tr, fv, op, tab int64
 			var sync bool
 			var raw string
-			if err := rows.Scan(&id, &t, &d, &tr, &fv, &op, &sync, &raw); err != nil {
+			if err := rows.Scan(&id, &t, &d, &tr, &fv, &op, &sync, &raw, &tab); err != nil {
 				return err
 			}
 			here := Site(raw)
 			site[id] = here
+			tabs[id] = tab
 			u := uint32(tr)
 			if !keepVisit(u) || fromChrome(t).Before(since) {
 				continue
 			}
-			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Opener: op != 0, Karte: IsMaps(raw)}
+			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Karte: IsMaps(raw)}
 			src := op
 			if src == 0 {
 				src = fv
@@ -168,11 +180,16 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 				v.Herkunft = HerkunftSync
 			case src == 0 || !ok:
 				v.Herkunft = HerkunftUnbekannt
+			case tab <= 0 || tabs[src] <= 0:
+				v.Herkunft = HerkunftUnklar
+			case op != 0 && tab == tabs[op]:
+				v.Herkunft = HerkunftAnsicht
 			case from == here:
 				v.Herkunft = HerkunftGleich
 			default:
 				v.Herkunft = HerkunftFremd
 			}
+			v.Opener = op != 0 && (v.Herkunft == HerkunftGleich || v.Herkunft == HerkunftFremd)
 			out = append(out, v)
 		}
 		return rows.Err()
@@ -334,6 +351,8 @@ func Compute(vs []Visit) Stats {
 			}
 		case HerkunftUnbekannt:
 			st.LinksOhneHerkunft++
+		case HerkunftAnsicht:
+			st.LinksAnsicht++
 		}
 	}
 	if st.LinksGleich > 0 {

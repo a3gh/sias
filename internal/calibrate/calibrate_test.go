@@ -1,6 +1,8 @@
 package calibrate
 
 import (
+	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -81,9 +83,11 @@ func TestComputeNeuerTab(t *testing.T) {
 	add(3, HerkunftFremd, false)
 	add(3, HerkunftUnbekannt, false)
 	add(5, HerkunftSync, true) // zählt nicht
+	add(7, HerkunftAnsicht, false)
+	add(2, HerkunftUnklar, false)
 	vs = append(vs, Visit{Time: base.Add(time.Hour), Transition: tTyped, Herkunft: HerkunftUnbekannt})
 	st := Compute(vs)
-	if st.LinksGleich != 10 || st.LinksFremd != 4 || st.LinksOhneHerkunft != 3 {
+	if st.LinksGleich != 10 || st.LinksFremd != 4 || st.LinksOhneHerkunft != 3 || st.LinksAnsicht != 7 {
 		t.Fatalf("Anzahlen: %d %d %d", st.LinksGleich, st.LinksFremd, st.LinksOhneHerkunft)
 	}
 	if st.NeuerTabGleich != 0.8 || st.NeuerTabFremd != 0.25 || st.NeuerTabEinstieg != 0.25 {
@@ -119,5 +123,57 @@ func TestKarten(t *testing.T) {
 	}
 	if q.Mittel != 2.5 {
 		t.Fatalf("Ansichten je Ausflug: %+v, erwartet Mittel 2.5", q)
+	}
+}
+
+// Der Opener allein heißt nicht „neuer Tab“: Maps und andere Web-Apps setzen ihn bei jeder neuen
+// Ansicht im selben Tab (12.12.2026: 88 % statt 43 % neue Tabs gemessen).
+func TestReadHistoryTabs(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "History"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	exec := func(q string, a ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TABLE urls (id INTEGER, url TEXT)`)
+	exec(`CREATE TABLE visits (id INTEGER, url INTEGER, visit_time INTEGER, visit_duration INTEGER, transition INTEGER, from_visit INTEGER, opener_visit INTEGER, originator_cache_guid TEXT)`)
+	exec(`CREATE TABLE context_annotations (visit_id INTEGER, tab_id INTEGER)`)
+	exec(`INSERT INTO urls VALUES (1, 'https://a.example/'), (2, 'https://b.example/')`)
+	for i, r := range []struct{ url, from, opener, tab int }{
+		{1, 0, 0, 10}, // 1: Einstieg
+		{1, 0, 1, 10}, // 2: Ansicht im selben Tab
+		{1, 0, 1, 11}, // 3: neuer Tab, gleiche Seite
+		{2, 0, 1, 12}, // 4: neuer Tab, andere Seite
+		{2, 1, 0, 10}, // 5: selber Tab, andere Seite
+		{1, 0, 1, -1}, // 6: Tab unbekannt
+	} {
+		exec(`INSERT INTO visits VALUES (?, ?, ?, 0, 0, ?, ?, '')`, i+1, r.url, toChrome(now.Add(time.Duration(i-10)*time.Second)), r.from, r.opener)
+		exec(`INSERT INTO context_annotations VALUES (?, ?)`, i+1, r.tab)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := ReadHistory(dir, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		h  int
+		op bool
+	}{{HerkunftUnbekannt, false}, {HerkunftAnsicht, false}, {HerkunftGleich, true}, {HerkunftFremd, true}, {HerkunftFremd, false}, {HerkunftUnklar, false}}
+	if len(vs) != len(want) {
+		t.Fatalf("%d Besuche, erwartet %d", len(vs), len(want))
+	}
+	for i, w := range want {
+		if vs[i].Herkunft != w.h || vs[i].Opener != w.op {
+			t.Errorf("Besuch %d: Herkunft %d Opener %v, erwartet %d %v", i+1, vs[i].Herkunft, vs[i].Opener, w.h, w.op)
+		}
 	}
 }

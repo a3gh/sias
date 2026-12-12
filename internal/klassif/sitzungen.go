@@ -126,7 +126,7 @@ var Merkmale = []Merkmal{
 	{"von erweiterung (anteil)", false},
 	{"weiterleitung (anteil)", false},
 	{"mit herkunftsbesuch (anteil)", false},
-	{"neuer tab/opener (anteil)", false},
+	{"opener: neuer tab/ansicht (anteil)", false},
 	{"kettentiefe max (log)", false},
 	{"domains je besuch", false},
 	{"adressen je besuch", false},
