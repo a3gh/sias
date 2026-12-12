@@ -31,6 +31,32 @@ type Visit struct {
 	// nur das Ergebnis des Vergleichs, keine Adresse).
 	Herkunft int
 	Karte    bool // Google Maps (jede Kartenansicht ist ein eigener Besuch)
+	// Vordergrund: Zeit, in der die Seite sichtbar vorn war, samt späterer Ansichten innerhalb
+	// derselben Seite; 0 = unbekannt. Anders als Duration ohne Zeit in Hintergrund-Tabs.
+	Vordergrund time.Duration
+	Typ         int
+}
+
+// Seitentyp für die Lesezeit.
+const (
+	TypSeite = iota
+	TypSuche // Ergebnisseite einer Suchmaschine
+	TypStart // Startseite
+)
+
+// seitentyp schätzt den Seitentyp aus der Adresse (behalten wird nur der Typ).
+func seitentyp(raw string) int {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return TypSeite
+	}
+	switch h := strings.TrimPrefix(u.Hostname(), "www."); {
+	case u.Query().Get("q") != "" && (h == "search.brave.com" || h == "duckduckgo.com" || h == "bing.com" || strings.HasPrefix(h, "google.")):
+		return TypSuche
+	case strings.Trim(u.Path, "/") == "" && u.RawQuery == "":
+		return TypStart
+	}
+	return TypSeite
 }
 
 // IsMaps: Adresse ist eine Ansicht von Google Maps.
@@ -112,6 +138,13 @@ type Stats struct {
 	// LinksAnsicht: neue Ansichten innerhalb einer Seite (kein Klick auf eine neue Seite, kein
 	// neuer Tab); zählen nicht in die Anteile.
 	LinksAnsicht int `json:"links_ansichten"`
+	// Lesezeit (P4): Vordergrundzeit je Seite in Sekunden, nach Seitentyp, ab 1 s (darunter sind
+	// es Durchgangsseiten); LesezeitN: Anzahl der Seiten je Typ.
+	LesezeitSuche Quantile `json:"lesezeit_suche_sek"`
+	LesezeitStart Quantile `json:"lesezeit_start_sek"`
+	LesezeitSeite Quantile `json:"lesezeit_seite_sek"`
+	LesezeitN     [3]int   `json:"lesezeit_anzahl"`
+
 	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
 	// ohne längere Unterbrechung).
 	KartenSitzungen float64  `json:"karten_sitzungen"`
@@ -144,7 +177,7 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		// Adressen nur für den Vergleich gleiche/andere Seite: der Host je Besuch bleibt im
 		// Speicher, behalten wird nur das Ergebnis (Herkunft). Keine Titel.
 		rows, err := db.Query(`SELECT v.id, v.visit_time, v.visit_duration, v.transition, v.from_visit, v.opener_visit,
-			v.originator_cache_guid != '', COALESCE(u.url, ''), COALESCE(a.tab_id, -1)
+			v.originator_cache_guid != '', COALESCE(u.url, ''), COALESCE(a.tab_id, -1), COALESCE(a.total_foreground_duration, -1)
 			FROM visits v LEFT JOIN urls u ON u.id = v.url
 			LEFT JOIN context_annotations a ON a.visit_id = v.id
 			WHERE v.visit_time >= ? ORDER BY v.visit_time`,
@@ -155,11 +188,12 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		defer rows.Close()
 		site := map[int64]string{}
 		tabs := map[int64]int64{}
+		doc := map[int64]int{} // Besuch → Stelle seiner Seite in out (für Ansichten innerhalb)
 		for rows.Next() {
-			var id, t, d, tr, fv, op, tab int64
+			var id, t, d, tr, fv, op, tab, fg int64
 			var sync bool
 			var raw string
-			if err := rows.Scan(&id, &t, &d, &tr, &fv, &op, &sync, &raw, &tab); err != nil {
+			if err := rows.Scan(&id, &t, &d, &tr, &fv, &op, &sync, &raw, &tab, &fg); err != nil {
 				return err
 			}
 			here := Site(raw)
@@ -190,6 +224,16 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 				v.Herkunft = HerkunftFremd
 			}
 			v.Opener = op != 0 && (v.Herkunft == HerkunftGleich || v.Herkunft == HerkunftFremd)
+			if fg > 0 && !sync && !v.Karte {
+				v.Vordergrund, v.Typ = time.Duration(fg)*time.Microsecond, seitentyp(raw)
+			}
+			if i, ok := doc[op]; ok && v.Herkunft == HerkunftAnsicht {
+				doc[id] = i
+				out[i].Vordergrund += v.Vordergrund
+				v.Vordergrund = 0
+			} else {
+				doc[id] = len(out)
+			}
 			out = append(out, v)
 		}
 		return rows.Err()
@@ -326,6 +370,16 @@ func Compute(vs []Visit) Stats {
 	}
 
 	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
+	var lese [3][]float64
+	for _, v := range vs {
+		if v.Vordergrund >= time.Second && v.Vordergrund < 2*time.Hour && v.Transition != tReload {
+			lese[v.Typ] = append(lese[v.Typ], v.Vordergrund.Seconds())
+		}
+	}
+	st.LesezeitSeite, st.LesezeitSuche, st.LesezeitStart = quantile(lese[TypSeite]), quantile(lese[TypSuche]), quantile(lese[TypStart])
+	for i := range lese {
+		st.LesezeitN[i] = len(lese[i])
+	}
 	st.SitzungenProTag = quantile(tage)
 	st.SitzungsdauerMin = quantile(dauer)
 	st.SeitenProSitzung = quantile(seiten)

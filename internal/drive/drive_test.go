@@ -2,6 +2,7 @@ package drive
 
 import (
 	"math/rand/v2"
+	"sort"
 	"strings"
 	"testing"
 
@@ -183,5 +184,31 @@ func TestSearchHome(t *testing.T) {
 		if got := searchHome(raw); got != want {
 			t.Errorf("searchHome(%q) = %v, erwartet %v", raw, got, want)
 		}
+	}
+}
+
+func TestReadTime(t *testing.T) {
+	p, f, _ := setup(t)
+	st := calibrate.Stats{Besuche: 1000, LesezeitN: [3]int{500, 500, 10},
+		LesezeitSeite: calibrate.Quantile{P10: 2, P50: 9, P90: 70},
+		LesezeitSuche: calibrate.Quantile{P10: 2, P50: 6, P90: 26},
+		LesezeitStart: calibrate.Quantile{P10: 2, P50: 22, P90: 400}}
+	m := MixFromStats(st)
+	if m.Lesezeit[calibrate.TypStart].Median != 0 {
+		t.Fatal("zu wenige Startseiten: Vorgabe erwartet")
+	}
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: m, DwellScale: 1}, p, f, nil)
+	pg := pageInfo{Page: safety.Page{URL: "https://news.example/politik", Title: "Politik"}}
+	var xs []float64
+	for i := 0; i < 2001; i++ {
+		x := s.readTime(pg).Seconds()
+		if x < 1.5 || x > 600 {
+			t.Fatalf("Lesezeit %v außerhalb der Grenzen", x)
+		}
+		xs = append(xs, x)
+	}
+	sort.Float64s(xs)
+	if med := xs[1000]; med < 7.5 || med > 10.5 {
+		t.Fatalf("Median %.1f s, erwartet etwa 9", med)
 	}
 }

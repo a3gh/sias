@@ -144,7 +144,7 @@ func TestReadHistoryTabs(t *testing.T) {
 	}
 	exec(`CREATE TABLE urls (id INTEGER, url TEXT)`)
 	exec(`CREATE TABLE visits (id INTEGER, url INTEGER, visit_time INTEGER, visit_duration INTEGER, transition INTEGER, from_visit INTEGER, opener_visit INTEGER, originator_cache_guid TEXT)`)
-	exec(`CREATE TABLE context_annotations (visit_id INTEGER, tab_id INTEGER)`)
+	exec(`CREATE TABLE context_annotations (visit_id INTEGER, tab_id INTEGER, total_foreground_duration INTEGER)`)
 	exec(`INSERT INTO urls VALUES (1, 'https://a.example/'), (2, 'https://b.example/')`)
 	for i, r := range []struct{ url, from, opener, tab int }{
 		{1, 0, 0, 10}, // 1: Einstieg
@@ -155,7 +155,7 @@ func TestReadHistoryTabs(t *testing.T) {
 		{1, 0, 1, -1}, // 6: Tab unbekannt
 	} {
 		exec(`INSERT INTO visits VALUES (?, ?, ?, 0, 0, ?, ?, '')`, i+1, r.url, toChrome(now.Add(time.Duration(i-10)*time.Second)), r.from, r.opener)
-		exec(`INSERT INTO context_annotations VALUES (?, ?)`, i+1, r.tab)
+		exec(`INSERT INTO context_annotations VALUES (?, ?, ?)`, i+1, r.tab, 2000000)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -168,6 +168,10 @@ func TestReadHistoryTabs(t *testing.T) {
 		h  int
 		op bool
 	}{{HerkunftUnbekannt, false}, {HerkunftAnsicht, false}, {HerkunftGleich, true}, {HerkunftFremd, true}, {HerkunftFremd, false}, {HerkunftUnklar, false}}
+	// Besuch 2 ist eine Ansicht von Besuch 1: Lesezeit zählt dort.
+	if len(vs) == len(want) && (vs[0].Vordergrund != 4*time.Second || vs[1].Vordergrund != 0 || vs[0].Typ != TypStart) {
+		t.Errorf("Lesezeit: %v %v Typ %d", vs[0].Vordergrund, vs[1].Vordergrund, vs[0].Typ)
+	}
 	if len(vs) != len(want) {
 		t.Fatalf("%d Besuche, erwartet %d", len(vs), len(want))
 	}

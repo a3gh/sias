@@ -99,7 +99,12 @@ type Mix struct {
 	// Kartenansichten je Ausflug (nur Personas mit Orten).
 	Karte          float64
 	KarteAnsichten float64
+	// Lesezeit je Seitentyp (calibrate.TypSeite, TypSuche, TypStart); Median 0 = Vorgabe.
+	Lesezeit [3]Lesezeit
 }
+
+// Lesezeit: Log-Normal-Verteilung der Zeit auf einer Seite, Scrollen eingeschlossen.
+type Lesezeit struct{ Median, Sigma float64 }
 
 // DefaultMix gilt ohne Kalibrierung.
 var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5,
@@ -133,6 +138,13 @@ func MixFromStats(st calibrate.Stats) Mix {
 	}
 	if st.LinksOhneHerkunft >= minLinksTab {
 		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, 0.05, 0.9)
+	}
+	// Lesezeit aus der Vordergrundzeit. Startseiten bleiben bei dir oft einfach offen (90 %:
+	// 396 s) – Median und Streuung sind deshalb begrenzt.
+	for typ, q := range map[int]calibrate.Quantile{calibrate.TypSeite: st.LesezeitSeite, calibrate.TypSuche: st.LesezeitSuche, calibrate.TypStart: st.LesezeitStart} {
+		if st.LesezeitN[typ] >= minLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, 4, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
+		}
 	}
 	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
 	if st.Sitzungen >= 30 {
@@ -536,8 +548,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 2 + s.rng.IntN(6), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-			d := dwellTime(s.rng, o.DwellScale*s.dwellFactor(page))
+			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
+			d, t0 := s.readTime(page), time.Now()
+			steps := min(max(int(d.Seconds()/3), 1), 2+s.rng.IntN(6))
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+			d = max(d-time.Since(t0), 300*time.Millisecond)
 			if o.Duration > 0 {
 				// nicht über das Sitzungsende hinaus verweilen
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
@@ -976,8 +991,31 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 	}
 }
 
-// dwellTime: Log-Normal-Verteilung, Median ~25 s. Die kalibrierte Verweildauer ist durch Tabs,
-// Weiterleitungen und Reloads verzerrt (Median wenige Sekunden) und wird nicht übernommen.
+// readTime: Zeit auf einer Seite samt Scrollen, aus der Kalibrierung; ohne sie dwellTime.
+// Artikel, Threads und Buchseiten etwas länger als andere Seiten (dwellArticle).
+func (s *session) readTime(pg pageInfo) time.Duration {
+	f := s.dwellFactor(pg)
+	typ, k := calibrate.TypSeite, f
+	switch f {
+	case dwellSearch:
+		typ, k = calibrate.TypSuche, 1
+	case dwellHome:
+		typ, k = calibrate.TypStart, 1
+	}
+	l := s.o.Mix.Lesezeit[typ]
+	if l.Median <= 0 {
+		return dwellTime(s.rng, s.o.DwellScale*f)
+	}
+	scale := s.o.DwellScale
+	if scale <= 0 {
+		scale = 1
+	}
+	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
+	return time.Duration(min(max(sec, 1.5), 600) * scale * float64(time.Second))
+}
+
+// dwellTime: Log-Normal-Verteilung, Median ~25 s – Vorgabe ohne Kalibrierung. Die Verweildauer der
+// Tabelle visits ist durch Tabs, Weiterleitungen und Reloads verzerrt und wird nicht übernommen.
 func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
