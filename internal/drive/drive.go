@@ -176,6 +176,7 @@ type session struct {
 	tab          any
 	started      bool // im Tab ist schon eine Seite geladen (danach neue Tabs möglich)
 	depth        int
+	tabRoot      int             // Tiefe der ersten Seite im aktuellen Tab: davor gibt es kein „zurück“
 	badMach      map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
 	searches     int
 	pages        int
@@ -610,7 +611,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		case x < o.Mix.Search+o.Mix.Entry || s.depth >= max(1, p.Entdeckung.MaxTiefe):
 			o.Trace("    Lust auf etwas anderes (Tiefe %d)", s.depth)
 			s.entry()
-		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.depth > 0:
+		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.canBack():
 			o.Trace("    zurück")
 			if r, err := srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second); err == nil {
 				s.depth--
@@ -793,7 +794,7 @@ func (s *session) entry() {
 	for i := 0; i < 5; i++ {
 		seed := "https://" + s.pickSeed()
 		if s.navigateNew(seed) {
-			s.depth = 0
+			s.depth, s.tabRoot = 0, 0
 			s.paging = 0
 			s.o.Trace("    neuer Einstieg: %s", seed)
 			return
@@ -878,7 +879,7 @@ func (s *session) search(ctx context.Context) {
 	if m != "" && s.rng.Float64() < s.o.Mix.Omnibox {
 		if q := s.pickQuery(); q != "" && s.navigateNew(OmniboxURL(m, q)) {
 			s.searches++
-			s.depth = 0
+			s.depth, s.tabRoot = 0, 0
 			s.o.Trace("    Adressleiste: %q bei %s", q, m)
 			return
 		}
@@ -922,7 +923,7 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 		return
 	}
 	s.searches++
-	s.depth = 0
+	s.depth, s.tabRoot = 0, 0
 	s.o.Trace("    getippt: %q (%d Tasten, %v Vorschlags-Anfragen, abgeschickt %v)", q, len(keys), tr["suggest"], tr["submitted"])
 	stuck := false
 	if tr["submitted"] == true {

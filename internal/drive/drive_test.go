@@ -236,3 +236,22 @@ func TestPause(t *testing.T) {
 		t.Fatalf("ohne Kalibrierung Pause %v", d)
 	}
 }
+
+func TestCanBack(t *testing.T) {
+	s := &session{}
+	if s.canBack() {
+		t.Fatal("Einstieg: kein zurück")
+	}
+	s.depth = 1 // Link im selben Tab
+	if !s.canBack() {
+		t.Fatal("nach einem Link geht zurück")
+	}
+	s.tabRoot, s.depth = s.depth+1, s.depth+1 // Link im neuen Tab
+	if s.canBack() {
+		t.Fatal("frischer Tab: kein zurück")
+	}
+	s.depth++
+	if !s.canBack() {
+		t.Fatal("zweite Seite im neuen Tab: zurück geht")
+	}
+}

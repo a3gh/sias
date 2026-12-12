@@ -77,7 +77,7 @@ func (s *session) switchBackground() bool {
 	}
 	old := s.tab
 	s.tab = next.id
-	s.depth, s.paging, s.pageRun = 0, 0, false
+	s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
 	s.skipCount = true
 	if len(s.bg) < maxBgTabs && s.rng.Float64() < bgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
@@ -147,6 +147,8 @@ func (s *session) openNewTab(target string, link bool) bool {
 	}
 	old := s.tab
 	s.tab = id
+	// follow erhöht die Tiefe erst danach; Einstieg und Suche setzen beide Werte auf 0.
+	s.tabRoot = s.depth + 1
 	if len(s.bg) < maxBgTabs && s.rng.Float64() < bgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
 	} else {
@@ -155,3 +157,7 @@ func (s *session) openNewTab(target string, link bool) bool {
 	s.newTabs++
 	return true
 }
+
+// canBack: Im aktuellen Tab gibt es eine Seite, zu der „zurück“ führt. Ein frischer Tab hat keine –
+// dort blieb die Persona auf derselben Seite, die dann doppelt zählte (12.12.2026).
+func (s *session) canBack() bool { return s.depth > s.tabRoot }
