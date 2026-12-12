@@ -144,6 +144,10 @@ type Stats struct {
 	LesezeitStart Quantile `json:"lesezeit_start_sek"`
 	LesezeitSeite Quantile `json:"lesezeit_seite_sek"`
 	LesezeitN     [3]int   `json:"lesezeit_anzahl"`
+	// Pausen: Anteil der Abstände über PauseAb vor einer neuen Seite (innerhalb einer Sitzung) und
+	// deren Länge – anderes Fenster, Gespräch, Kaffee.
+	PausenAnteil float64  `json:"pausen_anteil"`
+	PausenSek    Quantile `json:"pausen_sek"`
 
 	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
 	// ohne längere Unterbrechung).
@@ -370,6 +374,7 @@ func Compute(vs []Visit) Stats {
 	}
 
 	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
+	st.PausenAnteil, st.PausenSek = pausen(vs)
 	var lese [3][]float64
 	for _, v := range vs {
 		if v.Vordergrund >= time.Second && v.Vordergrund < 2*time.Hour && v.Transition != tReload {
@@ -480,6 +485,30 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// PauseAb: ab diesem Abstand gilt die Zeit vor einer neuen Seite als Pause.
+const PauseAb = 2 * time.Minute
+
+// pausen misst die Abstände vor neuen Seiten; neue Ansichten und Neuladen beenden eine Pause,
+// zählen aber nicht als neue Seite (Maps und sich selbst ladende Seiten).
+func pausen(vs []Visit) (float64, Quantile) {
+	n, long := 0, []float64(nil)
+	for i := 1; i < len(vs); i++ {
+		v := vs[i]
+		gap := v.Time.Sub(vs[i-1].Time)
+		if gap > SessionGap || v.Herkunft == HerkunftAnsicht || v.Transition == tReload {
+			continue
+		}
+		n++
+		if gap > PauseAb {
+			long = append(long, gap.Seconds())
+		}
+	}
+	if n == 0 {
+		return 0, Quantile{}
+	}
+	return float64(len(long)) / float64(n), quantile(long)
 }
 
 // karten: Anteil der Sitzungen mit Maps und Ansichten je Ausflug. Ein Ausflug endet, wenn

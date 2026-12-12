@@ -101,6 +101,10 @@ type Mix struct {
 	KarteAnsichten float64
 	// Lesezeit je Seitentyp (calibrate.TypSeite, TypSuche, TypStart); Median 0 = Vorgabe.
 	Lesezeit [3]Lesezeit
+	// Pause: Anteil der Seiten, nach denen die Persona minutenlang nichts tut, und Median der
+	// Pause in Sekunden (nur aus der Kalibrierung; zusammen mit der kurzen Lesezeit).
+	Pause    float64
+	PauseSek float64
 }
 
 // Lesezeit: Log-Normal-Verteilung der Zeit auf einer Seite, Scrollen eingeschlossen.
@@ -145,6 +149,11 @@ func MixFromStats(st calibrate.Stats) Mix {
 		if st.LesezeitN[typ] >= minLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, 4, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
 		}
+	}
+	if m.Lesezeit[calibrate.TypSeite].Median > 0 && st.PausenSek.P50 > 0 {
+		// Etwa ein Viertel der Abstände über 2 min sind schon lange Lesezeiten.
+		m.Pause = clamp(0.75*st.PausenAnteil, 0, 0.25)
+		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), 600)
 	}
 	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
 	if st.Sitzungen >= 30 {
@@ -534,6 +543,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			continue
 		}
 		// Video ansehen oder lesen (scrollen und verweilen)
+		t0 := time.Now() // die Prüfung auf Videos zählt zur Lesezeit
 		watched, err := s.watch(ctx, page.URL)
 		if err != nil {
 			s.summary(start)
@@ -549,10 +559,14 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
 			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
-			d, t0 := s.readTime(page), time.Now()
+			d := s.readTime(page)
 			steps := min(max(int(d.Seconds()/3), 1), 2+s.rng.IntN(6))
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 			d = max(d-time.Since(t0), 300*time.Millisecond)
+			if p := s.pause(); p > 0 {
+				o.Trace("    Pause: %s", p.Round(time.Second))
+				d += p
+			}
 			if o.Duration > 0 {
 				// nicht über das Sitzungsende hinaus verweilen
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
@@ -1012,6 +1026,19 @@ func (s *session) readTime(pg pageInfo) time.Duration {
 	}
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
 	return time.Duration(min(max(sec, 1.5), 600) * scale * float64(time.Second))
+}
+
+// pause: meist 0, sonst eine Pause von Minuten (Log-Normal um den Median der Kalibrierung).
+func (s *session) pause() time.Duration {
+	if s.o.Mix.Pause <= 0 || s.rng.Float64() >= s.o.Mix.Pause {
+		return 0
+	}
+	scale := s.o.DwellScale
+	if scale <= 0 {
+		scale = 1
+	}
+	sec := s.o.Mix.PauseSek * math.Exp(0.6*s.rng.NormFloat64())
+	return time.Duration(min(max(sec, calibrate.PauseAb.Seconds()), 1200) * scale * float64(time.Second))
 }
 
 // dwellTime: Log-Normal-Verteilung, Median ~25 s – Vorgabe ohne Kalibrierung. Die Verweildauer der

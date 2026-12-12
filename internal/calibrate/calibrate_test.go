@@ -181,3 +181,19 @@ func TestReadHistoryTabs(t *testing.T) {
 		}
 	}
 }
+
+func TestPausen(t *testing.T) {
+	base := time.Date(2026, 12, 12, 12, 0, 0, 0, time.Local)
+	at := func(sec int) time.Time { return base.Add(time.Duration(sec) * time.Second) }
+	share, q := pausen([]Visit{
+		{Time: at(0)}, {Time: at(10)},
+		{Time: at(310)}, // 300 s: Pause
+		{Time: at(610), Herkunft: HerkunftAnsicht}, // keine neue Seite
+		{Time: at(910), Transition: tReload},       // keine neue Seite
+		{Time: at(915)}, {Time: at(920)},
+		{Time: at(920 + 7200)}, // neue Sitzung
+	})
+	if share != 0.25 || q.P50 != 300 {
+		t.Fatalf("Anteil %v, Median %v; erwartet 0.25 und 300", share, q.P50)
+	}
+}

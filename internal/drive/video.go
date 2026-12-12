@@ -45,6 +45,21 @@ func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration
 	return min(d, videoMax, max(left, 0))
 }
 
+// videoPage: Auf der Seite geht es um ein Video (Adresse eines Videos oder Videoportal).
+func videoPage(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := "." + u.Hostname()
+	for _, d := range []string{".youtube.com", ".youtu.be", ".vimeo.com", ".twitch.tv", ".dailymotion.com", ".ardmediathek.de", ".zdf.de", ".arte.tv"} {
+		if strings.HasSuffix(h, d) {
+			return true
+		}
+	}
+	return strings.Contains(u.Path, "/watch") || strings.Contains(u.Path, "/video")
+}
+
 // watch schaut das Video der aktuellen Seite, falls es eines gibt und die Persona will.
 // Rückgabe: true, wenn geschaut wurde (dann entfällt das normale Verweilen).
 func (s *session) watch(ctx context.Context, page string) (bool, error) {
@@ -73,7 +88,13 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		_, _ = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "play", "quality": quality}, 15*time.Second)
 		started = true
 	}
-	for i := 0; i < 6 && length == 0; i++ {
+	// Außerhalb von Videoseiten (Spiele, Nachrichten) bleibt die Länge meist aus: dort nur kurz
+	// warten statt auf jeder Seite 9 s (kongregate.com, 12.12.2026).
+	tries := 2
+	if videoPage(page) {
+		tries = 6
+	}
+	for i := 0; i < tries && length == 0; i++ {
 		if err := sleep(ctx, 1500*time.Millisecond, s.checkStop); err != nil {
 			return false, err
 		}

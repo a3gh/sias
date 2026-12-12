@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"sias/internal/calibrate"
 	"sias/internal/persona"
@@ -210,5 +211,28 @@ func TestReadTime(t *testing.T) {
 	sort.Float64s(xs)
 	if med := xs[1000]; med < 7.5 || med > 10.5 {
 		t.Fatalf("Median %.1f s, erwartet etwa 9", med)
+	}
+}
+
+func TestPause(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: Mix{Pause: 0.1, PauseSek: 270}, DwellScale: 1}, p, f, nil)
+	n := 0
+	for i := 0; i < 5000; i++ {
+		d := s.pause()
+		if d == 0 {
+			continue
+		}
+		n++
+		if d < calibrate.PauseAb || d > 20*time.Minute {
+			t.Fatalf("Pause %v", d)
+		}
+	}
+	if n < 430 || n > 570 {
+		t.Fatalf("%d Pausen auf 5000 Seiten, erwartet etwa 500", n)
+	}
+	s.o.Mix = DefaultMix
+	if d := s.pause(); d != 0 {
+		t.Fatalf("ohne Kalibrierung Pause %v", d)
 	}
 }

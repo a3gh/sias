@@ -53,3 +53,16 @@ func TestWatchPlan(t *testing.T) {
 		t.Error("Livestream (Dauer unbekannt) geschaut")
 	}
 }
+
+func TestVideoPage(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://www.youtube.com/":                true,
+		"https://www.tagesschau.de/video/x":       true,
+		"https://www.kongregate.com/en/games/a/b": false,
+		"https://notyoutube.com/":                 false,
+	} {
+		if got := videoPage(raw); got != want {
+			t.Errorf("videoPage(%q) = %v", raw, got)
+		}
+	}
+}

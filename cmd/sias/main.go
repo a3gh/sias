@@ -807,6 +807,7 @@ func printCalibration(st calibrate.Stats) {
 	q("Lesezeit Ergebnisseite", st.LesezeitSuche, "s")
 	q("Lesezeit Startseite", st.LesezeitStart, "s")
 	q("Lesezeit übrige Seiten", st.LesezeitSeite, "s")
+	q(fmt.Sprintf("Pausen (%.0f %% d. Seiten)", st.PausenAnteil*100), st.PausenSek, "s")
 	q("Abstand zw. Seiten", st.AbstandInSitzungSek, "s")
 	fmt.Print("  Übergänge:")
 	for _, k := range []string{"link", "getippt", "lesezeichen", "suche_adressleiste", "neu_laden", "formular", "automatisch", "sonstige"} {
