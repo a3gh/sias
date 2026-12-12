@@ -436,7 +436,7 @@ In deinem Verlauf steht Google Maps für 14 % aller Besuche: Jede neue Kartenans
 Besuch, 1–2 s nach dem vorigen, mit diesem als Opener. Diese Ketten machten den größten Teil deiner
 kurzen Abstände aus, die das Rauschen nicht hatte (Klassifikator, 11.12.2026). Deshalb sucht eine
 Persona mit `orte` ab und zu einen Ort auf Google Maps und bewegt die Karte: ziehen oder mit dem
-Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, 1,5–6 s Pause dazwischen.
+Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, meist 2–3 s je Bewegung, manchmal länger.
 
 - **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (bei dir 25 %
   der Sitzungen), Vorgabe 15 %.

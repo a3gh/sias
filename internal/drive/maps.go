@@ -88,7 +88,13 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			moved++
 		}
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
-		if err := sleep(ctx, time.Duration(1500+s.rng.IntN(4500))*time.Millisecond, s.checkStop); err != nil {
+		// Meist gleich weiter (mapPan wartet selbst 1,5 s; bei dir 1–2 s je Ansicht), manchmal
+		// schaut die Persona genauer hin.
+		look := 100 + s.rng.IntN(900)
+		if s.rng.Float64() < 0.2 {
+			look = 2000 + s.rng.IntN(6000)
+		}
+		if err := sleep(ctx, time.Duration(look)*time.Millisecond, s.checkStop); err != nil {
 			return true
 		}
 	}
