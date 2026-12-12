@@ -563,7 +563,8 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			d := s.readTime(page)
 			steps := min(max(int(d.Seconds()/3), 1), 2+s.rng.IntN(6))
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
-			d = max(d-time.Since(t0), 300*time.Millisecond)
+			// Bis zum nächsten Klick vergeht noch gut eine Sekunde (pageClick, neuer Tab).
+			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
 			if p := s.pause(); p > 0 {
 				o.Trace("    Pause: %s", p.Round(time.Second))
 				d += p
@@ -711,6 +712,11 @@ func (s *session) readPage() (pageInfo, error) {
 	if err != nil {
 		return pageInfo{}, err
 	}
+	return s.parsePage(lr), nil
+}
+
+// parsePage wertet die Antwort der Erweiterung auf „links“ aus.
+func (s *session) parsePage(lr map[string]any) pageInfo {
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
@@ -722,11 +728,6 @@ func (s *session) readPage() (pageInfo, error) {
 	}
 	pi.Challenge, _ = lr["challenge"].(bool)
 	pi.BlockPage, _ = lr["blockpage"].(string)
-	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
-	// Ausnahme: Bot-Prüfungen über dem Inhalt (YouTube) – die Seite darunter kann voller Links sein.
-	if len(pi.Links) >= 10 && !botCheck(pi.BlockPage) {
-		pi.BlockPage = ""
-	}
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
 		m, _ := l.(map[string]any)
@@ -735,7 +736,12 @@ func (s *session) readPage() (pageInfo, error) {
 		r, _ := m["rel"].(string)
 		pi.Links = append(pi.Links, link{h, t, r})
 	}
-	return pi, nil
+	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
+	// Ausnahme: Bot-Prüfungen über dem Inhalt (YouTube) – die Seite darunter kann voller Links sein.
+	if len(pi.Links) >= 10 && !botCheck(pi.BlockPage) {
+		pi.BlockPage = ""
+	}
+	return pi
 }
 
 // navigate prüft das Ziel und ruft es auf. false: gesperrt oder Rate-Limit.
@@ -1007,15 +1013,18 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 }
 
 // readTime: Zeit auf einer Seite samt Scrollen, aus der Kalibrierung; ohne sie dwellTime.
-// Artikel, Threads und Buchseiten etwas länger als andere Seiten (dwellArticle).
+// Artikel, Threads und Buchseiten etwas länger als andere Seiten: Der gemessene Median umfasst
+// beide, bei dir sind tiefe Seiten 1,2-mal so lange vorn wie flache (12.12.2026).
 func (s *session) readTime(pg pageInfo) time.Duration {
 	f := s.dwellFactor(pg)
-	typ, k := calibrate.TypSeite, f
+	typ, k := calibrate.TypSeite, 0.9
 	switch f {
 	case dwellSearch:
 		typ, k = calibrate.TypSuche, 1
 	case dwellHome:
 		typ, k = calibrate.TypStart, 1
+	case dwellArticle:
+		k = 1.1
 	}
 	l := s.o.Mix.Lesezeit[typ]
 	if l.Median <= 0 {

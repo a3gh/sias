@@ -209,8 +209,8 @@ func TestReadTime(t *testing.T) {
 		xs = append(xs, x)
 	}
 	sort.Float64s(xs)
-	if med := xs[1000]; med < 7.5 || med > 10.5 {
-		t.Fatalf("Median %.1f s, erwartet etwa 9", med)
+	if med := xs[1000]; med < 7 || med > 9.5 {
+		t.Fatalf("Median %.1f s, erwartet etwa 8", med)
 	}
 }
 
@@ -253,5 +253,27 @@ func TestCanBack(t *testing.T) {
 	s.depth++
 	if !s.canBack() {
 		t.Fatal("zweite Seite im neuen Tab: zurück geht")
+	}
+}
+
+// Die Links müssen vor der Sperrseiten-Regel eingelesen sein (bis 12.12.2026 griff sie nie).
+func TestParsePageBlockPage(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	answer := func(msg string, links int) map[string]any {
+		var ls []any
+		for i := 0; i < links; i++ {
+			ls = append(ls, map[string]any{"href": "https://news.example/a", "text": "Beitrag"})
+		}
+		return map[string]any{"url": "https://news.example/x", "title": "x", "blockpage": msg, "links": ls}
+	}
+	if pi := s.parsePage(answer("Access denied", 2)); pi.BlockPage == "" {
+		t.Error("karge Sperrseite nicht erkannt")
+	}
+	if pi := s.parsePage(answer("Access denied", 12)); pi.BlockPage != "" || len(pi.Links) != 12 {
+		t.Errorf("Beitrag mit Links gilt als Sperrseite (%q, %d Links)", pi.BlockPage, len(pi.Links))
+	}
+	if pi := s.parsePage(answer("confirm you're not a bot", 40)); pi.BlockPage == "" {
+		t.Error("Bot-Prüfung über dem Inhalt nicht erkannt")
 	}
 }

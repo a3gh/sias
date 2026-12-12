@@ -169,7 +169,8 @@ Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) u
 übernommen. Stattdessen zählt seit 12.12.2026 die **Lesezeit**: Brave merkt sich je Besuch, wie lange
 die Seite wirklich vorn war. Daraus kommen Median und Streuung (Log-Normal) je Seitentyp (F-N2); bei dir
 6,4 s auf Ergebnisseiten, 22,5 s auf Startseiten, 9 s auf übrigen Seiten. Artikel, Threads und
-Buchseiten (tiefer Pfad, sprechender Titel) liest die Persona 1,4-mal so lange. Das Scrollen ist
+Buchseiten (tiefer Pfad, sprechender Titel) liest die Persona etwas länger als andere (1,1 gegen 0,9),
+wie du. Das Scrollen ist
 eingerechnet. Dazu kommen **Pausen**: Vor 12 % deiner neuen Seiten vergehen mehr als 2 Minuten (Median
 4,5 min), im Mittel rufst du deshalb nur 0,6 neue Seiten pro Minute auf. Die Persona macht nach 9 % der
 Seiten eine solche Pause (2–20 min, höchstens bis zum Sitzungsende); der Rest steckt schon in langen
