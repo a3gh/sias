@@ -70,7 +70,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		s.trace("    Karte: Maps nicht geöffnet")
 		return true
 	}
-	n, moved := s.mapsMoves(), 0
+	n, done, moved := s.mapsMoves(), 0, 0
 	for i := 0; i < n; i++ {
 		if s.o.Duration > 0 && time.Since(s.start) >= s.o.Duration {
 			break // Sitzungsende gilt auch hier
@@ -84,6 +84,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			s.trace("    Karte: %s fehlgeschlagen: %v", kind, err)
 			break
 		}
+		done++
 		if r["moved"] == true {
 			moved++
 		}
@@ -98,6 +99,6 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			return true
 		}
 	}
-	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse", moved, n)
+	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse (geplant %d)", moved, done, n)
 	return true
 }
