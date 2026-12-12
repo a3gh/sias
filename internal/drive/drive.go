@@ -416,6 +416,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 							return true
 						}
 						s.tab, s.bg = s.bg[0].id, s.bg[1:]
+						s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
 						_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
 					}
 					continue
