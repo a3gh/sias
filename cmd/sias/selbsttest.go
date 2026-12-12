@@ -155,6 +155,32 @@ func cmdSelbsttest() error {
 		}
 	}
 
+	// Was Brave in den Rausch-Profilen wirklich geladen hat (11.12.2026: Dateien neu, Skript alt).
+	if fs, _, err := extension.Files(); err == nil {
+		if dd, err := brave.UserDataDir(); err == nil {
+			names := map[string]bool{}
+			if ps, err := persona.LoadDir(dir); err == nil {
+				for _, p := range ps {
+					names[p.Persona.Profil] = true
+				}
+			}
+			profs, _, _ := brave.Profiles(dd)
+			want := fmt.Sprint(bridge.ExtensionBuild)
+			for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
+				switch build, same := brave.LoadedWorker(dd, d, fs["background.js"]); {
+				case build == "":
+					hint("Erweiterung in %s: geladenes Skript nicht feststellbar", d)
+				case same:
+					ok("Erweiterung in %s: Build %s geladen", d, build)
+				case build != want:
+					hint("Erweiterung in %s: noch Build %s geladen – sias lädt Build %s bei der nächsten Sitzung", d, build, want)
+				default:
+					bad("Erweiterung in %s: altes Skript trotz gleicher Build-Nummer %s – BUILD erhöhen oder in brave://extensions neu laden", d, build)
+				}
+			}
+		}
+	}
+
 	fmt.Println("Personas")
 	ps, err := persona.LoadDir(dir)
 	if err != nil {
