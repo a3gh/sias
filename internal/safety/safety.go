@@ -291,6 +291,22 @@ func (f *Filter) Take(raw string, now time.Time) error {
 	return nil
 }
 
+// Wait: so lange muss ein Aufruf von raw noch warten, bis Take ihn zulässt. false: das Zeitfenster
+// ist voll, Warten lohnt nicht.
+func (f *Filter) Wait(raw string, now time.Time) (time.Duration, bool) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return 0, false
+	}
+	h := normHost(u.Hostname())
+	d, ok := f.rate.Wait(h, now)
+	if dh := f.DiscoveredHost(h); dh != "" {
+		d2, ok2 := f.discRate.Wait(dh, now)
+		d, ok = max(d, d2), ok && ok2
+	}
+	return d, ok
+}
+
 func (f *Filter) blockedHost(h string) bool {
 	for {
 		if f.blocked[h] {
@@ -533,6 +549,26 @@ type RateLimiter struct {
 
 func NewRateLimiter(minGap, window time.Duration, max int) *RateLimiter {
 	return &RateLimiter{minGap: minGap, window: window, max: max, hits: map[string][]time.Time{}}
+}
+
+// Wait: verbleibender Mindestabstand; false, wenn das Zeitfenster voll ist.
+func (r *RateLimiter) Wait(host string, now time.Time) (time.Duration, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	var last time.Time
+	for _, t := range r.hits[host] {
+		if now.Sub(t) < r.window {
+			n, last = n+1, t
+		}
+	}
+	if n >= r.max {
+		return 0, false
+	}
+	if n == 0 {
+		return 0, true
+	}
+	return max(r.minGap-now.Sub(last), 0), true
 }
 
 // Take bucht einen Aufruf, falls erlaubt.

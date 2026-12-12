@@ -35,7 +35,18 @@ type Visit struct {
 	// derselben Seite; 0 = unbekannt. Anders als Duration ohne Zeit in Hintergrund-Tabs.
 	Vordergrund time.Duration
 	Typ         int
+	// Suche: neue Anfrage oder dieselbe noch einmal (Blättern, Zurück); der Begriff selbst wird
+	// nicht behalten. Treffer: von dieser Ergebnisseite wurde ein Treffer geöffnet.
+	Suche   int
+	Treffer bool
 }
+
+// Suchanfrage eines Besuchs.
+const (
+	SucheKeine = iota
+	SucheNeu
+	SucheGleich
+)
 
 // Seitentyp für die Lesezeit.
 const (
@@ -51,12 +62,22 @@ func seitentyp(raw string) int {
 		return TypSeite
 	}
 	switch h := strings.TrimPrefix(u.Hostname(), "www."); {
-	case u.Query().Get("q") != "" && (h == "search.brave.com" || h == "duckduckgo.com" || h == "bing.com" || strings.HasPrefix(h, "google.")):
+	// Googles Zwischenadresse /url?q=… ist keine Suche, sondern der Weg zum Treffer.
+	case u.Query().Get("q") != "" && (h == "duckduckgo.com" || u.Path == "/search" && (h == "search.brave.com" || h == "bing.com" || strings.HasPrefix(h, "google."))):
 		return TypSuche
 	case strings.Trim(u.Path, "/") == "" && u.RawQuery == "":
 		return TypStart
 	}
 	return TypSeite
+}
+
+// suchbegriff: Anfrage einer Ergebnisseite.
+func suchbegriff(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return u.Query().Get("q")
 }
 
 // IsMaps: Adresse ist eine Ansicht von Google Maps.
@@ -103,6 +124,7 @@ const (
 	tKeywordGen     = 10
 
 	qualChainStart     = 0x10000000
+	qualChainEnd       = 0x20000000
 	qualClientRedirect = 0x40000000
 	qualServerRedirect = 0x80000000
 )
@@ -146,7 +168,13 @@ type Stats struct {
 	LesezeitN     [3]int   `json:"lesezeit_anzahl"`
 	// Pausen: Anteil der Abstände über PauseAb vor einer neuen Seite (innerhalb einer Sitzung) und
 	// deren Länge – anderes Fenster, Gespräch, Kaffee.
-	PausenAnteil float64  `json:"pausen_anteil"`
+	PausenAnteil float64 `json:"pausen_anteil"`
+	// Suchen (12.12.2026): Anteil neuer Anfragen an den neuen Seiten; Anteil mit geöffnetem
+	// Treffer; Anteil der Suchen ohne Treffer, auf die gleich die nächste Suche folgt.
+	SuchenN      int      `json:"suchen_anzahl"`
+	SuchenAnteil float64  `json:"suchen_anteil"`
+	SucheTreffer float64  `json:"suche_treffer"`
+	SucheErneut  float64  `json:"suche_erneut"`
 	PausenSek    Quantile `json:"pausen_sek"`
 
 	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
@@ -192,7 +220,10 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		defer rows.Close()
 		site := map[int64]string{}
 		tabs := map[int64]int64{}
-		doc := map[int64]int{} // Besuch → Stelle seiner Seite in out (für Ansichten innerhalb)
+		such := map[int64]int{} // Besuch → Stelle der Suche in out, von der er stammt (Ergebnisseite, Weiterleitung)
+		letzte := -1            // Stelle der letzten neuen Suche in out
+		lastQ := ""             // letzte Anfrage, nur zum Vergleich
+		doc := map[int64]int{}  // Besuch → Stelle seiner Seite in out (für Ansichten innerhalb)
 		for rows.Next() {
 			var id, t, d, tr, fv, op, tab, fg int64
 			var sync bool
@@ -204,14 +235,24 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 			site[id] = here
 			tabs[id] = tab
 			u := uint32(tr)
-			if !keepVisit(u) || fromChrome(t).Before(since) {
-				continue
-			}
-			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Karte: IsMaps(raw)}
 			src := op
 			if src == 0 {
 				src = fv
 			}
+			istSuche := seitentyp(raw) == TypSuche
+			if i, ok := such[src]; ok && !istSuche {
+				// Treffer, auch über Zwischenadressen der Suchmaschine (/url?q=…).
+				if here != site[src] || !strings.Contains(here, "google.") {
+					out[i].Treffer = true
+				}
+				if u&qualChainEnd == 0 || strings.Contains(here, "google.") {
+					such[id] = i
+				}
+			}
+			if !keepVisit(u) || fromChrome(t).Before(since) {
+				continue
+			}
+			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Karte: IsMaps(raw)}
 			from, ok := site[src]
 			switch {
 			case sync:
@@ -228,6 +269,20 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 				v.Herkunft = HerkunftFremd
 			}
 			v.Opener = op != 0 && (v.Herkunft == HerkunftGleich || v.Herkunft == HerkunftFremd)
+			if istSuche && !sync {
+				q := strings.ToLower(strings.TrimSpace(suchbegriff(raw)))
+				if v.Suche = SucheGleich; q != lastQ {
+					v.Suche, lastQ = SucheNeu, q
+					such[id] = len(out)
+				} else if i, ok := such[src]; ok {
+					such[id] = i
+				} else if letzte >= 0 {
+					such[id] = letzte
+				}
+				if v.Suche == SucheNeu {
+					letzte = len(out)
+				}
+			}
 			if fg > 0 && !sync && !v.Karte {
 				v.Vordergrund, v.Typ = time.Duration(fg)*time.Microsecond, seitentyp(raw)
 			}
@@ -374,6 +429,7 @@ func Compute(vs []Visit) Stats {
 	}
 
 	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
+	st.suchen(vs)
 	st.PausenAnteil, st.PausenSek = pausen(vs)
 	var lese [3][]float64
 	for _, v := range vs {
@@ -427,6 +483,43 @@ func Compute(vs []Visit) Stats {
 		st.Uebergaenge[k] /= float64(len(vs))
 	}
 	return st
+}
+
+// suchen: Anteil neuer Suchen an den neuen Seiten und was nach einer Suche kommt. Ansichten,
+// Neuladen, Karten, dieselbe Suche noch einmal und Lesezeichen (Ordner auf einmal geöffnet) sind
+// keine neuen Seiten.
+func (st *Stats) suchen(vs []Visit) {
+	n, treffer, ohne, erneut, seiten := 0, 0, 0, 0, 0
+	var offen *Visit // letzte Suche ohne Treffer
+	for i := range vs {
+		v := &vs[i]
+		if v.Herkunft == HerkunftSync || v.Herkunft == HerkunftAnsicht && v.Suche != SucheNeu || v.Transition == tReload ||
+			v.Karte || v.Suche == SucheGleich || v.Transition == tAutoBookmark {
+			continue
+		}
+		seiten++
+		if offen != nil && v.Suche == SucheNeu && v.Time.Sub(offen.Time) <= SessionGap {
+			erneut++
+		}
+		offen = nil
+		if v.Suche != SucheNeu {
+			continue
+		}
+		n++
+		if v.Treffer {
+			treffer++
+		} else {
+			ohne++
+			offen = v
+		}
+	}
+	st.SuchenN = n
+	if n > 0 {
+		st.SuchenAnteil, st.SucheTreffer = float64(n)/float64(seiten), float64(treffer)/float64(n)
+	}
+	if ohne > 0 {
+		st.SucheErneut = float64(erneut) / float64(ohne)
+	}
 }
 
 func transitionName(t int) string {

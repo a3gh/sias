@@ -75,6 +75,7 @@ func (s *session) switchBackground() bool {
 		s.trace("    Wechsel zum Hintergrund-Tab fehlgeschlagen: %v", err)
 		return false
 	}
+	s.arrived = time.Now()
 	old := s.tab
 	s.tab = next.id
 	s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
@@ -139,6 +140,7 @@ func (s *session) openNewTab(target string, link bool) bool {
 		return false
 	}
 	id := r["tabId"]
+	s.arrived = time.Now()
 	if _, err := s.srv.Call("switchTab", map[string]any{"tabId": id, "timeout": s.patience()}, 45*time.Second); err != nil {
 		s.trace("    Wechsel zum neuen Tab fehlgeschlagen: %v", err)
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": id}, 10*time.Second)

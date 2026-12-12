@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 36; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 37; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -444,7 +444,10 @@ function pageLinks() {
     const st = getComputedStyle(a);
     if (r.width < 2 || r.height < 2 || st.visibility === "hidden" || st.display === "none") continue;
     seen.add(href);
-    out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120), rel: a.rel || "" });
+    // Fußzeile und Menüs: Dort klickt beim Stöbern kaum jemand.
+    const ort = a.closest('footer, [role="contentinfo"], #footer, .footer, #navFooter') ? "fuss"
+      : a.closest('nav, header, [role="navigation"], [role="banner"]') && !a.closest("article, main") ? "nav" : "";
+    out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120), rel: a.rel || "", ort });
     if (out.length >= 400) break;
   }
   const h1 = document.querySelector("h1");

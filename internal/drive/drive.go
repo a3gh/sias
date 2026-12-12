@@ -105,6 +105,10 @@ type Mix struct {
 	// Pause in Sekunden (nur aus der Kalibrierung; zusammen mit der kurzen Lesezeit).
 	Pause    float64
 	PauseSek float64
+	// Nach einer Suche: Treffer öffnen; sonst mit Erneut gleich noch einmal suchen, sonst etwas
+	// anderes. Treffer 0 = ohne Kalibrierung, es gelten die Anteile oben.
+	Treffer float64
+	Erneut  float64
 }
 
 // Lesezeit: Log-Normal-Verteilung der Zeit auf einer Seite, Scrollen eingeschlossen.
@@ -155,6 +159,13 @@ func MixFromStats(st calibrate.Stats) Mix {
 		m.Pause = clamp(0.75*st.PausenAnteil, 0, 0.25)
 		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), 600)
 	}
+	// Suchen (12.12.2026, dein Verlauf): Search gilt für Seiten, die keine Ergebnisseite sind; die
+	// Folgesuchen kommen über Erneut hinzu und sind hier herausgerechnet.
+	if st.SuchenN >= minLinksTab && st.SuchenAnteil < 1 {
+		m.Treffer, m.Erneut = clamp(st.SucheTreffer, 0.1, 0.9), clamp(st.SucheErneut, 0, 0.6)
+		folge := (1 - m.Treffer) * m.Erneut
+		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), 0.02, 0.15)
+	}
 	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
 	if st.Sitzungen >= 30 {
 		m.Karte = clamp(st.KartenSitzungen, 0, 0.5)
@@ -174,7 +185,8 @@ type session struct {
 	f            *safety.Filter
 	rng          *rand.Rand
 	tab          any
-	started      bool // im Tab ist schon eine Seite geladen (danach neue Tabs möglich)
+	arrived      time.Time // seit wann die aktuelle Seite zu sehen ist (ungefähr); leer = unbekannt
+	started      bool      // im Tab ist schon eine Seite geladen (danach neue Tabs möglich)
 	depth        int
 	tabRoot      int             // Tiefe der ersten Seite im aktuellen Tab: davor gibt es kein „zurück“
 	badMach      map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
@@ -548,7 +560,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			continue
 		}
 		// Video ansehen oder lesen (scrollen und verweilen)
-		t0 := time.Now() // die Prüfung auf Videos zählt zur Lesezeit
+		t0 := s.readingSince(time.Now()) // Laden, Einlesen und Videoprüfung zählen zur Lesezeit
 		watched, err := s.watch(ctx, page.URL)
 		if err != nil {
 			s.summary(start)
@@ -565,8 +577,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		} else {
 			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
 			d := s.readTime(page)
-			steps := min(max(int(d.Seconds()/3), 1), 2+s.rng.IntN(6))
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+			// Ist die Zeit schon fast um, scrollt die Persona gar nicht (schneller Weiterklick).
+			if rest := d - time.Since(t0) - time.Second; rest > 800*time.Millisecond {
+				steps := min(max(int(rest.Seconds()/3), 1), 2+s.rng.IntN(6))
+				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+			}
 			// Bis zum nächsten Klick vergeht noch gut eine Sekunde (pageClick, neuer Tab).
 			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
 			if p := s.pause(); p > 0 {
@@ -588,7 +603,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			return nil
 		}
 
-		if next := s.wantPage(page); next != "" && s.turnPage(next) {
+		if next := s.wantPage(page); next != "" && s.turnPage(ctx, next) {
 			continue
 		}
 		// Suche innerhalb der Seite (YouTube-Startseite meist, sonst gelegentlich).
@@ -611,6 +626,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if s.wantMaps() && s.mapsTrip(ctx) {
 			continue
 		}
+		if o.Mix.Treffer > 0 && s.resultPage(page.URL) {
+			s.afterSearch(ctx, page)
+			continue
+		}
 		x := s.rng.Float64()
 		switch {
 		case x < o.Mix.Search:
@@ -620,6 +639,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			s.entry()
 		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.canBack():
 			o.Trace("    zurück")
+			s.arrived = time.Now()
 			if r, err := srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second); err == nil {
 				s.depth--
 				if r["moved"] == false {
@@ -674,7 +694,10 @@ type pageInfo struct {
 	BlockPage  string // Meldung einer Sperrseite („blocked by network security“), 7.4
 }
 
-type link struct{ Href, Text, Rel string }
+type link struct {
+	Href, Text, Rel string
+	Ort             string // „fuss“ (Fußzeile), „nav“ (Kopf, Menü) oder leer (Inhalt)
+}
 
 // page liest die aktuelle Seite. Seiten wie YouTube laden ihre Inhalte nach: Gibt es kaum
 // Inhaltslinks, liest sias nach einer kurzen Pause noch einmal.
@@ -740,7 +763,8 @@ func (s *session) parsePage(lr map[string]any) pageInfo {
 		h, _ := m["href"].(string)
 		t, _ := m["text"].(string)
 		r, _ := m["rel"].(string)
-		pi.Links = append(pi.Links, link{h, t, r})
+		o, _ := m["ort"].(string)
+		pi.Links = append(pi.Links, link{Href: h, Text: t, Rel: r, Ort: o})
 	}
 	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
 	// Ausnahme: Bot-Prüfungen über dem Inhalt (YouTube) – die Seite darunter kann voller Links sein.
@@ -764,6 +788,7 @@ func (s *session) navigate(target string) bool {
 		s.o.Trace("    später (%v): %s", err, shortURL(target))
 		return false
 	}
+	s.arrived = time.Now()
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
 	s.started = true
 	return true
@@ -814,6 +839,27 @@ func (s *session) entry() {
 	}
 }
 
+// resultPage: Ergebnisseite einer Suchmaschine (nicht deren Startseite).
+func (s *session) resultPage(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && s.f.IsSearchHost(u.Hostname()) && u.Query().Get("q") != ""
+}
+
+// afterSearch: Wie bei dir führt nur ein Teil der Suchen zu einem Treffer; oft folgt gleich die
+// nächste Suche oder etwas ganz anderes (die Antwort stand schon auf der Ergebnisseite).
+func (s *session) afterSearch(ctx context.Context, pg pageInfo) {
+	switch {
+	case s.rng.Float64() < s.o.Mix.Treffer:
+		s.follow(ctx, pg)
+	case s.rng.Float64() < s.o.Mix.Erneut:
+		s.o.Trace("    sucht gleich weiter")
+		s.search(ctx)
+	default:
+		s.o.Trace("    Antwort gelesen, etwas anderes")
+		s.entry()
+	}
+}
+
 // follow folgt einem passenden Link der aktuellen Seite, sonst neuer Einstieg.
 func (s *session) follow(ctx context.Context, pg pageInfo) {
 	onSearch := false
@@ -832,15 +878,11 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		if s.avoided(next) || s.inBackground(next) {
 			continue
 		}
-		if err := s.f.Take(next, time.Now()); err != nil {
-			// Meist hat gerade ein Hintergrund-Tab denselben Host aufgerufen: kurz weiterlesen und
-			// einmal nachfassen, statt aufzugeben (vorher „kein passender Link“ bei 74 erlaubten).
-			if sleep(ctx, safety.DefaultMinGap+time.Duration(s.rng.IntN(1500))*time.Millisecond, s.checkStop) != nil {
+		if !s.take(ctx, next) {
+			if s.checkStop(ctx) != nil {
 				return
 			}
-			if err := s.f.Take(next, time.Now()); err != nil {
-				continue
-			}
+			continue
 		}
 		if s.rng.Float64() < s.newTabRate(pg.URL, next) && s.openNewTab(next, true) {
 			s.trace("    in neuem Tab")
@@ -864,10 +906,46 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 	}
 }
 
+// take bucht einen Aufruf beim Host. Fehlt nur noch etwas Mindestabstand (schneller Weiterklick,
+// Hintergrund-Tab beim selben Host), liest die Persona genau so lange weiter.
+func (s *session) take(ctx context.Context, next string) bool {
+	d, ok := s.f.Wait(next, time.Now())
+	if !ok || d > maxTakeWait {
+		return false
+	}
+	if d > 0 && sleep(ctx, d+time.Duration(50+s.rng.IntN(600))*time.Millisecond, s.checkStop) != nil {
+		return false
+	}
+	return s.f.Take(next, time.Now()) == nil
+}
+
+// readingSince: ab wann die Lesezeit der aktuellen Seite läuft. Dein Verlauf misst ab dem
+// Erscheinen der Seite, also samt Laden; sias zählte bis 12.12.2026 erst ab dem fertigen Einlesen
+// und war dadurch je Seite mehrere Sekunden zu langsam. Höchstens maxLoadCredit wird angerechnet:
+// Auf eine sehr langsame Seite wartet auch ein Mensch, bevor er liest.
+func (s *session) readingSince(now time.Time) time.Time {
+	t := s.arrived
+	s.arrived = time.Time{}
+	if t.IsZero() || t.After(now) {
+		return now
+	}
+	if now.Sub(t) > maxLoadCredit {
+		return now.Add(-maxLoadCredit)
+	}
+	return t
+}
+
+const (
+	clickLag      = 1200 * time.Millisecond // vom Befehl bis zum Erscheinen der Seite (Hinscrollen, Klick)
+	maxTakeWait   = 6 * time.Second
+	maxLoadCredit = 8 * time.Second
+)
+
 // clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
 // Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
 // auf derselben Seite hängen. false: Laden abgebrochen, wieder auf der alten Seite.
 func (s *session) clickTo(next string) bool {
+	s.arrived = time.Now().Add(clickLag)
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
 		if cr["loaded"] == false {
@@ -1279,9 +1357,9 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	}
 	var themen []thema
 	for i, b := range p.Bereiche {
-		w := 1.0
+		w := 4.0
 		if i == topic {
-			w = 4
+			w = 12
 		}
 		for _, t := range b.Themen {
 			if t != "" {
@@ -1316,11 +1394,11 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 			w += 1 // Artikel-/Thread-Titel eher als Icons
 		}
 		for _, t := range themen {
-			if strings.Contains(lower, t.wort) {
+			if themeHit(lower, t.wort) {
 				w += t.w
 			}
 		}
-		w *= navWeight(l.Href, pg.URL)
+		w *= navWeight(l.Href, pg.URL) * placeWeight(l)
 		if !readable(l.Text, p.Persona.Sprachen) {
 			w *= 0.03 // „Українська“ für eine deutsch-englische Persona (07.12.2026)
 		}

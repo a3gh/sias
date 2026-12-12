@@ -175,6 +175,15 @@ eingerechnet. Dazu kommen **Pausen**: Vor 12 % deiner neuen Seiten vergehen mehr
 4,5 min), im Mittel rufst du deshalb nur 0,6 neue Seiten pro Minute auf. Die Persona macht nach 9 % der
 Seiten eine solche Pause (2–20 min, höchstens bis zum Sitzungsende); der Rest steckt schon in langen
 Lesezeiten. Unter 50 Seiten je Typ gelten die alten Vorgaben: Median 9 s, 15 s, 25 s (Artikel 35 s).
+Die Lesezeit läuft ab dem Erscheinen der Seite (Laden zählt mit, höchstens 8 s); wer schnell
+weiterklickt, scrollt nicht. Fehlt noch Mindestabstand beim selben Host (4 s), wartet die Persona genau
+den Rest. Auch das **Suchverhalten** kommt aus deinem Verlauf: wie oft gesucht wird (17 % der neuen
+Seiten), wie oft ein Treffer folgt (ein Drittel) und wie oft sonst gleich die nächste Suche (knapp die
+Hälfte). Gespeichert werden nur diese Anteile, keine Begriffe.
+
+**Linkauswahl:** Links zu Themen der Persona zählen stark (aktueller Bereich 12, übrige 4, ohne Bezug
+1); kurze Themen wie „git“ nur als ganzes Wort. Fußzeile (0,03), Menüs (0,4) und Hilfe-, Stellen- oder
+Presseseiten (0,05) sind gedämpft.
 
 **Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
 Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.

@@ -69,8 +69,8 @@ func TestChooseLinkPrefersTopic(t *testing.T) {
 	}
 	tg, tw := p.Bereiche[gaming].Themen[0], p.Bereiche[work].Themen[0]
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/x/"}, Links: []link{
-		{"https://www.reddit.com/r/x/a/", "Thread " + tg, ""},
-		{"https://www.reddit.com/r/x/b/", "Thread " + tw, ""},
+		{"https://www.reddit.com/r/x/a/", "Thread " + tg, "", ""},
+		{"https://www.reddit.com/r/x/b/", "Thread " + tw, "", ""},
 	}}
 	count := func(topic int) int {
 		n := 0
@@ -93,39 +93,39 @@ func TestNextPage(t *testing.T) {
 		want string
 	}{
 		{"rel", pageInfo{Page: safety.Page{URL: "https://forum.example/t/1"}, Links: []link{
-			{"https://forum.example/t/1?page=9", "9", ""},
-			{"https://forum.example/t/1?page=2", "", "next"},
+			{"https://forum.example/t/1?page=9", "9", "", ""},
+			{"https://forum.example/t/1?page=2", "", "next", ""},
 		}}, "https://forum.example/t/1?page=2"},
 		{"kopf", pageInfo{Page: safety.Page{URL: "https://forum.example/t/1"}, Next: "https://forum.example/t/1/page-2", Links: []link{
-			{"https://forum.example/t/1/page-2#x", "2", ""},
+			{"https://forum.example/t/1/page-2#x", "2", "", ""},
 		}}, "https://forum.example/t/1/page-2#x"},
 		{"text-ar", pageInfo{Page: safety.Page{URL: "https://shamela.example/book/5/10"}, Links: []link{
-			{"https://shamela.example/book/5/9", "السابق", ""},
-			{"https://shamela.example/book/5/11", " التالي ", ""},
+			{"https://shamela.example/book/5/9", "السابق", "", ""},
+			{"https://shamela.example/book/5/11", " التالي ", "", ""},
 		}}, "https://shamela.example/book/5/11"},
 		{"param", pageInfo{Page: safety.Page{URL: "https://forum.example/viewtopic?t=4&page=3"}, Links: []link{
-			{"https://forum.example/viewtopic?t=4&page=4#p1", "4", ""},
+			{"https://forum.example/viewtopic?t=4&page=4#p1", "4", "", ""},
 		}}, "https://forum.example/viewtopic?t=4&page=4#p1"},
 		{"pfad", pageInfo{Page: safety.Page{URL: "https://blog.example/page/2/"}, Links: []link{
-			{"https://blog.example/page/3/", "3", ""},
+			{"https://blog.example/page/3/", "3", "", ""},
 		}}, "https://blog.example/page/3/"},
 		{"fremder host", pageInfo{Page: safety.Page{URL: "https://a.example/x"}, Links: []link{
-			{"https://b.example/x?page=2", "Next", "next"},
+			{"https://b.example/x?page=2", "Next", "next", ""},
 		}}, ""},
 		{"kalender-pfad", pageInfo{Page: safety.Page{URL: "https://stadt.example/kalender/2026/12"}, Links: []link{
-			{"https://stadt.example/kalender/2027/01", "›", "next"},
+			{"https://stadt.example/kalender/2027/01", "›", "next", ""},
 		}}, ""},
 		{"datum-pfad", pageInfo{Page: safety.Page{URL: "https://verein.example/2026/12/"}, Links: []link{
-			{"https://verein.example/2027/1/", "Weiter", ""},
+			{"https://verein.example/2027/1/", "Weiter", "", ""},
 		}}, ""},
 		{"ziel-kalender", pageInfo{Page: safety.Page{URL: "https://club.example/news"}, Links: []link{
-			{"https://club.example/events?month=1", "Next", ""},
+			{"https://club.example/events?month=1", "Next", "", ""},
 		}}, ""},
 		{"letzte-seite", pageInfo{Page: safety.Page{URL: "https://forum.example/t/9"}, Links: []link{
-			{"https://forum.example/t/9?page=50", "»", ""},
+			{"https://forum.example/t/9?page=50", "»", "", ""},
 		}}, ""},
 		{"keine", pageInfo{Page: safety.Page{URL: "https://a.example/x"}, Links: []link{
-			{"https://a.example/y", "Mehr lesen", ""},
+			{"https://a.example/y", "Mehr lesen", "", ""},
 		}}, ""},
 	}
 	for _, c := range cases {
@@ -165,7 +165,7 @@ func TestRunLength(t *testing.T) {
 func TestWantPage(t *testing.T) {
 	p, f, _ := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/?page=1"}, Links: []link{
-		{"https://www.reddit.com/r/WebGames/?page=2", "Next", ""},
+		{"https://www.reddit.com/r/WebGames/?page=2", "Next", "", ""},
 	}}
 	starts, pages := 0, 0
 	for i := 0; i < 2000; i++ {
@@ -187,7 +187,7 @@ func TestWantPage(t *testing.T) {
 	}
 	// Ergebnisseiten: selten, immer nur eine Seite.
 	sp := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=x"}, Links: []link{
-		{"https://search.brave.com/search?q=x&offset=1", "Next", ""},
+		{"https://search.brave.com/search?q=x&offset=1", "Next", "", ""},
 	}}
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(5, 5))}, p, f, nil)
 	n := 0
@@ -221,7 +221,7 @@ func TestNoRepeatedQuery(t *testing.T) {
 func TestWantPageRunEnds(t *testing.T) {
 	p, f, _ := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/?page=1"}, Links: []link{
-		{"https://www.reddit.com/r/WebGames/?page=2", "Next", ""},
+		{"https://www.reddit.com/r/WebGames/?page=2", "Next", "", ""},
 	}}
 	ended := 0
 	for i := 0; i < 500; i++ {

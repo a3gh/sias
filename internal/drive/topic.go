@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"time"
@@ -183,8 +184,8 @@ func (s *session) pageMean() float64 {
 
 // turnPage blättert um (Klick auf den sichtbaren Link). Blättern zählt nicht gegen max_tiefe.
 // false: Rate-Limit des Hosts, dann geht die Sitzung normal weiter.
-func (s *session) turnPage(next string) bool {
-	if err := s.f.Take(next, time.Now()); err != nil {
+func (s *session) turnPage(ctx context.Context, next string) bool {
+	if !s.take(ctx, next) {
 		s.paging = 0
 		return false
 	}

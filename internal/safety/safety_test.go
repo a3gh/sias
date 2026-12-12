@@ -229,3 +229,22 @@ func TestCheckLinkPaymentAndTerms(t *testing.T) {
 		t.Errorf("gewöhnlicher Link gesperrt: %v", err)
 	}
 }
+
+func TestRateLimiterWait(t *testing.T) {
+	r := NewRateLimiter(4*time.Second, 10*time.Minute, 2)
+	t0 := time.Now()
+	if d, ok := r.Wait("a", t0); d != 0 || !ok {
+		t.Fatalf("unbekannter Host: %v %v", d, ok)
+	}
+	r.Take("a", t0)
+	d, ok := r.Wait("a", t0.Add(time.Second))
+	if d != 3*time.Second || !ok {
+		t.Fatalf("Restabstand: %v %v", d, ok)
+	}
+	if !r.Take("a", t0.Add(time.Second+d)) {
+		t.Fatal("nach der Wartezeit nicht erlaubt")
+	}
+	if _, ok := r.Wait("a", t0.Add(time.Minute)); ok {
+		t.Fatal("volles Fenster nicht erkannt")
+	}
+}

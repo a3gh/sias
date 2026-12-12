@@ -2,6 +2,7 @@ package calibrate
 
 import (
 	"database/sql"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -195,5 +196,50 @@ func TestPausen(t *testing.T) {
 	})
 	if share != 0.25 || q.P50 != 300 {
 		t.Fatalf("Anteil %v, Median %v; erwartet 0.25 und 300", share, q.P50)
+	}
+}
+
+func TestSuchen(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "History"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	exec := func(q string, a ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TABLE urls (id INTEGER, url TEXT)`)
+	exec(`CREATE TABLE visits (id INTEGER, url INTEGER, visit_time INTEGER, visit_duration INTEGER, transition INTEGER, from_visit INTEGER, opener_visit INTEGER, originator_cache_guid TEXT)`)
+	exec(`CREATE TABLE context_annotations (visit_id INTEGER, tab_id INTEGER, total_foreground_duration INTEGER)`)
+	exec(`INSERT INTO urls VALUES (1, 'https://www.google.com/search?q=eins'), (2, 'https://www.google.com/search?q=zwei'),
+		(3, 'https://www.google.com/url?q=x'), (4, 'https://a.example/'), (5, 'https://www.google.com/search?q=eins&start=10'), (6, 'https://www.google.com/search?q=drei')`)
+	const start, end = qualChainStart, qualChainEnd
+	for i, r := range []struct{ url, from, tr int }{
+		{1, 0, tGenerated | start | end},         // Suche eins
+		{5, 1, tLink | start | end},              // Seite 2 derselben Suche
+		{3, 2, tLink | start},                    // Zwischenadresse …
+		{4, 3, tLink | end | qualServerRedirect}, // … führt zum Treffer (zählt für eins)
+		{2, 0, tGenerated | start | end},         // Suche zwei, kein Treffer
+		{6, 5, tFormSubmit | start | end},        // gleich die nächste Suche
+		{4, 0, tTyped | start | end},             // etwas anderes
+	} {
+		exec(`INSERT INTO visits VALUES (?, ?, ?, 0, ?, ?, 0, '')`, i+1, r.url, toChrome(now.Add(time.Duration(i-10)*time.Second)), r.tr, r.from)
+		exec(`INSERT INTO context_annotations VALUES (?, 10, 2000000)`, i+1)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := ReadHistory(dir, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := Compute(vs)
+	if st.SuchenN != 3 || math.Abs(st.SucheTreffer-1.0/3) > 1e-9 || st.SucheErneut != 0.5 {
+		t.Fatalf("Suchen %d, Treffer %v, erneut %v; erwartet 3, 1/3, 0.5", st.SuchenN, st.SucheTreffer, st.SucheErneut)
 	}
 }

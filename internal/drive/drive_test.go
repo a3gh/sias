@@ -28,11 +28,11 @@ func setup(t *testing.T) (*persona.Persona, *safety.Filter, *rand.Rand) {
 func TestChooseLinkRespectsFilter(t *testing.T) {
 	p, f, rng := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/"}, Links: []link{
-		{"https://www.reddit.com/login/", "Log In", ""},
-		{"https://evil.example/game", "Great browsergame", ""},
-		{"https://www.reddit.com/r/nsfw/", "NSFW stuff", ""},
-		{"https://www.reddit.com/r/WebGames/comments/1/new_io_game/", "New multiplayer io game", ""},
-		{"https://www.reddit.com/r/WebGames/#top", "", ""},
+		{"https://www.reddit.com/login/", "Log In", "", ""},
+		{"https://evil.example/game", "Great browsergame", "", ""},
+		{"https://www.reddit.com/r/nsfw/", "NSFW stuff", "", ""},
+		{"https://www.reddit.com/r/WebGames/comments/1/new_io_game/", "New multiplayer io game", "", ""},
+		{"https://www.reddit.com/r/WebGames/#top", "", "", ""},
 	}}
 	for i := 0; i < 200; i++ {
 		got := chooseLink(rng, p, -1, f, pg, false)
@@ -45,8 +45,8 @@ func TestChooseLinkRespectsFilter(t *testing.T) {
 func TestChooseLinkSearchResults(t *testing.T) {
 	p, f, rng := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=krunker"}, Links: []link{
-		{"https://search.brave.com/images?q=krunker", "Bilder", ""},
-		{"https://krunker.io/", "Krunker.io – Play now", ""},
+		{"https://search.brave.com/images?q=krunker", "Bilder", "", ""},
+		{"https://krunker.io/", "Krunker.io – Play now", "", ""},
 	}}
 	for i := 0; i < 50; i++ {
 		if got := chooseLink(rng, p, -1, f, pg, true); got != "https://krunker.io/" {
@@ -289,5 +289,24 @@ func TestChooseLinkSkipsButtons(t *testing.T) {
 	pg.Links[0].Href = "https://www.youtube.com/@anderer"
 	if chooseLink(rng, p, 0, f, pg, false) == "" {
 		t.Error("gewöhnlicher Link nicht gewählt")
+	}
+}
+
+func TestReadingSince(t *testing.T) {
+	now := time.Now()
+	s := &session{}
+	if got := s.readingSince(now); !got.Equal(now) {
+		t.Error("ohne Angabe ab jetzt")
+	}
+	s.arrived = now.Add(-3 * time.Second)
+	if got := s.readingSince(now); now.Sub(got) != 3*time.Second {
+		t.Errorf("Laden nicht angerechnet: %v", now.Sub(got))
+	}
+	if !s.arrived.IsZero() {
+		t.Error("Wert gilt nur für eine Seite")
+	}
+	s.arrived = now.Add(-time.Minute)
+	if got := s.readingSince(now); now.Sub(got) != maxLoadCredit {
+		t.Errorf("zu viel angerechnet: %v", now.Sub(got))
 	}
 }

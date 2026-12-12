@@ -809,6 +809,10 @@ func printCalibration(st calibrate.Stats) {
 	q("Lesezeit übrige Seiten", st.LesezeitSeite, "s")
 	q(fmt.Sprintf("Pausen (%.0f %% d. Seiten)", st.PausenAnteil*100), st.PausenSek, "s")
 	q("Abstand zw. Seiten", st.AbstandInSitzungSek, "s")
+	if st.SuchenN > 0 {
+		fmt.Printf("  Suchen: %d (%.0f %% der neuen Seiten), %.0f %% mit geöffnetem Treffer; ohne Treffer folgt in %.0f %% gleich die nächste Suche\n",
+			st.SuchenN, st.SuchenAnteil*100, st.SucheTreffer*100, st.SucheErneut*100)
+	}
 	fmt.Print("  Übergänge:")
 	for _, k := range []string{"link", "getippt", "lesezeichen", "suche_adressleiste", "neu_laden", "formular", "automatisch", "sonstige"} {
 		if v, ok := st.Uebergaenge[k]; ok {
