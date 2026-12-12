@@ -24,7 +24,8 @@ import (
 // Commit 0cad5ba (Maps-Ausflüge), installiert am 11.12.2026 um 21:34. Beides wirkte erst mit
 // Erweiterung Build 36 samt neuem Zeitverhalten (Lesezeit, Pausen), installiert am 12.12.2026 14:08.
 // Build 37 (kürzere Abstände, Suchverhalten, Linkauswahl), installiert am 12.12.2026 15:04.
-const fixFromAPI = "2026-12-12 15:04"
+// Build 38 (Einstiege ohne vorige Seite als Herkunft, ein Spiel je Website), installiert am 12.12.2026 23:41.
+const fixFromAPI = "2026-12-12 23:41"
 
 // Unter so vielen Rausch-Sitzungen ist die AUC kein Abnahmeergebnis.
 const minRauschSitzungen = 30
