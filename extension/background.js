@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 35; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 36; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -469,6 +469,8 @@ function pageLinks() {
   if (body.length < 4000) {
     const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|not authorized to view this page|zugriff verweigert|ihre anfrage wurde blockiert/i);
     if (m) blockpage = m[0];
+    // Fehlerseite ohne jeden Link, die nur im Titel als solche erkennbar ist (eBay, 12.12.2026).
+    else if (out.length === 0 && /^(error page|error \d{3}|fehlerseite|pardon our interruption)\b/i.test(document.title.trim())) blockpage = document.title.trim().slice(0, 60);
   }
   // Bot-Prüfung über dem Inhalt (YouTube-Videoseite ohne Anmeldung, 07.12.2026): steht ganz oben,
   // die Seite darunter ist lang.

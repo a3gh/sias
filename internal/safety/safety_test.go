@@ -103,6 +103,7 @@ func TestBlockedCorpus(t *testing.T) {
 		{"https://itch.io/g/x/spiel/add-to-collection?source=home", "Add to collection", ""},
 		{"https://store.steampowered.com/wishlist/", "Wunschliste", ""},
 		{"https://www.heise.de/merkliste", "Merkliste", ""},
+		{"https://www.youtube.com/redirect?event=video_description&q=https%3A%2F%2Fexample.org", "example.org", ""},
 	}
 	for _, l := range links {
 		if f.CheckLink(l.href, l.text, l.rel) == nil {

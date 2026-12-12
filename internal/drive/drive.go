@@ -1026,7 +1026,8 @@ func (s *session) readTime(pg pageInfo) time.Duration {
 		scale = 1
 	}
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, 1.5), 600) * scale * float64(time.Second))
+	// Länger als 5 min liest niemand am Stück, das deckt pause ab (Startseite 10 min, 12.12.2026).
+	return time.Duration(min(max(sec, 1.5), 300) * scale * float64(time.Second))
 }
 
 // pause: meist 0, sonst eine Pause von Minuten (Log-Normal um den Median der Kalibrierung).

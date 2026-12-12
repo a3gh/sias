@@ -188,6 +188,11 @@ func (f *Filter) checkLink(href, text, rel string, anyHost bool) error {
 	if strings.Contains(strings.ToLower(rel), "sponsored") {
 		return block("Werbung")
 	}
+	// Externe Links in YouTube-Beschreibungen laufen über /redirect: Das Ziel liegt fast nie auf der
+	// Positivliste, die Persona sah dann eine Fehlerseite (12.12.2026).
+	if u, err := url.Parse(href); err == nil && u.Path == "/redirect" && strings.HasSuffix("."+normHost(u.Hostname()), ".youtube.com") {
+		return block("Weiterleitung nach außen")
+	}
 	lowerText := strings.ToLower(text)
 	if hit(lowerText, absoluteWords, absoluteNorm) != "" {
 		return block("Sperrwort im Linktext")

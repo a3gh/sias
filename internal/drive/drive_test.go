@@ -203,7 +203,7 @@ func TestReadTime(t *testing.T) {
 	var xs []float64
 	for i := 0; i < 2001; i++ {
 		x := s.readTime(pg).Seconds()
-		if x < 1.5 || x > 600 {
+		if x < 1.5 || x > 300 {
 			t.Fatalf("Lesezeit %v außerhalb der Grenzen", x)
 		}
 		xs = append(xs, x)
