@@ -58,7 +58,7 @@ func Sammeln(ctx context.Context, stateDir string, sitzung func() bool) {
 				day, month := u.Today(now)
 				p.TagBytes, p.MonatByte = day<<20, month<<20
 			}
-			_ = anhaengen(d, p)
+			_ = anhaengen(d, p.T, p)
 			if now.Hour() == 0 && now.Minute() == 0 {
 				aufraeumen(d, now)
 			}
@@ -68,8 +68,8 @@ func Sammeln(ctx context.Context, stateDir string, sitzung func() bool) {
 
 func datei(d string, t time.Time) string { return filepath.Join(d, t.Format("2006-01-02")+".jsonl") }
 
-func anhaengen(d string, p Probe) error {
-	f, err := os.OpenFile(datei(d, p.T), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+func anhaengen(d string, t time.Time, p any) error {
+	f, err := os.OpenFile(datei(d, t), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -79,6 +79,21 @@ func anhaengen(d string, p Probe) error {
 		err = cerr
 	}
 	return err
+}
+
+// SeitenzeitDir: Zeiten je Seite aus echten Sitzungen (drive.Zeit), nur Zahlen.
+func SeitenzeitDir(stateDir string) string { return filepath.Join(stateDir, "seitenzeit") }
+
+// Seitenzeit hängt die Zeiten einer Seite an die Datei des Tages an.
+func Seitenzeit(stateDir string, now time.Time, z any) error {
+	d := SeitenzeitDir(stateDir)
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		return err
+	}
+	if _, err := os.Stat(datei(d, now)); os.IsNotExist(err) {
+		aufraeumen(d, now)
+	}
+	return anhaengen(d, now, map[string]any{"t": now.Format(time.RFC3339), "zeit": z})
 }
 
 func aufraeumen(d string, now time.Time) {

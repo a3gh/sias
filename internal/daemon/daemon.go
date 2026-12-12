@@ -491,6 +491,11 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
+			OnZeit: func(z drive.Zeit) {
+				if err := messung.Seitenzeit(sd, time.Now(), z); err != nil {
+					logf("Seitenzeit speichern: %v", err)
+				}
+			},
 			LowVideo:  func() bool { return lowVideo(sd, st) },
 			Discovery: disc,
 			Queries:   queries,

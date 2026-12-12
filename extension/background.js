@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 37; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 38; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -24,7 +24,9 @@ const isPark = (u) => !!u && u.startsWith(PARK);
 // (FROM_API) – 30 % aller Aufrufe des Rausch-Profils, im echten Profil 0 % (P3, 08.12.2026).
 // Park-Seiten navigieren selbst (park.js); Rückfall tabs.update, wo kein Skript läuft
 // (Fehlerseiten, PDF-Betrachter, about:blank). Liefert, ob der Rückfall nötig war.
-async function go(tabId, url) {
+// fresh (Einstieg, Suche): ohne Referrer. Sonst trüge Brave die vorige Seite als Herkunft ein, als
+// hätte sie einen Link dorthin, und der neuen Website ginge sie als Referrer zu (12.12.2026).
+async function go(tabId, url, fresh = false) {
   const t = await chrome.tabs.get(tabId);
   const cur = t.pendingUrl || t.url || "";
   try {
@@ -32,11 +34,24 @@ async function go(tabId, url) {
       const r = await chrome.runtime.sendMessage({ go: url, tabId });
       if (r && r.ok) return false;
     } else if (/^https?:/.test(cur)) {
-      const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: (u) => { location.assign(u); return true; }, args: [url], injectImmediately: true });
+      const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: pageGo, args: [url, fresh], injectImmediately: true });
       if (res && res.result) return false;
     }
   } catch (_) {}
   await chrome.tabs.update(tabId, { url });
+  return true;
+}
+
+function pageGo(u, fresh) {
+  if (!fresh || !document.body) { location.assign(u); return true; }
+  // Unsichtbarer Link; den Klick sieht die Seite nicht (bubbles: false, wie pageClickNew).
+  const a = document.createElement("a");
+  a.href = u;
+  a.rel = "noreferrer";
+  a.style.cssText = "position:absolute;left:-9999px";
+  document.body.appendChild(a);
+  a.dispatchEvent(new MouseEvent("click", { bubbles: false, cancelable: true, view: window, button: 0 }));
+  a.remove();
   return true;
 }
 
@@ -734,8 +749,12 @@ async function onCommand(msg) {
       case "navigate": {
         const before = (await chrome.tabs.get(msg.tabId)).url;
         const started = waitStart(msg.tabId, before, 4000);
-        const api = await go(msg.tabId, msg.url);
-        await started;
+        let api = await go(msg.tabId, msg.url, !!msg.fresh);
+        // Hat der unsichtbare Link nichts bewirkt, auf dem gewöhnlichen Weg.
+        if (!(await started) && msg.fresh && !api) {
+          const t = await chrome.tabs.get(msg.tabId);
+          if (t.url === before && !t.pendingUrl && t.status === "complete") api = await go(msg.tabId, msg.url);
+        }
         return reply({ api, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "click": {

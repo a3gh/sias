@@ -54,6 +54,8 @@ type Options struct {
 	OnPage func()
 	// OnVideo: geschätzte Bytes nach jedem angesehenen Video (Budget-Zählung).
 	OnVideo func(bytes int64)
+	// OnZeit: wofür die Zeit auf einer Seite draufging – nur Zahlen, keine Adressen.
+	OnZeit func(Zeit)
 	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
 	LowVideo func() bool
 	Rand     *rand.Rand
@@ -213,6 +215,7 @@ type session struct {
 	walls        int             // deshalb verlassene Seiten
 	maps         int             // Maps-Ausflüge
 	mapsPlan     int             // 0 = noch nicht entschieden, 1 = Ausflug geplant, -1 = keiner
+	played       map[string]bool // Websites, auf denen schon gespielt wurde
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
@@ -497,7 +500,13 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		if foreign() {
 			return false, nil
 		}
+		z := Zeit{Laden: -1}
+		top := time.Now()
+		if !s.arrived.IsZero() {
+			z.Laden = max(top.Sub(s.arrived), 0)
+		}
 		page, err := s.page()
+		z.Einlesen = time.Since(top)
 		if errors.Is(err, bridge.ErrLost) {
 			s.summary(start)
 			return false, err
@@ -565,9 +574,11 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v%s)", step, shortURL(page.URL), page.Title, page.Visibility, game)
 
 		// Cookie-Banner einmal je Host beantworten (7.4); danach die Seite neu lesen.
+		mark := time.Now()
 		if s.consent(page.URL) {
 			continue
 		}
+		z.Banner = time.Since(mark)
 		// „Zustimmen oder Abo“ bei einer Persona, die ablehnt: Seite verlassen, Host für diese
 		// Sitzung meiden (Entscheidung 07.12.2026).
 		if s.wall {
@@ -581,26 +592,33 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		// Video ansehen oder lesen (scrollen und verweilen)
 		t0 := s.readingSince(time.Now()) // Laden, Einlesen und Videoprüfung zählen zur Lesezeit
+		mark = time.Now()
 		watched, err := s.watch(ctx, page.URL)
+		z.Video = time.Since(mark)
 		if err != nil {
 			s.summary(start)
 			return false, err
 		}
-		if !watched && page.Game {
+		if !watched && s.wantPlay(page) {
+			z.Art = "spiel"
 			if err := s.play(ctx, start); err != nil {
 				s.summary(start)
 				return false, err
 			}
 		} else if watched {
+			z.Art = "video"
 			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
 			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
 			d := s.readTime(page)
+			z.Art, z.Plan = "lesen", d
 			// Ist die Zeit schon fast um, scrollt die Persona gar nicht (schneller Weiterklick).
 			if rest := d - time.Since(t0) - time.Second; rest > 800*time.Millisecond {
 				steps := min(max(int(rest.Seconds()/3), 1), 2+s.rng.IntN(6))
+				mark = time.Now()
 				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+				z.Scrollen = time.Since(mark)
 			}
 			// Bis zum nächsten Klick vergeht noch gut eine Sekunde (pageClick, neuer Tab).
 			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
@@ -609,6 +627,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				// Der kalibrierte Wert ist der ganze Abstand zur nächsten Seite, samt Lesen
 				// (12.12.2026: 5 min Lesen + 5 min Pause).
 				d = max(d, p)
+				z.Pause = p
 			}
 			if o.Duration > 0 {
 				// nicht über das Sitzungsende hinaus verweilen
@@ -618,6 +637,11 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				s.summary(start)
 				return false, err
 			}
+		}
+		z.Gesamt = time.Since(t0)
+		o.Trace("    Zeit: %s", z)
+		if o.OnZeit != nil {
+			o.OnZeit(z)
 		}
 		if foreign() {
 			return false, nil
@@ -811,20 +835,17 @@ func (s *session) navigate(target string) bool {
 		s.o.Trace("    später (%v): %s", err, shortURL(target))
 		return false
 	}
-	s.arrived = time.Now()
-	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
+	s.load(target, false)
 	s.started = true
 	return true
 }
 
 // navigateNew: wie navigate, aber ein Einstieg oder eine Suche öffnet manchmal einen neuen Tab,
 // sobald schon eine Seite offen ist. Im selben Tab steht der Besuch ohne Herkunft in der
-// History, im neuen Tab als Link von einer anderen Seite – NeuerTabEinstieg hält beide im
+// History (fresh), im neuen Tab als Link von einer anderen Seite – NeuerTabEinstieg hält beide im
 // Verhältnis wie bei dir (getippte Aufrufe kann eine Erweiterung nicht erzeugen).
 func (s *session) navigateNew(target string) bool {
-	if !s.started || s.rng.Float64() >= s.o.Mix.NeuerTabEinstieg {
-		return s.navigate(target)
-	}
+	newTab := s.started && s.rng.Float64() < s.o.Mix.NeuerTabEinstieg
 	if s.avoided(target) || s.f.CheckURL(target) != nil {
 		return s.navigate(target) // meldet den Grund
 	}
@@ -832,12 +853,23 @@ func (s *session) navigateNew(target string) bool {
 		s.o.Trace("    später (%v): %s", err, shortURL(target))
 		return false
 	}
-	if ok, loaded := s.openNewTab(target, false); ok || loaded {
-		return ok
+	if newTab {
+		if ok, loaded := s.openNewTab(target, false); ok || loaded {
+			return ok
+		}
 	}
-	s.arrived = time.Now()
-	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
+	s.load(target, true)
+	s.started = true
 	return true
+}
+
+// load ruft target im aktuellen Tab auf. fresh: ohne die vorige Seite als Herkunft – Einstiege und
+// Suchen aus der Adressleiste. Bis 12.12.2026 standen sie als Link von der vorigen Seite in der
+// History: mindestens 11 der 22 „Links auf andere Websites“ waren solche Aufrufe, und ein Einstieg
+// nach einer Suche zählte als geöffneter Treffer.
+func (s *session) load(target string, fresh bool) {
+	s.arrived = time.Now()
+	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target, "fresh": fresh}, 45*time.Second)
 }
 
 // recover: kurz innehalten (wie ein Mensch vor einer Fehlerseite), dann neu einsteigen. Die

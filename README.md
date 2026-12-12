@@ -422,8 +422,10 @@ Tab zählt nur, wenn der Opener laut Tab-Kennung (`context_annotations`) in eine
 Brave setzt den Opener auch, wenn eine Web-App im selben Tab nur ihre Adresse ändert (Maps). Bis
 12.12.2026 fehlte diese Prüfung, gemessen wurden deshalb fälschlich 88 % auf derselben Seite. Einstiege
 und Suchen öffnen einen neuen Tab im Verhältnis „andere Seite im neuen Tab“ zu „Link ohne Herkunft“
-(bei dir 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab steht ein Einstieg ohne
-Herkunft in der History. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
+(bei dir 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab soll ein Einstieg ohne
+Herkunft in der History stehen. Bis Build 37 stand dort die vorige Seite als Herkunft, weil der Aufruf
+ihren Referrer trug: Einstiege zählten als Link auf eine andere Website im selben Tab und nach einer
+Suche als geöffneter Treffer. Seit Build 38 gehen sie ohne Referrer hinaus. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
 
 Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen auf einen
 unsichtbaren Link): nur so trägt Brave den Opener ein. `target=_blank`, `window.open` oder
@@ -467,7 +469,9 @@ kein Video-Player und keine Werbung ist), bleibt die Persona deutlich länger: L
 dafür ≈ 30 KB/s. Gestartet wird nichts: Ein Klick auf „Play“ gehört nicht zu dem, was F-N9
 erlaubt (Navigation, Medien-Play, Cookie-Banner), und viele Spiele verlangen dafür einen Namen.
 Spielflächen ändern beim Laden ihre Größe; einmal erkannt, gilt die Seite als Spiel. Nicht jedes
-Spiel wird erkannt. krunker.io zeigte im Test vom 07.12.2026 eine Sperrseite („ACCESS DENIED“)
+Spiel wird erkannt. Je Website und Sitzung bleibt es bei einem Spiel, weitere Unterseiten liest die
+Persona wie andere Seiten (am 12.12.2026 saß sie auf zehn Unterseiten hintereinander, 35 von 56 min).
+krunker.io zeigte im Test vom 07.12.2026 eine Sperrseite („ACCESS DENIED“)
 statt des Spiels.
 
 ## Captchas (7.4, Abnahme 10.7)
@@ -668,6 +672,12 @@ Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
   dein eigenes Surfen mit darin – der Wert ist eine Obergrenze: darunter erfüllt, darüber „nicht
   entscheidbar“.
 - **Ladezeiten** deiner Seiten (≤ +20 %): nicht gemessen; das ginge nur mit zusätzlicher Netzmessung.
+
+**Zeiten je Seite:** In echten Sitzungen schreibt der Dienst je gelesener Seite nach
+`~/.local/state/reading-helper/seitenzeit/` (30 Tage aufbewahrt), wofür die Zeit draufging: geplante
+Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Scrollen, Pause, gesamt. Nur Zahlen, keine Adressen.
+Anlass: Am 12.12.2026 blieben Seiten in echten Sitzungen viel länger vorn als geplant, in der
+Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“.
 
 **10.4, `sias killtest start | pruefen`:** `start` führt `sias kill` aus und merkt sich Zeitpunkt
 und Zählerstände – **sias bleibt danach aus**, bis 24 h Betriebszeit zusammen sind (laut Bootliste

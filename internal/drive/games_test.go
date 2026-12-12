@@ -42,3 +42,22 @@ func TestGameContext(t *testing.T) {
 		}
 	}
 }
+
+// Je Website und Sitzung nur ein Spiel.
+func TestWantPlay(t *testing.T) {
+	p, f, _ := setup(t)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
+	for i, c := range []struct {
+		url        string
+		game, want bool
+	}{
+		{"https://lichess.org/training", true, true},
+		{"https://lichess.org/tv", true, false},
+		{"https://www.heise.de/news", false, false},
+		{"https://diep.io/", true, true},
+	} {
+		if got := s.wantPlay(pageInfo{Page: safety.Page{URL: c.url}, Game: c.game}); got != c.want {
+			t.Errorf("Fall %d: wantPlay = %v", i, got)
+		}
+	}
+}

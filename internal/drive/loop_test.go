@@ -29,6 +29,7 @@ type ext struct {
 type ruf struct {
 	cmd, ziel string
 	tab       int
+	fresh     bool // ohne Herkunft
 	t         time.Time
 }
 
@@ -60,6 +61,7 @@ func (x *ext) serve() {
 		}
 		tab, _ := m["tabId"].(float64)
 		c.tab = int(tab)
+		c.fresh, _ = m["fresh"].(bool)
 		x.mu.Lock()
 		x.log = append(x.log, c)
 		x.mu.Unlock()
@@ -284,5 +286,41 @@ func TestSucheNachSuche(t *testing.T) {
 	}
 	if d := n[0].t.Sub(ab); d < 4*time.Second {
 		t.Errorf("nächste Suche schon nach %s", d)
+	}
+}
+
+// Einstiege kommen ohne die vorige Seite als Herkunft, Links mit.
+func TestEinstiegOhneHerkunft(t *testing.T) {
+	s, x := testSession(t, seiteA, Options{Steps: 1}, nil)
+	s.o.Mix.NeuerTabEinstieg = 0
+	if !s.navigateNew("https://" + s.p.Bereiche[1].Seiten[0]) {
+		t.Fatal("Einstieg nicht aufgerufen")
+	}
+	if a := x.aufrufe(); len(a) != 1 || a[0].cmd != "navigate" || !a[0].fresh {
+		t.Errorf("Einstieg mit Herkunft: %+v", a)
+	}
+	// Scheitert der Klick auf einen Link, bleibt die Herkunft beim direkten Aufruf erhalten.
+	x.on = func(_ *ext, c ruf) map[string]any {
+		if c.cmd == "click" {
+			return map[string]any{"clicked": true, "navigated": false}
+		}
+		return nil
+	}
+	s.clickTo(seiteA + "/eins")
+	if a := x.aufrufe(); len(a) != 3 || a[2].cmd != "navigate" || a[2].fresh {
+		t.Errorf("Link ohne Herkunft: %+v", a)
+	}
+}
+
+// Jede gelesene Seite meldet ihre Zeiten.
+func TestZeitJeSeite(t *testing.T) {
+	var zs []Zeit
+	s, _ := testSession(t, seiteA, Options{Steps: 1, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
+	s.o.Mix = DefaultMix
+	if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if len(zs) != 1 || zs[0].Art != "lesen" || zs[0].Plan <= 0 || zs[0].Gesamt <= 0 || zs[0].Laden != -1 {
+		t.Errorf("Zeiten: %+v", zs)
 	}
 }

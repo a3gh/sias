@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"strings"
 	"time"
+
+	"sias/internal/calibrate"
 )
 
 // Browser-Games (Pflichtenheft F-N7). Erkennt die Erweiterung eine große Spielfläche, bleibt die
@@ -24,6 +26,24 @@ func gameTime(rng *rand.Rand, scale float64) time.Duration {
 	sec := math.Exp(math.Log(150) + 0.6*rng.NormFloat64())
 	sec = math.Min(math.Max(sec, 40), 720) * scale
 	return time.Duration(sec * float64(time.Second))
+}
+
+// wantPlay: auf jeder Website nur ein Spiel je Sitzung. Auf Spielewebsites hat jede Unterseite eine
+// Spielfläche: Am 12.12.2026 saß die Persona auf zehn davon je mehrere Minuten, 35 von 56 min der
+// Sitzung. Weitere Seiten liest sie wie andere.
+func (s *session) wantPlay(pg pageInfo) bool {
+	if !pg.Game {
+		return false
+	}
+	h := calibrate.Site(pg.URL)
+	if s.played[h] {
+		return false
+	}
+	if s.played == nil {
+		s.played = map[string]bool{}
+	}
+	s.played[h] = true
+	return true
 }
 
 // play verweilt auf einer Spielseite. Ein kurzer Blick nach unten (Beschreibung, Steuerung)
