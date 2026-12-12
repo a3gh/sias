@@ -21,8 +21,9 @@ import (
 // Neu gesetzt auf Commit 5a4c7d0 (neue Tabs per Strg+Klick mit Opener, installiert am
 // 11.12.2026 um 19:02: davor fehlte der Opener fast immer) und Commit 5ac99a6 (Anteile neuer
 // Tabs nach Herkunft, Einstiege 25 % statt 95 %), installiert am 11.12.2026 um 20:09, und
-// Commit 0cad5ba (Maps-Ausflüge), installiert am 11.12.2026 um 21:34.
-const fixFromAPI = "2026-12-11 21:34"
+// Commit 0cad5ba (Maps-Ausflüge), installiert am 11.12.2026 um 21:34. Beides wirkte erst mit
+// Erweiterung Build 36 samt neuem Zeitverhalten (Lesezeit, Pausen), installiert am 12.12.2026 14:08.
+const fixFromAPI = "2026-12-12 14:08"
 
 // Unter so vielen Rausch-Sitzungen ist die AUC kein Abnahmeergebnis.
 const minRauschSitzungen = 30
