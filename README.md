@@ -41,6 +41,7 @@ go test ./...
 | `sias killtest start\|pruefen` | Abnahme 10.4: `start` schaltet sias aus; `pruefen` zeigt, ob seitdem nichts passiert ist (24 h Betriebszeit) |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
+| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit dem Zählbeginn neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |

@@ -29,6 +29,27 @@ const fixFromAPI = "2026-12-12 15:04"
 // Unter so vielen Rausch-Sitzungen ist die AUC kein Abnahmeergebnis.
 const minRauschSitzungen = 30
 
+// echtUndRausch: Brave-Ordner, dein Profil und die Rausch-Profile darin.
+func echtUndRausch() (dd, echt string, rausch []string, err error) {
+	if dd, err = brave.UserDataDir(); err != nil {
+		return
+	}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return
+	}
+	profs, last, err := brave.Profiles(dd)
+	if err != nil {
+		return
+	}
+	names := map[string]bool{}
+	for _, p := range ps {
+		names[p.Persona.Profil] = true
+	}
+	rausch = brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
+	return dd, brave.UserDir(profs, last, rausch), rausch, nil
+}
+
 // cmdKlassifikator: Abnahme 10.3 – lassen sich Rausch-Sitzungen an der History unterscheiden?
 // Nur lesend, auf Kopien; ausgegeben werden nur Zahlen.
 func cmdKlassifikator(args []string) error {
@@ -45,24 +66,10 @@ func cmdKlassifikator(args []string) error {
 	if err != nil {
 		return err
 	}
-	dd, err := brave.UserDataDir()
+	dd, echtDir, noiseDirs, err := echtUndRausch()
 	if err != nil {
 		return err
 	}
-	ps, err := persona.LoadDir(persona.DirFromEnv())
-	if err != nil {
-		return err
-	}
-	profs, last, err := brave.Profiles(dd)
-	if err != nil {
-		return err
-	}
-	names := map[string]bool{}
-	for _, p := range ps {
-		names[p.Persona.Profil] = true
-	}
-	noiseDirs := brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
-	echtDir := brave.UserDir(profs, last, noiseDirs)
 
 	var echt, rausch, vorher []klassif.Sitzung
 	ss, fremd, err := klassif.ProfilSitzungen(filepath.Join(dd, echtDir), time.Now().AddDate(0, 0, -*tage), *minB)

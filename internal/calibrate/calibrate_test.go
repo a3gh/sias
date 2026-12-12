@@ -243,3 +243,31 @@ func TestSuchen(t *testing.T) {
 		t.Fatalf("Suchen %d, Treffer %v, erneut %v; erwartet 3, 1/3, 0.5", st.SuchenN, st.SucheTreffer, st.SucheErneut)
 	}
 }
+
+// Sitzungen trennen sich an Lücken über 30 min; der Abstand zählt nur zwischen neuen Seiten.
+func TestSitzungen(t *testing.T) {
+	t0 := time.Date(2026, 12, 12, 16, 0, 0, 0, time.Local)
+	at := func(sek int, h int) Visit {
+		return Visit{Time: t0.Add(time.Duration(sek) * time.Second), Herkunft: h}
+	}
+	vs := []Visit{
+		at(0, HerkunftUnbekannt), at(5, HerkunftAnsicht), at(20, HerkunftFremd), at(30, HerkunftGleich),
+		at(7200, HerkunftUnbekannt), // einzelner Besuch: keine Sitzung
+		at(20000, HerkunftUnbekannt), at(20008, HerkunftFremd),
+	}
+	ss := Sitzungen(vs, 2)
+	if len(ss) != 2 || len(ss[0]) != 4 || len(ss[1]) != 2 {
+		t.Fatalf("Sitzungen: %v", ss)
+	}
+	st := Compute(ss[0])
+	if st.Sitzungen != 1 || st.NeueSeiten != 3 || st.AbstandNeuSek.P50 != 15 {
+		t.Errorf("erste Sitzung: %d Sitzungen, %d neue Seiten, Abstand %v", st.Sitzungen, st.NeueSeiten, st.AbstandNeuSek)
+	}
+	// Über alle Besuche: die Lücken zwischen den Sitzungen zählen nicht als Abstand.
+	if st := Compute(vs); st.NeueSeiten != 6 || st.AbstandNeuSek.P90 > 20 {
+		t.Errorf("zusammen: %d neue Seiten, Abstand %v", st.NeueSeiten, st.AbstandNeuSek)
+	}
+	if Sitzungen(nil, 2) != nil {
+		t.Error("ohne Besuche keine Sitzung")
+	}
+}

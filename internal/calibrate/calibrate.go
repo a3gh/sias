@@ -176,6 +176,10 @@ type Stats struct {
 	SucheTreffer float64  `json:"suche_treffer"`
 	SucheErneut  float64  `json:"suche_erneut"`
 	PausenSek    Quantile `json:"pausen_sek"`
+	// Neue Seiten: ohne Ansichten innerhalb einer Seite, Neuladen, Karten, Wiederholungen derselben
+	// Suche und Lesezeichen (Ordner auf einmal geöffnet). AbstandNeu: Zeit zwischen zwei davon.
+	NeueSeiten    int      `json:"neue_seiten"`
+	AbstandNeuSek Quantile `json:"abstand_neue_seiten_sek"`
 
 	// Maps (P4): Anteil der Sitzungen mit Google Maps und Ansichten je Ausflug (Besuche auf Maps
 	// ohne längere Unterbrechung).
@@ -431,6 +435,7 @@ func Compute(vs []Visit) Stats {
 	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
 	st.suchen(vs)
 	st.PausenAnteil, st.PausenSek = pausen(vs)
+	st.NeueSeiten, st.AbstandNeuSek = neueSeiten(vs)
 	var lese [3][]float64
 	for _, v := range vs {
 		if v.Vordergrund >= time.Second && v.Vordergrund < 2*time.Hour && v.Transition != tReload {
@@ -485,16 +490,55 @@ func Compute(vs []Visit) Stats {
 	return st
 }
 
-// suchen: Anteil neuer Suchen an den neuen Seiten und was nach einer Suche kommt. Ansichten,
-// Neuladen, Karten, dieselbe Suche noch einmal und Lesezeichen (Ordner auf einmal geöffnet) sind
-// keine neuen Seiten.
+// neueSeite: Ansichten, Neuladen, Karten, dieselbe Suche noch einmal und Lesezeichen (Ordner auf
+// einmal geöffnet) sind keine neuen Seiten.
+func (v *Visit) neueSeite() bool {
+	return v.Herkunft != HerkunftSync && (v.Herkunft != HerkunftAnsicht || v.Suche == SucheNeu) && v.Transition != tReload &&
+		!v.Karte && v.Suche != SucheGleich && v.Transition != tAutoBookmark
+}
+
+// Sitzungen teilt zeitlich sortierte Besuche an Lücken über SessionGap; Sitzungen mit weniger als
+// minB Besuchen fallen weg (wie beim Klassifikator).
+func Sitzungen(vs []Visit, minB int) [][]Visit {
+	var out [][]Visit
+	a := 0
+	for i := 1; i <= len(vs); i++ {
+		if i < len(vs) && vs[i].Time.Sub(vs[i-1].Time) <= SessionGap {
+			continue
+		}
+		if i-a >= minB {
+			out = append(out, vs[a:i:i])
+		}
+		a = i
+	}
+	return out
+}
+
+// neueSeiten: Anzahl neuer Seiten und Abstand zwischen ihnen innerhalb einer Sitzung.
+func neueSeiten(vs []Visit) (int, Quantile) {
+	n := 0
+	var gaps []float64
+	var last time.Time
+	for i := range vs {
+		if !vs[i].neueSeite() {
+			continue
+		}
+		if g := vs[i].Time.Sub(last); n > 0 && g <= SessionGap {
+			gaps = append(gaps, g.Seconds())
+		}
+		last = vs[i].Time
+		n++
+	}
+	return n, quantile(gaps)
+}
+
+// suchen: Anteil neuer Suchen an den neuen Seiten und was nach einer Suche kommt.
 func (st *Stats) suchen(vs []Visit) {
 	n, treffer, ohne, erneut, seiten := 0, 0, 0, 0, 0
 	var offen *Visit // letzte Suche ohne Treffer
 	for i := range vs {
 		v := &vs[i]
-		if v.Herkunft == HerkunftSync || v.Herkunft == HerkunftAnsicht && v.Suche != SucheNeu || v.Transition == tReload ||
-			v.Karte || v.Suche == SucheGleich || v.Transition == tAutoBookmark {
+		if !v.neueSeite() {
 			continue
 		}
 		seiten++
