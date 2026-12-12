@@ -20,7 +20,7 @@ go test ./...
 | Befehl | Zweck |
 |--------|-------|
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
-| `sias selbsttest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
+| `sias selbsttest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
