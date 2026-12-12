@@ -166,9 +166,11 @@ Verlauf (Profil `Default`, 90 Tage) neu aus.
 (Sitzungsdauer), dazu die Anteile Suche und getippter Einstieg sowie wie oft du Links in einem
 neuen Tab öffnest (siehe Tabs). Verweildauer und Abstände im
 Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
-übernommen. Verweildauer pro Seite: Log-Normal, Median 25 s, je nach Seitentyp
-(F-N2) etwa 9 s auf Ergebnisseiten, 15 s auf Startseiten und 35 s auf Artikeln, Threads und
-Buchseiten (tiefer Pfad, sprechender Titel).
+übernommen. Stattdessen zählt seit 12.12.2026 die **Lesezeit**: Brave merkt sich je Besuch, wie lange
+die Seite wirklich vorn war. Daraus kommen Median und Streuung (Log-Normal) je Seitentyp (F-N2); bei dir
+6,4 s auf Ergebnisseiten, 22,5 s auf Startseiten, 9 s auf übrigen Seiten. Artikel, Threads und
+Buchseiten (tiefer Pfad, sprechender Titel) liest die Persona 1,4-mal so lange. Das Scrollen ist
+eingerechnet. Unter 50 Seiten je Typ gelten die alten Vorgaben: Median 9 s, 15 s, 25 s (Artikel 35 s).
 
 **Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
 Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.
