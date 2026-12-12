@@ -71,7 +71,11 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	if s.rng.Float64() < siteSearchType {
 		keys := typing.Plan(s.rng, q, typing.Default)
 		tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true, "site": true}, 120*time.Second)
+		s.arrived = time.Now()
 		if err == nil && tr["found"] == true {
+			if tr["submitted"] == true {
+				s.f.Note(pg.URL, s.arrived) // abgeschickt wird erst nach dem Tippen
+			}
 			if tr["submitted"] == true && !s.stayed(ctx, pg.URL) {
 				s.siteSearches++
 				s.depth++
@@ -81,6 +85,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 			// Feld ohne Formular (Suche per Skript) oder abgeschickt ohne Seitenwechsel (check24.de
 			// öffnet eine Ebene, 07.12.2026): Ergebnisseite direkt, falls bekannt.
 			if direct != "" && s.f.CheckURL(direct) == nil {
+				s.arrived = time.Now()
 				_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": direct}, 45*time.Second)
 				s.siteSearches++
 				s.depth++
@@ -91,6 +96,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 		}
 	}
 	if direct != "" && s.f.CheckURL(direct) == nil {
+		s.arrived = time.Now()
 		_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": direct}, 45*time.Second)
 		s.siteSearches++
 		s.depth++

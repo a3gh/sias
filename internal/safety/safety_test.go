@@ -248,3 +248,20 @@ func TestRateLimiterWait(t *testing.T) {
 		t.Fatal("volles Fenster nicht erkannt")
 	}
 }
+
+// Eine abgeschickte Suche zählt wie ein Aufruf: Der Mindestabstand läuft ab dem Abschicken.
+func TestRateLimiterNote(t *testing.T) {
+	r := NewRateLimiter(4*time.Second, 10*time.Minute, 3)
+	t0 := time.Now()
+	r.Take("a", t0)
+	r.note("a", t0.Add(6*time.Second))
+	if r.Take("a", t0.Add(8*time.Second)) {
+		t.Fatal("2 s nach dem Abschicken erlaubt")
+	}
+	if d, ok := r.Wait("a", t0.Add(8*time.Second)); d != 2*time.Second || !ok {
+		t.Fatalf("Restabstand: %v %v", d, ok)
+	}
+	if !r.Take("a", t0.Add(10*time.Second)) || r.Take("a", t0.Add(20*time.Second)) {
+		t.Fatal("Zeitfenster zählt das Abschicken nicht mit")
+	}
+}

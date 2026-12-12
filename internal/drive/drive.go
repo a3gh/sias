@@ -407,7 +407,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		logf("Fokus hatte sich verschoben — zurückgegeben")
 		wm.FocusBack(focus)
 	}
+	moved := false // aktiver Tab verschwunden, sias ist jetzt in einem anderen
 	foreign := func() bool {
+		moved = false
 		for {
 			select {
 			case ev := <-srv.Events():
@@ -429,6 +431,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 						}
 						s.tab, s.bg = s.bg[0].id, s.bg[1:]
 						s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
+						s.skipCount, moved = true, true // beim Öffnen schon gezählt
 						_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
 					}
 					continue
@@ -601,6 +604,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		if foreign() {
 			return nil
+		}
+
+		if moved {
+			continue // die Links von page gehören zum verschwundenen Tab
 		}
 
 		if next := s.wantPage(page); next != "" && s.turnPage(ctx, next) {
@@ -809,9 +816,10 @@ func (s *session) navigateNew(target string) bool {
 		s.o.Trace("    später (%v): %s", err, shortURL(target))
 		return false
 	}
-	if s.openNewTab(target, false) {
-		return true
+	if ok, loaded := s.openNewTab(target, false); ok || loaded {
+		return ok
 	}
+	s.arrived = time.Now()
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target}, 45*time.Second)
 	return true
 }
@@ -884,9 +892,13 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 			}
 			continue
 		}
-		if s.rng.Float64() < s.newTabRate(pg.URL, next) && s.openNewTab(next, true) {
+		ok, loaded := false, false
+		if s.rng.Float64() < s.newTabRate(pg.URL, next) {
+			ok, loaded = s.openNewTab(next, true)
+		}
+		if ok {
 			s.trace("    in neuem Tab")
-		} else if !s.clickTo(next) {
+		} else if loaded || !s.clickTo(next) {
 			return // abgebrochen, wieder auf der alten Seite
 		}
 		s.depth++
@@ -909,14 +921,17 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 // take bucht einen Aufruf beim Host. Fehlt nur noch etwas Mindestabstand (schneller Weiterklick,
 // Hintergrund-Tab beim selben Host), liest die Persona genau so lange weiter.
 func (s *session) take(ctx context.Context, next string) bool {
+	return s.settle(ctx, next) && s.f.Take(next, time.Now()) == nil
+}
+
+// settle wartet einen kurzen Rest des Mindestabstands ab. false: zu lang, Zeitfenster voll oder
+// gestoppt.
+func (s *session) settle(ctx context.Context, next string) bool {
 	d, ok := s.f.Wait(next, time.Now())
 	if !ok || d > maxTakeWait {
 		return false
 	}
-	if d > 0 && sleep(ctx, d+time.Duration(50+s.rng.IntN(600))*time.Millisecond, s.checkStop) != nil {
-		return false
-	}
-	return s.f.Take(next, time.Now()) == nil
+	return d <= 0 || sleep(ctx, d+time.Duration(50+s.rng.IntN(600))*time.Millisecond, s.checkStop) == nil
 }
 
 // readingSince: ab wann die Lesezeit der aktuellen Seite läuft. Dein Verlauf misst ab dem
@@ -968,6 +983,10 @@ func (s *session) clickTo(next string) bool {
 // oder getippt im Suchfeld der Seite – im Verhältnis aus deiner Kalibrierung.
 func (s *session) search(ctx context.Context) {
 	m := s.pickEngine()
+	// Gleich die nächste Suche: den Mindestabstand abwarten, sonst würde daraus ein Einstieg.
+	if m != "" && !s.settle(ctx, "https://"+m+"/") && s.checkStop(ctx) != nil {
+		return
+	}
 	if m != "" && s.rng.Float64() < s.o.Mix.Omnibox {
 		if q := s.pickQuery(); q != "" && s.navigateNew(OmniboxURL(m, q)) {
 			s.searches++
@@ -1020,7 +1039,7 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	s.searches++
 	s.depth, s.tabRoot = 0, 0
 	s.o.Trace("    getippt: %q (%d Tasten, %v Vorschlags-Anfragen, abgeschickt %v)", q, len(keys), tr["suggest"], tr["submitted"])
-	stuck := false
+	stuck, sent := false, s.arrived
 	if tr["submitted"] == true {
 		// Abgeschickt, aber noch auf der Startseite (Google lud am 07.12.2026 einmal nicht weiter)?
 		_ = sleep(ctx, 1500*time.Millisecond, s.checkStop)
@@ -1028,6 +1047,11 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 			stuck = true
 			s.o.Trace("    Ergebnisseite nicht geladen – direkt aufgerufen")
 		}
+	}
+	if tr["submitted"] == true && !stuck {
+		// Das Abschicken ist ein eigener Aufruf der Suchmaschine: Ohne ihn folgte die nächste Suche
+		// manchmal schon nach 2 s (F-X4).
+		s.f.Note("https://"+host+"/", sent)
 	}
 	if tr["submitted"] != true || stuck {
 		// Kein GET-Suchformular gefunden oder hängen geblieben: Ergebnisseite direkt aufrufen.

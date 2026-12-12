@@ -187,7 +187,8 @@ func (s *session) pageMean() float64 {
 func (s *session) turnPage(ctx context.Context, next string) bool {
 	if !s.take(ctx, next) {
 		s.paging = 0
-		return false
+		// Beim Warten gestoppt: true, damit die Hauptschleife endet, statt noch etwas aufzurufen.
+		return s.checkStop(ctx) != nil
 	}
 	if !s.clickTo(next) {
 		s.paging = 0 // Laden abgebrochen: Lauf zu Ende

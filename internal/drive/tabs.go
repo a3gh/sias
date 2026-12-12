@@ -96,6 +96,7 @@ func (s *session) reloadPage() {
 	if s.srv == nil {
 		return
 	}
+	s.arrived = time.Now()
 	_, _ = s.srv.Call("reloadTab", map[string]any{"tabId": s.tab}, 45*time.Second)
 	s.reloads++
 	s.trace("    neu geladen")
@@ -129,22 +130,23 @@ func (s *session) newTabRate(cur, next string) float64 {
 // einen Link, der sich in einem neuen Tab öffnet. link=true: der Link steht auf der Seite und
 // wird angeklickt; sonst (Einstieg, Suche) legt die Erweiterung einen unsichtbaren Link an. Der
 // alte Tab bleibt manchmal offen (als Hintergrund-Tab), sonst wird er geschlossen. Filter und
-// Rate-Limit hat der Aufrufer geprüft.
-func (s *session) openNewTab(target string, link bool) bool {
+// Rate-Limit hat der Aufrufer geprüft. loaded: Das Ziel wurde aufgerufen, auch wenn der Wechsel
+// scheiterte (ok = false) – dann nicht gleich noch einmal aufrufen (F-X4).
+func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	if s.srv == nil || !s.started {
-		return false
+		return false, false
 	}
 	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": !link}, 20*time.Second)
 	if err != nil || r["tabId"] == nil {
 		s.trace("    neuer Tab nicht geöffnet: %v", err)
-		return false
+		return false, false
 	}
 	id := r["tabId"]
 	s.arrived = time.Now()
 	if _, err := s.srv.Call("switchTab", map[string]any{"tabId": id, "timeout": s.patience()}, 45*time.Second); err != nil {
 		s.trace("    Wechsel zum neuen Tab fehlgeschlagen: %v", err)
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": id}, 10*time.Second)
-		return false
+		return false, true
 	}
 	old := s.tab
 	s.tab = id
@@ -156,7 +158,7 @@ func (s *session) openNewTab(target string, link bool) bool {
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": old}, 10*time.Second)
 	}
 	s.newTabs++
-	return true
+	return true, true
 }
 
 // canBack: Im aktuellen Tab gibt es eine Seite, zu der „zurück“ führt. Ein frischer Tab hat keine –

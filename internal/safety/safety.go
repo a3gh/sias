@@ -307,6 +307,19 @@ func (f *Filter) Wait(raw string, now time.Time) (time.Duration, bool) {
 	return d, ok
 }
 
+// Note bucht einen Aufruf, der schon stattgefunden hat (getippte Suche abgeschickt).
+func (f *Filter) Note(raw string, now time.Time) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return
+	}
+	h := normHost(u.Hostname())
+	f.rate.note(h, now)
+	if d := f.DiscoveredHost(h); d != "" {
+		f.discRate.note(d, now)
+	}
+}
+
 func (f *Filter) blockedHost(h string) bool {
 	for {
 		if f.blocked[h] {
@@ -569,6 +582,12 @@ func (r *RateLimiter) Wait(host string, now time.Time) (time.Duration, bool) {
 		return 0, true
 	}
 	return max(r.minGap-now.Sub(last), 0), true
+}
+
+func (r *RateLimiter) note(host string, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.hits[host] = append(r.hits[host], now)
 }
 
 // Take bucht einen Aufruf, falls erlaubt.

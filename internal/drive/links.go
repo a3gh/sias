@@ -34,13 +34,14 @@ func themeHit(lower, t string) bool {
 }
 
 // Pfadteile von Seiten über die Website selbst: Hilfe, Stellen, Presse. Kaum jemand klickt dort
-// beim Stöbern hin.
+// beim Stöbern hin. Nicht „security“ und „status“: heise.de/security ist eine Rubrik, /status/ ein
+// Beitrag in sozialen Netzen.
 var metaParts = map[string]bool{
 	"help": true, "hilfe": true, "support": true, "faq": true, "contact": true, "kontakt": true, "feedback": true,
 	"about": true, "about-us": true, "ueber-uns": true, "über-uns": true, "company": true, "unternehmen": true,
 	"jobs": true, "careers": true, "career": true, "karriere": true, "press": true, "presse": true, "legal": true,
-	"investors": true, "registry": true, "registries": true, "gift-cards": true, "sitemap": true, "status": true,
-	"barrierefreiheit": true, "accessibility": true, "security": true, "affiliate": true, "partner": true,
+	"investors": true, "registry": true, "registries": true, "gift-cards": true, "sitemap": true,
+	"barrierefreiheit": true, "accessibility": true, "affiliate": true, "partner": true,
 }
 
 // placeWeight dämpft Links in Fußzeile und Menüs sowie Seiten über die Website selbst.

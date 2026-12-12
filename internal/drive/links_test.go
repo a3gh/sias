@@ -1,8 +1,10 @@
 package drive
 
 import (
+	"context"
 	"math/rand/v2"
 	"testing"
+	"time"
 )
 
 func TestThemeHit(t *testing.T) {
@@ -46,5 +48,32 @@ func TestChooseLinkInteressen(t *testing.T) {
 	}
 	if n[fuss]+n[hilfe] > 80 {
 		t.Errorf("Fußzeile %d, Hilfe %d von 4000", n[fuss], n[hilfe])
+	}
+}
+
+// heise.de/security ist eine Rubrik, keine Seite über die Website.
+func TestPlaceWeightRubrik(t *testing.T) {
+	for href, want := range map[string]float64{
+		"https://www.heise.de/security/meldung/x": 1, "https://x.example/user/status/1": 1,
+		"https://www.amazon.de/gp/help/zahlung": 0.005, "https://t3n.de/jobs/": 0.005,
+	} {
+		if got := placeWeight(link{Href: href}); got != want {
+			t.Errorf("placeWeight(%s) = %v, erwartet %v", href, got, want)
+		}
+	}
+}
+
+// Wird sias beim Warten auf den Mindestabstand gestoppt, folgt kein weiterer Aufruf.
+func TestTurnPageGestoppt(t *testing.T) {
+	p, f, rng := setup(t)
+	s := newSession(Options{Rand: rng, Stop: func() error { return ErrStopped }}, p, f, nil)
+	next := "https://www.reddit.com/r/WebGames/?page=2"
+	if err := f.Take(next, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if !s.turnPage(ctx, next) {
+		t.Error("gestoppt, aber die Sitzung würde etwas anderes aufrufen")
 	}
 }
