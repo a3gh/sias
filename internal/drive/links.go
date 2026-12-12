@@ -48,14 +48,14 @@ func placeWeight(l link) float64 {
 	w := 1.0
 	switch l.Ort {
 	case "fuss":
-		w = 0.03
+		w = 0.005
 	case "nav":
 		w = 0.4
 	}
 	if u, err := url.Parse(l.Href); err == nil {
 		for _, p := range strings.Split(strings.ToLower(u.Path), "/") {
 			if metaParts[p] {
-				return min(w, 0.05)
+				return min(w, 0.005)
 			}
 		}
 	}

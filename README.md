@@ -182,8 +182,8 @@ Seiten), wie oft ein Treffer folgt (ein Drittel) und wie oft sonst gleich die n�
 Hälfte). Gespeichert werden nur diese Anteile, keine Begriffe.
 
 **Linkauswahl:** Links zu Themen der Persona zählen stark (aktueller Bereich 12, übrige 4, ohne Bezug
-1); kurze Themen wie „git“ nur als ganzes Wort. Fußzeile (0,03), Menüs (0,4) und Hilfe-, Stellen- oder
-Presseseiten (0,05) sind gedämpft.
+1); kurze Themen wie „git“ nur als ganzes Wort. Menüs (0,4) sind gedämpft, Fußzeile und Hilfe-,
+Stellen- oder Presseseiten (0,005) kommen fast nie vor.
 
 **Protokoll:** Standard nur Start, Ende, Fehler – ohne URLs und Sitzungszeiten. `-v` ergänzt
 Sitzungsbeginn/-ende, `-debug` alle URLs; beides landet im Journal und verrät das Rauschen.

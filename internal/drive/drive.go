@@ -1008,6 +1008,9 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	}
 	keys := typing.Plan(s.rng, q, typing.Default)
 	tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true}, 120*time.Second)
+	// Die Ergebnisseite erscheint erst jetzt; die Uhr lief noch ab der Startseite der Suchmaschine,
+	// die Persona verließ die Ergebnisse nach 0 s (12.12.2026).
+	s.arrived = time.Now()
 	if err != nil || tr["found"] != true {
 		s.o.Trace("    kein Suchfeld gefunden (%v)", err)
 		s.badMach[engine] = true
