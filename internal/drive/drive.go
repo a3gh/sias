@@ -400,7 +400,10 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			select {
 			case ev := <-srv.Events():
 				if e := ev["event"]; e == "tabGone" || e == "tabReplaced" {
-					o.Trace("    Erweiterung: %v", ev)
+					// Selbst geschlossene Tabs melden sich auch; interessant ist nur der aktive.
+					if e == "tabReplaced" || ev["tabId"] == s.tab {
+						o.Trace("    Erweiterung: %v", ev)
+					}
 					if e == "tabReplaced" && ev["removed"] == s.tab {
 						s.tab = ev["added"]
 					}

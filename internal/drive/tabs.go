@@ -139,7 +139,6 @@ func (s *session) openNewTab(target string, link bool) bool {
 		return false
 	}
 	id := r["tabId"]
-	s.trace("    neuer Tab %v (alter %v): %v", id, s.tab, r["info"])
 	if _, err := s.srv.Call("switchTab", map[string]any{"tabId": id, "timeout": s.patience()}, 45*time.Second); err != nil {
 		s.trace("    Wechsel zum neuen Tab fehlgeschlagen: %v", err)
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": id}, 10*time.Second)
