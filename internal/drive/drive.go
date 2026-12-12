@@ -841,8 +841,8 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		}
 		if s.rng.Float64() < s.newTabRate(pg.URL, next) && s.openNewTab(next, true) {
 			s.trace("    in neuem Tab")
-		} else {
-			s.clickTo(next)
+		} else if !s.clickTo(next) {
+			return // abgebrochen, wieder auf der alten Seite
 		}
 		s.depth++
 		s.o.Trace("    → %s", shortURL(next))
@@ -863,8 +863,8 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 
 // clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
 // Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
-// auf derselben Seite hängen.
-func (s *session) clickTo(next string) {
+// auf derselben Seite hängen. false: Laden abgebrochen, wieder auf der alten Seite.
+func (s *session) clickTo(next string) bool {
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
 		if cr["loaded"] == false {
@@ -872,13 +872,15 @@ func (s *session) clickTo(next string) {
 			s.aborted++
 			s.trace("    lädt zu lange – zurück")
 			_, _ = s.srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second)
+			return false
 		}
-		return
+		return true
 	}
 	if err == nil && cr["clicked"] == true {
 		s.trace("    Klick ohne Seitenwechsel – direkt aufgerufen")
 	}
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
+	return true
 }
 
 // search sucht bei einer Suchmaschine der Persona: über die Adressleiste (Ergebnisseite direkt)

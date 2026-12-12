@@ -188,7 +188,10 @@ func (s *session) turnPage(next string) bool {
 		s.paging = 0
 		return false
 	}
-	s.clickTo(next)
+	if !s.clickTo(next) {
+		s.paging = 0 // Laden abgebrochen: Lauf zu Ende
+		return true
+	}
 	s.paged++
 	s.trace("    geblättert (noch %d): %s", s.paging, shortURL(next))
 	return true
