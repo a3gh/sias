@@ -1,0 +1,288 @@
+package drive
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"sias/internal/bridge"
+	"sias/internal/state"
+)
+
+// ext bildet die Erweiterung nach: Sie beantwortet jeden Befehl über den echten Socket. Kein Brave,
+// kein Netz; Zustand und Socket liegen in Testordnern.
+type ext struct {
+	conn net.Conn
+	mu   sync.Mutex
+	log  []ruf
+	url  map[int]string                     // Tab → Adresse
+	on   func(x *ext, c ruf) map[string]any // nil = Standardantwort; {"fehler": …} = gescheitert
+}
+
+// ruf: ein Befehl an die Erweiterung.
+type ruf struct {
+	cmd, ziel string
+	tab       int
+	t         time.Time
+}
+
+func (x *ext) send(m map[string]any) {
+	b, _ := json.Marshal(m)
+	_, _ = x.conn.Write(append(b, '\n'))
+}
+
+// seite: Antwort auf „links“ – Inhalt mit sechs Links auf derselben Website.
+func seite(url string) map[string]any {
+	var ls []any
+	for _, n := range []string{"eins", "zwei", "drei", "vier", "fuenf", "sechs"} {
+		ls = append(ls, map[string]any{"href": strings.TrimSuffix(url, "/") + "/" + n, "text": "Ein Beitrag mit langem Titel " + n})
+	}
+	return map[string]any{"url": url, "title": "Testseite", "visibility": "visible", "links": ls}
+}
+
+func (x *ext) serve() {
+	sc := bufio.NewScanner(x.conn)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		var m map[string]any
+		_ = json.Unmarshal(sc.Bytes(), &m)
+		c := ruf{t: time.Now()}
+		c.cmd, _ = m["cmd"].(string)
+		c.ziel, _ = m["href"].(string)
+		if c.ziel == "" {
+			c.ziel, _ = m["url"].(string)
+		}
+		tab, _ := m["tabId"].(float64)
+		c.tab = int(tab)
+		x.mu.Lock()
+		x.log = append(x.log, c)
+		x.mu.Unlock()
+		var r map[string]any
+		if x.on != nil {
+			r = x.on(x, c)
+		}
+		if r == nil {
+			switch c.cmd {
+			case "links":
+				r = seite(x.url[c.tab])
+			case "navigate", "click":
+				x.url[c.tab] = c.ziel
+				r = map[string]any{"clicked": true, "navigated": true, "loaded": true}
+			default:
+				r = map[string]any{}
+			}
+		}
+		a := map[string]any{"id": m["id"], "ok": r["fehler"] == nil, "error": r["fehler"]}
+		for k, v := range r {
+			a[k] = v
+		}
+		x.send(a)
+	}
+}
+
+// aufrufe: Befehle, die eine Seite laden.
+func (x *ext) aufrufe() []ruf {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	var out []ruf
+	for _, c := range x.log {
+		if c.cmd == "navigate" || c.cmd == "click" || c.cmd == "clickNew" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// testSession: Sitzung mit nachgebildeter Erweiterung, Tab 1 offen auf url.
+func testSession(t *testing.T, url string, o Options, on func(*ext, ruf) map[string]any) (*session, *ext) {
+	t.Helper()
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := state.Save(state.State{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := bridge.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(srv.Close)
+	sp, _ := bridge.SocketPath()
+	conn, err := net.Dial("unix", sp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := &ext{conn: conn, url: map[int]string{1: url}, on: on}
+	x.send(map[string]any{"event": "hello", "build": bridge.ExtensionBuild})
+	if _, err := srv.WaitHello(3*time.Second, nil); err != nil {
+		t.Fatal(err)
+	}
+	go x.serve()
+	p, f, rng := setup(t)
+	o.Rand = rng
+	o.DwellScale = 0.001
+	o.Log, o.Trace = t.Logf, t.Logf
+	s := newSession(o, p, f, srv)
+	s.tab, s.started = float64(1), true
+	return s, x
+}
+
+const (
+	seiteA = "https://www.heise.de/news"
+	seiteB = "https://www.reddit.com/r/WebGames"
+)
+
+// Der aktive Tab verschwindet beim Lesen: Danach liest sias den anderen Tab und klickt dort nur
+// Links, die es dort gibt; die Seite zählt nicht doppelt.
+func TestTabVerschwindet(t *testing.T) {
+	gezaehlt, weg := 0, false
+	s, x := testSession(t, seiteA, Options{Steps: 2, OnPage: func() { gezaehlt++ }}, func(x *ext, c ruf) map[string]any {
+		if c.cmd == "video" && c.tab == 1 && !weg {
+			weg = true
+			x.send(map[string]any{"event": "tabGone", "tabId": 1})
+		}
+		return nil
+	})
+	x.url[2] = seiteB
+	s.bg = []bgTab{{id: float64(2), url: seiteB}}
+	done, err := s.loop(context.Background(), func() bool { return s.tabEvents(func() int { return 0 }) })
+	if !done || err != nil {
+		t.Fatalf("Sitzung: done=%v err=%v", done, err)
+	}
+	if s.tab != float64(2) {
+		t.Errorf("aktiver Tab %v statt 2", s.tab)
+	}
+	for _, c := range x.aufrufe() {
+		if c.tab != 2 || strings.HasPrefix(c.ziel, seiteA) {
+			t.Errorf("%s auf Tab %d mit Link %s der verschwundenen Seite", c.cmd, c.tab, c.ziel)
+		}
+	}
+	if gezaehlt != 1 {
+		t.Errorf("%d Seiten gezählt statt 1 (der Hintergrund-Tab zählte schon beim Öffnen)", gezaehlt)
+	}
+}
+
+// Ist der letzte Tab weg, endet die Sitzung ohne weiteren Aufruf.
+func TestLetzterTabVerschwindet(t *testing.T) {
+	s, x := testSession(t, seiteA, Options{Steps: 5}, func(x *ext, c ruf) map[string]any {
+		if c.cmd == "video" {
+			x.send(map[string]any{"event": "tabGone", "tabId": 1})
+		}
+		return nil
+	})
+	done, err := s.loop(context.Background(), func() bool { return s.tabEvents(func() int { return 0 }) })
+	if done || err != nil {
+		t.Errorf("Sitzung lief weiter: done=%v err=%v", done, err)
+	}
+	if n := x.aufrufe(); len(n) != 0 {
+		t.Errorf("Aufrufe nach dem letzten Tab: %v", n)
+	}
+}
+
+// Scheitert der Wechsel in den neuen Tab, ist die Seite trotzdem geladen: nicht noch einmal
+// aufrufen (F-X4).
+func TestWechselScheitert(t *testing.T) {
+	on := func(x *ext, c ruf) map[string]any {
+		switch c.cmd {
+		case "clickNew":
+			return map[string]any{"tabId": 5}
+		case "switchTab":
+			return map[string]any{"fehler": "No tab with id: 5"}
+		}
+		return nil
+	}
+	s, x := testSession(t, seiteA, Options{Mix: Mix{NeuerTabGleich: 1, NeuerTabFremd: 1, NeuerTabEinstieg: 1}}, on)
+	pg, err := s.readPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.bg = []bgTab{{id: float64(8)}, {id: float64(9)}} // kein Hintergrund-Tab zusätzlich
+	s.follow(context.Background(), pg)
+	if n := x.aufrufe(); len(n) != 1 || n[0].cmd != "clickNew" {
+		t.Errorf("Link: %v, erwartet genau ein clickNew", n)
+	}
+	if s.depth != 0 || s.tab != float64(1) {
+		t.Errorf("Tiefe %d, Tab %v – sias ist noch auf der alten Seite", s.depth, s.tab)
+	}
+	if s.navigateNew("https://" + s.p.Bereiche[1].Seiten[0]) {
+		t.Error("Einstieg gilt als gelungen")
+	}
+	if n := x.aufrufe(); len(n) != 2 || n[1].cmd != "clickNew" {
+		t.Errorf("Einstieg: %v, erwartet genau ein weiteres clickNew", n)
+	}
+}
+
+// Öffnet sich gar kein neuer Tab, folgt sias dem Link im selben Tab.
+func TestKeinNeuerTab(t *testing.T) {
+	s, x := testSession(t, seiteA, Options{Mix: Mix{NeuerTabGleich: 1}}, nil)
+	pg, _ := s.readPage()
+	s.bg = []bgTab{{id: float64(8)}, {id: float64(9)}}
+	s.follow(context.Background(), pg)
+	if n := x.aufrufe(); len(n) != 2 || n[0].cmd != "clickNew" || n[1].cmd != "click" || n[0].ziel != n[1].ziel {
+		t.Errorf("Aufrufe %v, erwartet clickNew, dann click auf denselben Link", n)
+	}
+}
+
+// Stopp, während Maps lädt: Die Sitzung endet, ohne noch etwas aufzurufen.
+func TestStoppBeiMaps(t *testing.T) {
+	var mu sync.Mutex
+	gestoppt := false
+	halt := errors.New("Wächter")
+	s, x := testSession(t, seiteA, Options{Steps: 3, MapsTest: true, Stop: func() error {
+		mu.Lock()
+		defer mu.Unlock()
+		if gestoppt {
+			return halt
+		}
+		return nil
+	}}, func(x *ext, c ruf) map[string]any {
+		if c.cmd == "navigate" {
+			mu.Lock()
+			gestoppt = true
+			mu.Unlock()
+		}
+		return nil
+	})
+	done, err := s.loop(context.Background(), func() bool { return false })
+	if done || !errors.Is(err, halt) {
+		t.Errorf("Sitzung: done=%v err=%v", done, err)
+	}
+	if n := x.aufrufe(); len(n) != 1 || !strings.Contains(n[0].ziel, "/maps/") {
+		t.Errorf("Aufrufe %v, erwartet nur Maps", n)
+	}
+}
+
+// Nach einer getippten Suche wartet die nächste den Mindestabstand ab dem Abschicken ab und fällt
+// nicht aus.
+func TestSucheNachSuche(t *testing.T) {
+	s, x := testSession(t, "https://www.google.com/", Options{Mix: Mix{Omnibox: 1}}, func(x *ext, c ruf) map[string]any {
+		if c.cmd == "type" {
+			x.url[1] = "https://www.google.com/search?q=test"
+			return map[string]any{"found": true, "submitted": true}
+		}
+		return nil
+	})
+	s.p.Persona.Suchmaschinen = map[string]float64{"www.google.com": 1}
+	s.typeSearch(context.Background(), "www.google.com")
+	s.search(context.Background())
+	var ab time.Time
+	x.mu.Lock()
+	for _, c := range x.log {
+		if c.cmd == "type" {
+			ab = c.t
+		}
+	}
+	x.mu.Unlock()
+	n := x.aufrufe()
+	if len(n) != 1 || !strings.Contains(n[0].ziel, "/search?q=") {
+		t.Fatalf("Aufrufe %v, erwartet genau eine Suche", n)
+	}
+	if d := n[0].t.Sub(ab); d < 4*time.Second {
+		t.Errorf("nächste Suche schon nach %s", d)
+	}
+}

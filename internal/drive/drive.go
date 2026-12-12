@@ -216,6 +216,7 @@ type session struct {
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
+	moved        bool            // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
 	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
 	bgOpened     int
 	bgSwitched   int
@@ -407,45 +408,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		logf("Fokus hatte sich verschoben — zurückgegeben")
 		wm.FocusBack(focus)
 	}
-	moved := false // aktiver Tab verschwunden, sias ist jetzt in einem anderen
-	foreign := func() bool {
-		moved = false
-		for {
-			select {
-			case ev := <-srv.Events():
-				if e := ev["event"]; e == "tabGone" || e == "tabReplaced" {
-					// Selbst geschlossene Tabs melden sich auch; interessant ist nur der aktive.
-					if e == "tabReplaced" || ev["tabId"] == s.tab {
-						o.Trace("    Erweiterung: %v", ev)
-					}
-					if e == "tabReplaced" && ev["removed"] == s.tab {
-						s.tab = ev["added"]
-					}
-					// Aktiver Tab weg (von Brave oder der Seite geschlossen): zu einem offenen
-					// Hintergrund-Tab wechseln, sonst Sitzung beenden – jeder weitere Befehl ginge
-					// sonst ins Leere (11.12.2026: 20 Einstiege auf einen toten Tab).
-					if e == "tabGone" && ev["tabId"] == s.tab {
-						if len(s.bg) == 0 {
-							logf("Tab der Sitzung geschlossen – Sitzung beendet")
-							return true
-						}
-						s.tab, s.bg = s.bg[0].id, s.bg[1:]
-						s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
-						s.skipCount, moved = true, true // beim Öffnen schon gezählt
-						_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
-					}
-					continue
-				}
-				if ev["event"] == "foreign" {
-					n := wm.Show(hidden)
-					logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
-					return true
-				}
-			default:
-				return false
-			}
-		}
-	}
+	foreign := func() bool { return s.tabEvents(func() int { return wm.Show(hidden) }) }
 	o.Trace("Start: %s (geladen: %v)", first, r["loaded"])
 	if o.SeedCheck {
 		logf("Startseiten von %s:", p.Persona.ID)
@@ -464,6 +427,60 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		s.typeSearch(ctx, strings.TrimSuffix(strings.TrimPrefix(first, "https://"), "/"))
 	}
 
+	if done, err := s.loop(ctx, foreign); !done {
+		return err
+	}
+	_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
+	return nil
+}
+
+// tabEvents verarbeitet die Meldungen der Erweiterung. true: Sitzung beenden (letzter Tab weg oder
+// fremder Tab im Rausch-Fenster; show macht es dann sichtbar). s.moved: Der aktive Tab ist
+// verschwunden, sias ist jetzt in einem anderen.
+func (s *session) tabEvents(show func() int) bool {
+	o, srv, logf := s.o, s.srv, s.o.Log
+	s.moved = false
+	for {
+		select {
+		case ev := <-srv.Events():
+			if e := ev["event"]; e == "tabGone" || e == "tabReplaced" {
+				// Selbst geschlossene Tabs melden sich auch; interessant ist nur der aktive.
+				if e == "tabReplaced" || ev["tabId"] == s.tab {
+					o.Trace("    Erweiterung: %v", ev)
+				}
+				if e == "tabReplaced" && ev["removed"] == s.tab {
+					s.tab = ev["added"]
+				}
+				// Aktiver Tab weg (von Brave oder der Seite geschlossen): zu einem offenen
+				// Hintergrund-Tab wechseln, sonst Sitzung beenden – jeder weitere Befehl ginge
+				// sonst ins Leere (11.12.2026: 20 Einstiege auf einen toten Tab).
+				if e == "tabGone" && ev["tabId"] == s.tab {
+					if len(s.bg) == 0 {
+						logf("Tab der Sitzung geschlossen – Sitzung beendet")
+						return true
+					}
+					s.tab, s.bg = s.bg[0].id, s.bg[1:]
+					s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
+					s.skipCount, s.moved = true, true // beim Öffnen schon gezählt
+					_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
+				}
+				continue
+			}
+			if ev["event"] == "foreign" {
+				n := show()
+				logf("Fremder Tab im Rausch-Fenster (z. B. externer Link) — Fenster freigegeben und sichtbar gemacht (%d), Sitzung beendet", n)
+				return true
+			}
+		default:
+			return false
+		}
+	}
+}
+
+// loop: lesen, entscheiden, weiter – bis Steps/Duration erreicht sind (done), die Sitzung gestoppt
+// wird (err) oder foreign ihr Ende meldet.
+func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err error) {
+	o, p, f, srv, logf := s.o, s.p, s.f, s.srv, s.o.Log
 	start := time.Now()
 	s.start = start
 	for step := 1; ; step++ {
@@ -475,22 +492,22 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		if err := s.checkStop(ctx); err != nil {
 			s.summary(start)
-			return err
+			return false, err
 		}
 		if foreign() {
-			return nil
+			return false, nil
 		}
 		page, err := s.page()
 		if errors.Is(err, bridge.ErrLost) {
 			s.summary(start)
-			return err
+			return false, err
 		}
 		if err != nil {
 			// Seite nicht lesbar (Ladefehler, von der Positivliste blockiert): neu einsteigen.
 			o.Trace("[%d] Seite nicht lesbar: %v", step, err)
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 			continue
 		}
@@ -514,11 +531,11 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			if s.onCaptcha(page.Page, kind) {
 				s.summary(start)
-				return ErrCaptcha
+				return false, ErrCaptcha
 			}
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 			continue
 		}
@@ -531,7 +548,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			o.Trace("    verlassen: %s", page.URL)
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 			continue
 		}
@@ -558,7 +575,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			o.Trace("    Zustimmen oder Abo – Persona lehnt ab, verlässt die Seite")
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 			continue
 		}
@@ -567,12 +584,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		watched, err := s.watch(ctx, page.URL)
 		if err != nil {
 			s.summary(start)
-			return err
+			return false, err
 		}
 		if !watched && page.Game {
 			if err := s.play(ctx, start); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 		} else if watched {
 			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
@@ -599,14 +616,14 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			}
 			if err := sleep(ctx, d, s.checkStop); err != nil {
 				s.summary(start)
-				return err
+				return false, err
 			}
 		}
 		if foreign() {
-			return nil
+			return false, nil
 		}
 
-		if moved {
+		if s.moved {
 			continue // die Links von page gehören zum verschwundenen Tab
 		}
 
@@ -658,8 +675,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 	}
 	s.summary(start)
-	_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
-	return nil
+	return true, nil
 }
 
 func (s *session) summary(start time.Time) {
