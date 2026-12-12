@@ -437,7 +437,7 @@ Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, 1,5–6 s Pause d
 
 - **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (bei dir 25 %
   der Sitzungen), Vorgabe 15 %.
-- **Wie lange:** Maps schreibt je Bewegung etwa 1,5 Ansichten in die History; die Zahl der
+- **Wie lange:** Maps schreibt je Bewegung etwa 1,2 Ansichten in die History; die Zahl der
   Bewegungen streut log-normal um deinen Median (bei dir 18 Ansichten je Ausflug), 2–50.
 - **Orte:** Suchen mit „in der Nähe“ – Maps bezieht sie auf den Standort der IP-Adresse; in den
   Personas steht keine Stadt.

@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/url"
 	"time"
+
+	"sias/internal/calibrate"
 )
 
 // Maps-Ausflüge (P4, 11.12.2026): In deinem Verlauf stammen die meisten schnellen Besuchsketten
@@ -29,12 +31,12 @@ func (s *session) wantMaps() bool {
 	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < 0.2
 }
 
-// mapsMoves: Zahl der Kartenbewegungen. Maps schreibt je Bewegung etwa 1,5 Ansichten in die
-// History (Test 11.12.2026: 25 Besuche aus 16 Bewegungen); Streuung log-normal wie bei dir
-// (Median 21, 10 % bei 3, 90 % bei 81).
+// mapsMoves: Zahl der Kartenbewegungen. Maps schreibt je Bewegung etwa 1,2 Ansichten in die
+// History (Tests 11.12.2026: 37 Ansichten aus 31 Bewegungen); Streuung log-normal wie bei dir
+// (Median 18, 10 % bei 2, 90 % bei 79), nach oben begrenzt.
 func (s *session) mapsMoves() int {
-	med := max(s.o.Mix.KarteAnsichten, 3) / 1.5
-	n := int(math.Round(med * math.Exp(0.9*s.rng.NormFloat64())))
+	med := max(s.o.Mix.KarteAnsichten, 3) / 1.2
+	n := int(math.Round(med * math.Exp(1.4*s.rng.NormFloat64())))
 	return min(max(n, 2), 50)
 }
 
@@ -62,8 +64,17 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			_ = sleep(ctx, 3*time.Second, s.checkStop)
 		}
 	}
+	s.maps++
+	// Captcha, Sperrseite oder offene Zustimmung: nichts bewegen, die Hauptschleife behandelt sie.
+	if pg, err := s.page(); err != nil || !calibrate.IsMaps(pg.URL) {
+		s.trace("    Karte: Maps nicht geöffnet")
+		return true
+	}
 	n, moved := s.mapsMoves(), 0
 	for i := 0; i < n; i++ {
+		if s.o.Duration > 0 && time.Since(s.start) >= s.o.Duration {
+			break // Sitzungsende gilt auch hier
+		}
 		kind := "drag"
 		if s.rng.Float64() < 0.3 {
 			kind = "zoom"
@@ -81,7 +92,6 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			return true
 		}
 	}
-	s.maps++
 	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse", moved, n)
 	return true
 }
