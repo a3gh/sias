@@ -1296,7 +1296,8 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	cur := strings.SplitN(pg.URL, "#", 2)[0]
 	for _, l := range pg.Links {
 		h := strings.SplitN(l.Href, "#", 2)[0]
-		if h == cur || variantOf(h, cur) {
+		// „…#“ ist eine Schaltfläche, kein Ziel (music.youtube.com, 12.12.2026).
+		if h == cur || variantOf(h, cur) || strings.HasSuffix(l.Href, "#") {
 			continue
 		}
 		if f.CheckLink(l.Href, l.Text, l.Rel) != nil {

@@ -277,3 +277,17 @@ func TestParsePageBlockPage(t *testing.T) {
 		t.Error("Bot-Prüfung über dem Inhalt nicht erkannt")
 	}
 }
+
+func TestChooseLinkSkipsButtons(t *testing.T) {
+	p, f, _ := setup(t)
+	pg := pageInfo{Links: []link{{Href: "https://www.youtube.com/#", Text: "Mehr anzeigen und weiter"}}}
+	pg.URL = "https://www.youtube.com/@kanal"
+	rng := rand.New(rand.NewPCG(1, 1))
+	if got := chooseLink(rng, p, 0, f, pg, false); got != "" {
+		t.Errorf("Schaltfläche gewählt: %s", got)
+	}
+	pg.Links[0].Href = "https://www.youtube.com/@anderer"
+	if chooseLink(rng, p, 0, f, pg, false) == "" {
+		t.Error("gewöhnlicher Link nicht gewählt")
+	}
+}
