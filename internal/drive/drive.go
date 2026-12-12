@@ -571,7 +571,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
 			if p := s.pause(); p > 0 {
 				o.Trace("    Pause: %s", p.Round(time.Second))
-				d += p
+				// Der kalibrierte Wert ist der ganze Abstand zur nächsten Seite, samt Lesen
+				// (12.12.2026: 5 min Lesen + 5 min Pause).
+				d = max(d, p)
 			}
 			if o.Duration > 0 {
 				// nicht über das Sitzungsende hinaus verweilen

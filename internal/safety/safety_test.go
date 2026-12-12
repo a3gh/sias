@@ -208,3 +208,24 @@ func TestArabicPolicyAndAdvertisingBlocked(t *testing.T) {
 		t.Errorf("Nachricht über Politik fälschlich gesperrt: %v", err)
 	}
 }
+
+func TestCheckLinkPaymentAndTerms(t *testing.T) {
+	f, err := New(jonas(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{
+		"https://www.amazon.de/-/en/cpe/managepaymentmethods/ref=hp_ss",
+		"https://themen.kleinanzeigen.de/nutzungsbedingungen/",
+	} {
+		if f.CheckURL(u) != nil {
+			t.Fatalf("%s: schon als Adresse gesperrt, Test prüft nichts", u)
+		}
+		if f.CheckLink(u, "Weiter", "") == nil {
+			t.Errorf("%s: Link erlaubt", u)
+		}
+	}
+	if err := f.CheckLink("https://www.amazon.de/-/en/gp/bestsellers/", "Best Sellers", ""); err != nil {
+		t.Errorf("gewöhnlicher Link gesperrt: %v", err)
+	}
+}

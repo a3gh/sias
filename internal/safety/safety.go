@@ -498,6 +498,9 @@ var actionWords = []string{
 	"/wishlist", "wunschliste", "merkliste", "/follow?", "/follow/", "/bookmark",
 	"report", "melden", "share", "teilen", "delete", "löschen", "kommentieren", "reply",
 	"privacy", "datenschutz", "impressum", "cookie-policy", "cookie policy", "cookie-richtlinie", "agb", "terms",
+	"nutzungsbedingungen",
+	// Zahlungsarten verwalten (Amazon führte zur Anmeldung, 12.12.2026).
+	"managepayment", "manage-payment", "manage payment", "zahlungsarten verwalten", "zahlungsmethoden verwalten",
 	"تسجيل الدخول", "تسجيل الخروج", "اشترك", "تحميل",
 	// Persönliche Seiten, die nur mit Konto Sinn ergeben (YouTube „Verlauf“ wurde am 07.12.2026
 	// angeklickt): Verlauf, Abos, Bibliothek, „Später ansehen“, Einstellungen, Postfach.
