@@ -5,7 +5,7 @@
 // sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
 
 const HOST = "local.reading.helper";
-const BUILD = 38; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 39; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -499,6 +499,7 @@ function pageLinks() {
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
     rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
     visibility: document.visibilityState, focus: document.hasFocus(), game,
+    doc: performance.timeOrigin, // gleiches Dokument = nur neue Ansicht (Web-App), nicht neu geladen
   };
 }
 

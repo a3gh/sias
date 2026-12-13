@@ -35,6 +35,9 @@ type Visit struct {
 	// derselben Seite; 0 = unbekannt. Anders als Duration ohne Zeit in Hintergrund-Tabs.
 	Vordergrund time.Duration
 	Typ         int
+	// Ansicht: bei einer Ansicht innerhalb einer Seite die Zeit auf der vorigen Ansicht (Abstand,
+	// ab AnsichtAb); 0 = keine oder unbekannt.
+	Ansicht time.Duration
 	// Suche: neue Anfrage oder dieselbe noch einmal (Blättern, Zurück); der Begriff selbst wird
 	// nicht behalten. Treffer: von dieser Ergebnisseite wurde ein Treffer geöffnet.
 	Suche   int
@@ -47,6 +50,10 @@ const (
 	SucheNeu
 	SucheGleich
 )
+
+// AnsichtAb: Kürzere Abstände zwischen Ansichten sind Adressänderungen per Skript, keine
+// Ansicht, die jemand liest (bei dir 62 % unter 3 s, die Hälfte unter 1 s; 13.12.2026).
+const AnsichtAb = time.Second
 
 // Seitentyp für die Lesezeit.
 const (
@@ -166,6 +173,9 @@ type Stats struct {
 	LesezeitStart Quantile `json:"lesezeit_start_sek"`
 	LesezeitSeite Quantile `json:"lesezeit_seite_sek"`
 	LesezeitN     [3]int   `json:"lesezeit_anzahl"`
+	// Ansicht: Zeit je Ansicht innerhalb einer Seite (Web-Apps), ab AnsichtAb; AnsichtN: Anzahl.
+	Ansicht  Quantile `json:"ansicht_sek"`
+	AnsichtN int      `json:"ansicht_anzahl"`
 	// Pausen: Anteil der Abstände über PauseAb vor einer neuen Seite (innerhalb einer Sitzung) und
 	// deren Länge – anderes Fenster, Gespräch, Kaffee.
 	PausenAnteil float64 `json:"pausen_anteil"`
@@ -224,10 +234,11 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		defer rows.Close()
 		site := map[int64]string{}
 		tabs := map[int64]int64{}
-		such := map[int64]int{} // Besuch → Stelle der Suche in out, von der er stammt (Ergebnisseite, Weiterleitung)
-		letzte := -1            // Stelle der letzten neuen Suche in out
-		lastQ := ""             // letzte Anfrage, nur zum Vergleich
-		doc := map[int64]int{}  // Besuch → Stelle seiner Seite in out (für Ansichten innerhalb)
+		such := map[int64]int{}       // Besuch → Stelle der Suche in out, von der er stammt (Ergebnisseite, Weiterleitung)
+		letzte := -1                  // Stelle der letzten neuen Suche in out
+		lastQ := ""                   // letzte Anfrage, nur zum Vergleich
+		doc := map[int64]int{}        // Besuch → Stelle seiner Seite in out (für Ansichten innerhalb)
+		grenze := map[int]time.Time{} // Seite (Stelle in out) → Beginn ihrer letzten Ansicht
 		for rows.Next() {
 			var id, t, d, tr, fv, op, tab, fg int64
 			var sync bool
@@ -294,6 +305,18 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 				doc[id] = i
 				out[i].Vordergrund += v.Vordergrund
 				v.Vordergrund = 0
+				// Zeit je Ansicht: Abstand zwischen zwei Ansichten. Die Lesezeit der Seite behält
+				// alle Ansichten (Brave rechnet sie dem ersten Besuch zu): Viele Seiten ändern ihre
+				// Adresse nach Sekunden von selbst; bis zur ersten Ansicht gemessen fiele die
+				// Startseite von 22 s auf 7 s (13.12.2026). Adressänderungen unter AnsichtAb zählen nicht.
+				if g, ok := grenze[i]; !ok {
+					if v.Time.Sub(out[i].Time) >= AnsichtAb {
+						grenze[i] = v.Time
+					}
+				} else if gap := v.Time.Sub(g); gap >= AnsichtAb {
+					v.Ansicht = gap
+					grenze[i] = v.Time
+				}
 			} else {
 				doc[id] = len(out)
 			}
@@ -446,6 +469,13 @@ func Compute(vs []Visit) Stats {
 	for i := range lese {
 		st.LesezeitN[i] = len(lese[i])
 	}
+	var ansicht []float64
+	for _, v := range vs {
+		if v.Ansicht > 0 && v.Ansicht < 2*time.Hour {
+			ansicht = append(ansicht, v.Ansicht.Seconds())
+		}
+	}
+	st.Ansicht, st.AnsichtN = quantile(ansicht), len(ansicht)
 	st.SitzungenProTag = quantile(tage)
 	st.SitzungsdauerMin = quantile(dauer)
 	st.SeitenProSitzung = quantile(seiten)

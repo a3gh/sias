@@ -49,7 +49,7 @@ func cmdSeitenzeit(args []string) error {
 			a = i
 		}
 	}
-	fmt.Printf("%-13s%7s%7s%8s%8s%9s%7s%9s%8s%7s%6s%8s%8s\n", "Beginn", "Seiten", "Plan", "gelesen", "Über", "Über>5s", "Laden", "Einlesen", "Banner", "Video", "Weg", "Spiele", "Pausen")
+	fmt.Printf("%-13s%7s%7s%8s%8s%9s%7s%9s%8s%7s%6s%8s%8s%10s\n", "Beginn", "Seiten", "Plan", "gelesen", "Über", "Über>5s", "Laden", "Einlesen", "Banner", "Video", "Weg", "Spiele", "Pausen", "Ansichten")
 	for _, s := range ss {
 		seitenzeitZeile(s[0].T.Format("02.01. 15:04"), s)
 	}
@@ -61,7 +61,9 @@ Plan, gelesen  Median der geplanten und der tatsächlichen Lesezeit (nur gelesen
 Über           Median der Zeit über dem Plan (bzw. über der Pause); im Plan liegt sie bei etwa -1 s,
                die letzte Sekunde gehört dem Klick auf die nächste Seite. Über>5s: Anteil der Seiten
 Laden ...      Median in s; Laden: vom Aufruf bis „fertig“ (oder Ladegrenze); Weg: vom Ende des
-               Lesens bis zum Aufruf der nächsten Seite (Klick, neuer Tab, Rate-Limit)`)
+               Lesens bis zum Aufruf der nächsten Seite (Klick, neuer Tab, Rate-Limit)
+Ansichten      Seiten, die nur eine neue Ansicht derselben Seite waren (Web-App, ohne neues Laden):
+               kurze eigene Zeit statt voller Lesezeit; sie zählen bei Plan und gelesen mit`)
 	for _, e := range es {
 		if e.Zeit.Abbruch != "" {
 			fmt.Printf("Abgebrochen %s auf einer Seite (%s, nach %.0f s): %s\n", e.T.Format("02.01. 15:04"), e.Zeit.Art, e.Zeit.Gesamt.Seconds(), e.Zeit.Abbruch)
@@ -93,7 +95,7 @@ func leseSeitenzeit(dir string, seit time.Time) ([]seitenzeitEintrag, error) {
 
 func seitenzeitZeile(name string, es []seitenzeitEintrag) {
 	var plan, gel, ueber, laden, ein, ban, vid, weg []float64
-	spiele, pausen, lang := 0, 0, 0
+	spiele, pausen, lang, ansichten := 0, 0, 0, 0
 	for _, e := range es {
 		z := e.Zeit
 		if z.Laden >= 0 {
@@ -106,7 +108,10 @@ func seitenzeitZeile(name string, es []seitenzeitEintrag) {
 		switch z.Art {
 		case "spiel":
 			spiele++
-		case "lesen":
+		case "lesen", "ansicht":
+			if z.Art == "ansicht" {
+				ansichten++
+			}
 			if z.Pause > 0 {
 				pausen++
 			}
@@ -125,7 +130,7 @@ func seitenzeitZeile(name string, es []seitenzeitEintrag) {
 	if len(ueber) > 0 {
 		anteil = fmt.Sprintf("%.0f %%", 100*float64(lang)/float64(len(ueber)))
 	}
-	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d\n", name, len(es), med(plan), med(gel), med(ueber), anteil, med(laden), med(ein), med(ban), med(vid), med(weg), spiele, pausen)
+	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, len(es), med(plan), med(gel), med(ueber), anteil, med(laden), med(ein), med(ban), med(vid), med(weg), spiele, pausen, ansichten)
 }
 
 // med: Median mit einer Nachkommastelle, „–“ ohne Werte.

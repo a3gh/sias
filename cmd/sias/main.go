@@ -816,6 +816,7 @@ func printCalibration(st calibrate.Stats) {
 	q("Lesezeit Ergebnisseite", st.LesezeitSuche, "s")
 	q("Lesezeit Startseite", st.LesezeitStart, "s")
 	q("Lesezeit übrige Seiten", st.LesezeitSeite, "s")
+	q("Zeit je Ansicht", st.Ansicht, "s")
 	q(fmt.Sprintf("Pausen (%.0f %% d. Seiten)", st.PausenAnteil*100), st.PausenSek, "s")
 	q("Abstand zw. Seiten", st.AbstandInSitzungSek, "s")
 	if st.SuchenN > 0 {

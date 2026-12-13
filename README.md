@@ -177,6 +177,14 @@ eingerechnet. Dazu kommen **Pausen**: Vor 12 % deiner neuen Seiten vergehen mehr
 4,5 min), im Mittel rufst du deshalb nur 0,6 neue Seiten pro Minute auf. Die Persona macht nach 9 % der
 Seiten eine solche Pause (2–20 min, höchstens bis zum Sitzungsende); der Rest steckt schon in langen
 Lesezeiten. Unter 50 Seiten je Typ gelten die alten Vorgaben: Median 9 s, 15 s, 25 s (Artikel 35 s).
+**Ansichten** (13.12.2026): Wechselt eine Web-App nur die Ansicht (neue Adresse, kein neues Laden),
+rechnet Brave deren Zeit dem ersten Besuch zu. Mit einer vollen Lesezeit je Ansicht kamen Seiten mit
+Ansichten bei sias auf 58 s, bei dir auf 18 s. Die Erweiterung meldet deshalb das Dokument der Seite
+(`performance.timeOrigin`); ist es dasselbe wie zuvor im Tab, verweilt die Persona nur so lange wie
+du auf einer Ansicht (Abstand zwischen zwei Ansichten ab 1 s, bei dir Median 4 s). Kürzere Abstände
+sind Adressänderungen per Skript. Die Lesezeit der Seiten bleibt die ganze Vordergrundzeit: Viele
+Seiten ändern ihre Adresse nach Sekunden von selbst, bis zur ersten Ansicht gemessen fiele die
+Startseite von 22 s auf 7 s.
 Die Lesezeit läuft ab dem Erscheinen der Seite (Laden zählt mit, höchstens 8 s); wer schnell
 weiterklickt, scrollt nicht. Fehlt noch Mindestabstand beim selben Host (4 s), wartet die Persona genau
 den Rest. Auch das **Suchverhalten** kommt aus deinem Verlauf: wie oft gesucht wird (17 % der neuen
@@ -680,7 +688,8 @@ Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
 
 **Zeiten je Seite:** In echten Sitzungen schreibt der Dienst je gelesener Seite nach
 `~/.local/state/reading-helper/seitenzeit/` (30 Tage aufbewahrt), wofür die Zeit draufging: geplante
-Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Scrollen, Pause, gesamt. Nur Zahlen, keine Adressen.
+Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Scrollen, Pause, gesamt, und ob die Seite nur eine
+Ansicht war. Nur Zahlen, keine Adressen.
 Anlass: Am 12.12.2026 blieben Seiten in echten Sitzungen viel länger vorn als geplant, in der
 Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“, `sias seitenzeit` wertet
 sie je Sitzung aus. Endet eine Sitzung mitten auf einer Seite, steht dort auch der Grund.

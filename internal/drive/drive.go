@@ -103,6 +103,9 @@ type Mix struct {
 	KarteAnsichten float64
 	// Lesezeit je Seitentyp (calibrate.TypSeite, TypSuche, TypStart); Median 0 = Vorgabe.
 	Lesezeit [3]Lesezeit
+	// Ansicht: Zeit auf einer neuen Ansicht innerhalb derselben Seite (Web-Apps, Adresse ändert
+	// sich ohne neues Laden); Median 0 = wie eine Seite.
+	Ansicht Lesezeit
 	// Pause: Anteil der Seiten, nach denen die Persona minutenlang nichts tut, und Median der
 	// Pause in Sekunden (nur aus der Kalibrierung; zusammen mit der kurzen Lesezeit).
 	Pause    float64
@@ -156,6 +159,10 @@ func MixFromStats(st calibrate.Stats) Mix {
 			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, 4, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
 		}
 	}
+	// Ansichten innerhalb einer Seite (13.12.2026, dein Verlauf: Median 4 s, 90 % unter 2 min).
+	if q := st.Ansicht; st.AnsichtN >= minLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+		m.Ansicht = Lesezeit{Median: clamp(q.P50, 1.5, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
+	}
 	if m.Lesezeit[calibrate.TypSeite].Median > 0 && st.PausenSek.P50 > 0 {
 		// Etwa ein Viertel der Abstände über 2 min sind schon lange Lesezeiten.
 		m.Pause = clamp(0.75*st.PausenAnteil, 0, 0.25)
@@ -195,36 +202,37 @@ type session struct {
 	searches     int
 	pages        int
 	blocked      int
-	topic        int             // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
-	paging       int             // verbleibende Seiten des laufenden Blätter-Laufs
-	pageRun      bool            // ein Blätter-Lauf läuft oder ist gerade zu Ende gegangen
-	usedQ        map[string]bool // Suchbegriffe dieser Sitzung
-	paged        int             // geblätterte Seiten (Zusammenfassung)
-	videos       int             // angesehene Videos
-	siteSearches int             // Suchen innerhalb von Seiten
-	seenVideo    map[string]bool // Seiten, deren Video schon lief
-	consented    map[string]bool // Hosts, auf denen der Cookie-Banner schon geprüft wurde
-	start        time.Time       // Beginn der Sitzung
-	qArea        int             // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
-	qLang        string          // Sprache der letzten Suche (F-P9)
-	qFixed       int             // Bereich für die nächste Suche festgelegt (Seitensuche); -1 = frei
-	captchas     int             // Captchas in dieser Sitzung
-	now          time.Time       // Sitzungsbeginn (Drift, F-P3)
-	areaW        []float64       // Gewichte der Bereiche mit Drift
-	wall         bool            // letzte Einwilligung war „Zustimmen oder Abo“
-	walls        int             // deshalb verlassene Seiten
-	maps         int             // Maps-Ausflüge
-	mapsPlan     int             // 0 = noch nicht entschieden, 1 = Ausflug geplant, -1 = keiner
-	played       map[string]bool // Websites, auf denen schon gespielt wurde
-	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
-	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
-	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
-	cur          string          // Adresse der zuletzt gelesenen Seite
-	swallow      map[string]bool // Websites, die Klicks verschlucken (Spiele, Web-Apps)
-	onResults    bool            // die zuletzt gelesene Seite ist eine Ergebnisseite
-	readEnd      time.Time       // Ende des Lesens der vorigen Seite (Zeit.Weg)
-	moved        bool            // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
-	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
+	topic        int                // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
+	paging       int                // verbleibende Seiten des laufenden Blätter-Laufs
+	pageRun      bool               // ein Blätter-Lauf läuft oder ist gerade zu Ende gegangen
+	usedQ        map[string]bool    // Suchbegriffe dieser Sitzung
+	paged        int                // geblätterte Seiten (Zusammenfassung)
+	videos       int                // angesehene Videos
+	siteSearches int                // Suchen innerhalb von Seiten
+	seenVideo    map[string]bool    // Seiten, deren Video schon lief
+	consented    map[string]bool    // Hosts, auf denen der Cookie-Banner schon geprüft wurde
+	start        time.Time          // Beginn der Sitzung
+	qArea        int                // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
+	qLang        string             // Sprache der letzten Suche (F-P9)
+	qFixed       int                // Bereich für die nächste Suche festgelegt (Seitensuche); -1 = frei
+	captchas     int                // Captchas in dieser Sitzung
+	now          time.Time          // Sitzungsbeginn (Drift, F-P3)
+	areaW        []float64          // Gewichte der Bereiche mit Drift
+	wall         bool               // letzte Einwilligung war „Zustimmen oder Abo“
+	walls        int                // deshalb verlassene Seiten
+	maps         int                // Maps-Ausflüge
+	mapsPlan     int                // 0 = noch nicht entschieden, 1 = Ausflug geplant, -1 = keiner
+	played       map[string]bool    // Websites, auf denen schon gespielt wurde
+	games        int                // Spielseiten, auf denen die Persona verweilte (F-N7)
+	avoid        map[string]bool    // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
+	bg           []bgTab            // Hintergrund-Tabs (F-N4), ältester zuerst
+	cur          string             // Adresse der zuletzt gelesenen Seite
+	swallow      map[string]bool    // Websites, die Klicks verschlucken (Spiele, Web-Apps)
+	docs         map[string]float64 // Tab → Dokument (performance.timeOrigin) der zuletzt gelesenen Seite
+	onResults    bool               // die zuletzt gelesene Seite ist eine Ergebnisseite
+	readEnd      time.Time          // Ende des Lesens der vorigen Seite (Zeit.Weg)
+	moved        bool               // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
+	skipCount    bool               // nächste gelesene Seite schon beim Öffnen gezählt
 	bgOpened     int
 	bgSwitched   int
 	newTabs      int // Links, Einstiege und Suchen in einem neuen Tab
@@ -600,6 +608,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		// Video ansehen oder lesen (scrollen und verweilen)
 		t0 := s.readingSince(time.Now()) // Laden, Einlesen und Videoprüfung zählen zur Lesezeit
+		view := s.view(page)
 		mark = time.Now()
 		// Endet die Sitzung mitten auf der Seite, zählt das Angefangene mit (13.12.2026: eine Seite
 		// blieb 325 s vorn, ohne Messwert).
@@ -627,8 +636,11 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
 		} else {
 			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
-			d := s.readTime(page)
+			d := s.readTime(page, view)
 			z.Art, z.Plan = "lesen", d
+			if view {
+				z.Art = "ansicht"
+			}
 			// Ist die Zeit schon fast um, scrollt die Persona gar nicht (schneller Weiterklick).
 			if rest := d - time.Since(t0) - time.Second; rest > 800*time.Millisecond {
 				steps := min(max(int(rest.Seconds()/3), 1), 2+s.rng.IntN(6))
@@ -759,10 +771,11 @@ type pageInfo struct {
 	safety.Page
 	Visibility string
 	Links      []link
-	Next       string // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
-	Game       bool   // große Spielfläche (Canvas/iframe), F-N7
-	Challenge  bool   // Captcha im großen iframe (DataDome, hCaptcha …), 7.4
-	BlockPage  string // Meldung einer Sperrseite („blocked by network security“), 7.4
+	Next       string  // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
+	Game       bool    // große Spielfläche (Canvas/iframe), F-N7
+	Challenge  bool    // Captcha im großen iframe (DataDome, hCaptcha …), 7.4
+	BlockPage  string  // Meldung einer Sperrseite („blocked by network security“), 7.4
+	Doc        float64 // performance.timeOrigin: gleich = dasselbe Dokument (Ansicht), 0 = unbekannt
 }
 
 type link struct {
@@ -827,6 +840,7 @@ func (s *session) parsePage(lr map[string]any) pageInfo {
 		pi.Game = false
 	}
 	pi.Challenge, _ = lr["challenge"].(bool)
+	pi.Doc, _ = lr["doc"].(float64)
 	pi.BlockPage, _ = lr["blockpage"].(string)
 	ls, _ := lr["links"].([]any)
 	for _, l := range ls {
@@ -1209,7 +1223,19 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 // readTime: Zeit auf einer Seite samt Scrollen, aus der Kalibrierung; ohne sie dwellTime.
 // Artikel, Threads und Buchseiten etwas länger als andere Seiten: Der gemessene Median umfasst
 // beide, bei dir sind tiefe Seiten 1,2-mal so lange vorn wie flache (12.12.2026).
-func (s *session) readTime(pg pageInfo) time.Duration {
+//
+// Ansicht: Die Seite wechselte nur ihre Ansicht (dasselbe Dokument). Brave rechnet deren Zeit dem
+// ersten Besuch zu; eine volle Lesezeit je Ansicht machte daraus 30–60 s (13.12.2026: sias 58 s,
+// du 18 s je Seite mit Ansichten). Dann gilt die eigene, kurze Zeit je Ansicht.
+func (s *session) readTime(pg pageInfo, view bool) time.Duration {
+	if a := s.o.Mix.Ansicht; view && a.Median > 0 {
+		scale := s.o.DwellScale
+		if scale <= 0 {
+			scale = 1
+		}
+		sec := a.Median * math.Exp(a.Sigma*s.rng.NormFloat64())
+		return time.Duration(min(max(sec, 1.5), 300) * scale * float64(time.Second))
+	}
 	f := s.dwellFactor(pg)
 	typ, k := calibrate.TypSeite, 0.9
 	switch f {
@@ -1231,6 +1257,23 @@ func (s *session) readTime(pg pageInfo) time.Duration {
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
 	// Länger als 5 min liest niemand am Stück, das deckt pause ab (Startseite 10 min, 12.12.2026).
 	return time.Duration(min(max(sec, 1.5), 300) * scale * float64(time.Second))
+}
+
+// view: page zeigt dasselbe Dokument wie die zuletzt gelesene Seite in diesem Tab, also nur eine
+// neue Ansicht (Klick in einer Web-App, Adresse per Skript geändert). Merkt sich das Dokument.
+func (s *session) view(pg pageInfo) bool {
+	if s.docs == nil {
+		s.docs = map[string]float64{}
+	}
+	k := fmt.Sprint(s.tab)
+	same := pg.Doc != 0 && s.docs[k] == pg.Doc
+	s.docs[k] = pg.Doc
+	if same {
+		s.trace("    Ansicht derselben Seite (ohne neues Laden)")
+	} else if pg.Doc == 0 {
+		s.trace("    Dokument unbekannt (Erweiterung meldet kein timeOrigin)")
+	}
+	return same
 }
 
 // pause: meist 0, sonst eine Pause von Minuten (Log-Normal um den Median der Kalibrierung).

@@ -202,7 +202,7 @@ func TestReadTime(t *testing.T) {
 	pg := pageInfo{Page: safety.Page{URL: "https://news.example/politik", Title: "Politik"}}
 	var xs []float64
 	for i := 0; i < 2001; i++ {
-		x := s.readTime(pg).Seconds()
+		x := s.readTime(pg, false).Seconds()
 		if x < 1.5 || x > 300 {
 			t.Fatalf("Lesezeit %v außerhalb der Grenzen", x)
 		}

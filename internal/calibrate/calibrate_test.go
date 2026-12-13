@@ -271,3 +271,57 @@ func TestSitzungen(t *testing.T) {
 		t.Error("ohne Besuche keine Sitzung")
 	}
 }
+
+// Ansichten (13.12.2026): Jede Ansicht zählt bis zur nächsten; Adressänderungen unter AnsichtAb
+// zählen nicht. Die Seite behält ihre ganze Vordergrundzeit.
+func TestReadHistoryAnsichten(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "History"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Add(-time.Hour)
+	exec := func(q string, a ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TABLE urls (id INTEGER, url TEXT)`)
+	exec(`CREATE TABLE visits (id INTEGER, url INTEGER, visit_time INTEGER, visit_duration INTEGER, transition INTEGER, from_visit INTEGER, opener_visit INTEGER, originator_cache_guid TEXT)`)
+	exec(`CREATE TABLE context_annotations (visit_id INTEGER, tab_id INTEGER, total_foreground_duration INTEGER)`)
+	exec(`INSERT INTO urls VALUES (1, 'https://a.example/x/y')`)
+	// Seite mit 40 s vorn; Ansichten nach 0,3 s (Skript), 5 s, 12 s, 12,4 s (Skript) und 20 s.
+	for i, r := range []struct {
+		ms     int
+		opener int
+		fg     int64
+	}{{0, 0, 40_000_000}, {300, 1, -1}, {5000, 1, -1}, {12000, 1, -1}, {12400, 1, -1}, {20000, 1, -1}} {
+		exec(`INSERT INTO visits VALUES (?, 1, ?, 0, 0, 0, ?, '')`, i+1, toChrome(now.Add(time.Duration(r.ms)*time.Millisecond)), r.opener)
+		exec(`INSERT INTO context_annotations VALUES (?, 7, ?)`, i+1, r.fg)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := ReadHistory(dir, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 6 {
+		t.Fatalf("%d Besuche, erwartet 6", len(vs))
+	}
+	if vs[0].Vordergrund != 40*time.Second {
+		t.Errorf("Seite: %v, erwartet 40s", vs[0].Vordergrund)
+	}
+	var got []time.Duration
+	for _, v := range vs {
+		got = append(got, v.Ansicht)
+	}
+	want := []time.Duration{0, 0, 0, 7 * time.Second, 0, 8 * time.Second}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("Ansichten: %v, erwartet %v", got, want)
+		}
+	}
+}

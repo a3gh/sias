@@ -15,8 +15,8 @@ import (
 // Erweiterung neu lädt, und das tut sias nur bei geänderter BUILD-Nummer. Am 11.12.2026 blieb sie
 // stehen: Neue Tabs und Maps-Ausflüge waren installiert, im echten Brave aber wirkungslos.
 const (
-	standBuild = "38"
-	standHash  = "716660072cb969d3"
+	standBuild = "39"
+	standHash  = "402bdb0d7ab324b7"
 )
 
 func TestBuildErhoeht(t *testing.T) {

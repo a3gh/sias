@@ -417,3 +417,44 @@ func TestKlickVerschluckt(t *testing.T) {
 		t.Errorf("dritter Aufruf: %+v", a[3:])
 	}
 }
+
+// Bleibt das Dokument dasselbe (Web-App), ist die neue Adresse nur eine Ansicht: kurze eigene
+// Zeit statt einer vollen Lesezeit (13.12.2026). Ohne Dokument-Kennung bleibt alles Seite.
+func TestAnsichtKurz(t *testing.T) {
+	for _, gleich := range []bool{true, false} {
+		var zs []Zeit
+		n := 0.0
+		s, _ := testSession(t, seiteA, Options{Steps: 3, OnZeit: func(z Zeit) { zs = append(zs, z) }}, func(x *ext, c ruf) map[string]any {
+			if c.cmd != "links" {
+				return nil
+			}
+			r := seite(x.url[c.tab])
+			if n++; gleich {
+				r["doc"] = 1234.5
+			} else {
+				r["doc"] = n
+			}
+			return r
+		})
+		s.o.Mix = DefaultMix
+		s.o.Mix.Treffer, s.o.Mix.Search, s.o.Mix.Entry = 0, 0, 0
+		s.o.Mix.Ansicht = Lesezeit{Median: 2, Sigma: 0.6}
+		if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
+			t.Fatal(err)
+		}
+		var arten []string
+		for _, z := range zs {
+			arten = append(arten, z.Art)
+			if z.Art == "ansicht" && z.Plan > 300*time.Millisecond*5 {
+				t.Errorf("Ansicht mit Plan %v", z.Plan)
+			}
+		}
+		want := "lesen ansicht ansicht"
+		if !gleich {
+			want = "lesen lesen lesen"
+		}
+		if got := strings.Join(arten, " "); got != want {
+			t.Errorf("gleiches Dokument %v: %s, erwartet %s", gleich, got, want)
+		}
+	}
+}
