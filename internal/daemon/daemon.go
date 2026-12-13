@@ -35,6 +35,7 @@ import (
 	"sias/internal/safety"
 	"sias/internal/schedule"
 	"sias/internal/state"
+	"sias/internal/uptime"
 	"sias/internal/wm"
 )
 
@@ -117,12 +118,24 @@ func Recalibrate() (calibrate.Stats, error) {
 	if err != nil {
 		return calibrate.Stats{}, err
 	}
-	vs, err := calibrate.ReadHistory(filepath.Join(dd, EchtesProfil()), time.Now().AddDate(0, 0, -90))
+	since := time.Now().AddDate(0, 0, -90)
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, EchtesProfil()), since)
 	if err != nil {
 		return calibrate.Stats{}, err
 	}
 	st := calibrate.Compute(vs)
+	MitLaufzeit(&st, since)
 	return st, SaveCalibration(st)
+}
+
+// MitLaufzeit trägt ein, wann der Rechner seit since lief (Bootliste). Reicht die Liste nicht so
+// weit zurück, bleibt die Laufzeit leer und sias plant nach dem Wochenprofil.
+func MitLaufzeit(st *calibrate.Stats, since time.Time) {
+	bs, err := uptime.Boots()
+	if err != nil || len(bs) == 0 || bs[0].Von.After(since) {
+		return
+	}
+	st.Laufzeit = uptime.Slots(bs, since, time.Now())
 }
 
 // RegenerateBasis erzeugt die Basis-Persona (F-P5) aus den Themen deines Profils der
@@ -354,7 +367,7 @@ func Run(ctx context.Context, c Config) error {
 			}
 		}
 		writeStatus("wartet", now)
-		wake := model.NextWake(rng, time.Now(), schedule.Boost)
+		wake := model.NextWake(rng, time.Now(), model.Boost)
 		forced := c.Now
 		if forced {
 			c.Now = false
@@ -384,7 +397,7 @@ func Run(ctx context.Context, c Config) error {
 		}
 		active := mon.UserActive()
 		why, gfac := g.Blocked()
-		if why != "" || (!forced && !model.Accept(rng, now, schedule.ModeFactor(st.ModeAt(now), active)*gfac, schedule.Boost)) {
+		if why != "" || (!forced && !model.Accept(rng, now, model.ModeFactor(st.ModeAt(now), active)*gfac, model.Boost)) {
 			if why != "" {
 				vlog("Sitzung entfällt: %s", why)
 			}
@@ -473,7 +486,7 @@ func Run(ctx context.Context, c Config) error {
 			if err := nw.Err(); err != nil {
 				return fmt.Errorf("%w: %v", errGuard, err)
 			}
-			if parallel && !mon.UserActive() {
+			if parallel && !mon.StillThere() {
 				return errUserGone
 			}
 			if why, _ := g.Blocked(); why != "" {
@@ -561,7 +574,7 @@ func Run(ctx context.Context, c Config) error {
 
 var (
 	errOff      = errors.New("ausgeschaltet")
-	errUserGone = errors.New("Nutzer nicht mehr aktiv (Modus parallel)")
+	errUserGone = errors.New("Nutzer gesperrt oder länger ohne Eingabe (Modus parallel)")
 	errGuard    = errors.New("Ressourcen-Wächter")
 )
 

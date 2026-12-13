@@ -127,9 +127,19 @@ Ist sias AUS, beendet sich der Daemon sofort von selbst (`Restart=no`, F-U2).
 **Ablauf:** Der Daemon wacht nach exponentiell verteilten Pausen auf und beginnt mit der
 Wahrscheinlichkeit „Sitzungsrate jetzt / Höchstrate“ eine Sitzung (inhomogener Poisson-Prozess
 aus deinem Wochenprofil, geglättet über ±1 h; keine festen Takte, keine vollen Minuten).
+**Rate je Betriebsstunde** (seit 13.12.2026): Aus der Bootliste des Journals (`internal/uptime`)
+kennt sias, wann dein Rechner in den 90 Tagen lief; je Wochentag und Stunde ist die Rate deine Zahl
+an Sitzungsstarts (an diesem Rechner, ohne Sync) geteilt durch die Laufzeit, zur Gesamtrate hin
+geglättet. Bei dir 0,61 Sitzungen je Betriebsstunde, in Sitzungen 51 % der Laufzeit. Vorher verteilte
+das Wochenprofil deine Sitzungen auf alle Stunden, in denen du je gesurft hast – bei wenigen Stunden
+Laufzeit am Tag kam sias so auf halb so viele Sitzungen wie du (11 gegen 24 vom 8. bis 13.12.).
+Ohne Bootliste oder unter 20 h Laufzeit gilt wieder das Wochenprofil.
 Sitzungsdauer: gezogen durch die Quantile deiner Sitzungsdauern (3–150 min). Modi:
-`autonom` folgt nur dem Profil, `gemischt` (Standard) surft während deiner Aktivität 1,5× häufiger,
-`parallel` nur, solange du aktiv bist (X11-Leerlauf < 5 min, Bildschirm nicht gesperrt).
+`autonom` folgt nur der Rate, `gemischt` (Standard) surft während deiner Aktivität häufiger,
+`parallel` beginnt nur, solange du aktiv bist (X11-Leerlauf < 5 min, Bildschirm nicht gesperrt), und
+gleicht das mit 1/Anteil deiner Surfzeit aus (bei dir knapp 2×). Eine laufende Sitzung endet bei
+Sperre sofort, ohne Eingabe aber erst nach 15 min: Wer liest oder ein Video sieht, tippt minutenlang
+nichts (mit 5 min endeten Sitzungen im Median nach 15 statt nach geplanten 31 min).
 Läuft Brave nicht oder fehlt der virtuelle Monitor, fällt die Sitzung aus – sias startet Brave nie
 selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
 

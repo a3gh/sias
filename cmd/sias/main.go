@@ -787,11 +787,13 @@ func cmdCalibrate(args []string) error {
 	if err != nil {
 		return err
 	}
-	vs, err := calibrate.ReadHistory(filepath.Join(dd, *prof), time.Now().AddDate(0, 0, -*days))
+	since := time.Now().AddDate(0, 0, -*days)
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, *prof), since)
 	if err != nil {
 		return err
 	}
 	st := calibrate.Compute(vs)
+	daemon.MitLaufzeit(&st, since)
 	d, err := state.Dir()
 	if err != nil {
 		return err

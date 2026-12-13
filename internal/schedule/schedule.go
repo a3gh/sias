@@ -35,7 +35,20 @@ type Model struct {
 	MaxRate   float64
 	MaxPerDay int
 	dur       []point // Stützstellen der Dauer-Verteilung (Quantil → Minuten)
+	// JeBetriebsstunde: Rate gilt je Stunde, in der der Rechner läuft (aus Bootliste und deinen
+	// Sitzungen); Aktiv: Anteil dieser Zeit, in der du surfst. Sonst Rate aus dem Wochenprofil.
+	JeBetriebsstunde bool
+	Aktiv            float64
+	// Boost: größter Faktor, den ModeFactor liefert (für die Ausdünnung in NextWake/Accept).
+	Boost float64
 }
+
+// MinLaufzeit: Unter so vielen Stunden Laufzeit plant sias nach dem Wochenprofil.
+const MinLaufzeit = 20.0
+
+// glaett: Stunden Laufzeit, mit denen jede Stunde zur Gesamtrate hin gezogen wird (wenige
+// Beobachtungen einer Stunde schwanken stark).
+const glaett = 3.0
 
 type point struct{ p, v float64 }
 
@@ -74,11 +87,49 @@ func FromStats(st calibrate.Stats) (Model, error) {
 		}
 	}
 	m.MaxPerDay = int(math.Ceil(st.SitzungenProTag.P90)) + 1
+	m.Boost = Boost
+	m.jeBetriebsstunde(st)
 
 	q := st.SitzungsdauerMin
 	m.dur = []point{{0.10, q.P10}, {0.25, q.P25}, {0.50, q.P50}, {0.75, q.P75}, {0.90, q.P90}}
 	return m, nil
 }
+
+// jeBetriebsstunde: Startrate je Stunde Laufzeit (13.12.2026). Das Wochenprofil verteilt deine
+// Sitzungen über alle Stunden, in denen du in 90 Tagen je gesurft hast; dein Rechner läuft aber
+// nur einen Teil davon. So kam sias auf höchstens 0,45 Sitzungen je Betriebsstunde, du auf 0,73.
+// Je Stunde: (Starts + glaett × Gesamtrate) / (Laufzeit + glaett), über Nachbarstunden geglättet.
+func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
+	var lauf, starts float64
+	for d := 0; d < 7; d++ {
+		for h := 0; h < 24; h++ {
+			lauf += st.Laufzeit[d][h]
+			starts += st.Starts[d][h]
+		}
+	}
+	if lauf < MinLaufzeit || starts == 0 {
+		return
+	}
+	gesamt := starts / lauf
+	at := func(a *[7][24]float64, d, h int) float64 {
+		i := ((d*24+h)%(7*24) + 7*24) % (7 * 24)
+		return a[i/24][i%24]
+	}
+	m.MaxRate = 0
+	for d := 0; d < 7; d++ {
+		for h := 0; h < 24; h++ {
+			s := 0.25*at(&st.Starts, d, h-1) + 0.5*at(&st.Starts, d, h) + 0.25*at(&st.Starts, d, h+1)
+			l := 0.25*at(&st.Laufzeit, d, h-1) + 0.5*at(&st.Laufzeit, d, h) + 0.25*at(&st.Laufzeit, d, h+1)
+			m.Rate[d][h] = (s + glaett*gesamt) / (l + glaett)
+			m.MaxRate = math.Max(m.MaxRate, m.Rate[d][h])
+		}
+	}
+	m.JeBetriebsstunde = true
+	m.Aktiv = clamp(st.InSitzungStd/lauf, 0.2, 1)
+	m.Boost = math.Max(Boost, 1/m.Aktiv)
+}
+
+func clamp(x, lo, hi float64) float64 { return math.Min(math.Max(x, lo), hi) }
 
 // RateAt liefert die Sitzungsrate (pro Stunde) zum Zeitpunkt t (Ortszeit).
 func (m Model) RateAt(t time.Time) float64 {
@@ -155,22 +206,27 @@ const (
 	Gemischt = "gemischt" // nach Tagesprofil, etwas häufiger, während du aktiv bist (Überlappung)
 )
 
-// Boost ist der größte Faktor, den ModeFactor liefert.
+// Boost: Faktor bei Aktivität ohne Laufzeitdaten (Wochenprofil); mit Laufzeit siehe Model.Boost.
 const Boost = 1.5
 
 // ModeFactor gewichtet die Rate je nach Modus und Nutzeraktivität.
-func ModeFactor(mode string, userActive bool) float64 {
+func (m Model) ModeFactor(mode string, userActive bool) float64 {
 	switch mode {
 	case Parallel:
-		if userActive {
-			return Boost // die Sitzungen eines Tages fallen nur in aktive Zeiten
+		if !userActive {
+			return 0
 		}
-		return 0
+		// Nur während du aktiv bist: Mit der Rate je Betriebsstunde gleicht 1/Aktiv aus, dass
+		// sias in der übrigen Laufzeit nicht startet.
+		if m.JeBetriebsstunde {
+			return 1 / m.Aktiv
+		}
+		return Boost // die Sitzungen eines Tages fallen nur in aktive Zeiten
 	case Autonom:
 		return 1
 	default: // gemischt
 		if userActive {
-			return Boost
+			return m.Boost
 		}
 		return 1
 	}
@@ -183,7 +239,7 @@ func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active 
 	perDay := map[string]int{}
 	t := from
 	for {
-		t = m.NextWake(rng, t, Boost)
+		t = m.NextWake(rng, t, m.Boost)
 		if !t.Before(to) {
 			return out
 		}
@@ -191,7 +247,7 @@ func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active 
 		if perDay[day] >= m.MaxPerDay {
 			continue
 		}
-		if !m.Accept(rng, t, ModeFactor(mode, active(t)), Boost) {
+		if !m.Accept(rng, t, m.ModeFactor(mode, active(t)), m.Boost) {
 			continue
 		}
 		d := m.Duration(rng)

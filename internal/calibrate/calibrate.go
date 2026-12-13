@@ -141,14 +141,22 @@ const SessionGap = 30 * time.Minute
 
 // Stats sind die gespeicherten Verteilungen.
 type Stats struct {
-	ErzeugtAm           time.Time          `json:"erzeugt_am"`
-	Zeitraum            [2]string          `json:"zeitraum"`
-	Tage                int                `json:"tage"`
-	Besuche             int                `json:"besuche"`
-	Sitzungen           int                `json:"sitzungen"`
-	Wochenprofil        [7][24]float64     `json:"wochenprofil"` // Anteil der Besuche je Wochentag (0=Mo) x Stunde
-	SitzungenProTag     Quantile           `json:"sitzungen_pro_tag"`
-	SitzungsdauerMin    Quantile           `json:"sitzungsdauer_min"`
+	ErzeugtAm        time.Time      `json:"erzeugt_am"`
+	Zeitraum         [2]string      `json:"zeitraum"`
+	Tage             int            `json:"tage"`
+	Besuche          int            `json:"besuche"`
+	Sitzungen        int            `json:"sitzungen"`
+	Wochenprofil     [7][24]float64 `json:"wochenprofil"` // Anteil der Besuche je Wochentag (0=Mo) x Stunde
+	SitzungenProTag  Quantile       `json:"sitzungen_pro_tag"`
+	SitzungsdauerMin Quantile       `json:"sitzungsdauer_min"`
+	// Sitzungen an diesem Rechner (ohne Besuche per Sync): Starts je Wochentag × Stunde und Zeit in
+	// Sitzungen in Stunden (je Sitzung 5 min Anlauf dazu). Mit Laufzeit ergibt das die Startrate
+	// je Betriebsstunde und den Anteil der Laufzeit, in der du surfst.
+	Starts       [7][24]float64 `json:"sitzungsstarts"`
+	InSitzungStd float64        `json:"in_sitzung_std"`
+	// Laufzeit: wann der Rechner im selben Zeitraum lief, in Stunden je Wochentag × Stunde (Bootliste,
+	// internal/uptime); leer = unbekannt. Setzt der Aufrufer, nicht Compute.
+	Laufzeit            [7][24]float64     `json:"laufzeit_std"`
 	SeitenProSitzung    Quantile           `json:"seiten_pro_sitzung"`
 	VerweildauerSek     Quantile           `json:"verweildauer_sek"`
 	AbstandInSitzungSek Quantile           `json:"abstand_in_sitzung_sek"`
@@ -398,6 +406,32 @@ func keepVisit(u uint32) bool {
 	return false
 }
 
+// lokaleSitzungen: Sitzungen nur aus Besuchen an diesem Rechner (Sync vom Handy ausgenommen):
+// Starts je Wochentag × Stunde und Zeit in Sitzungen samt 5 min Anlauf, in Stunden.
+func lokaleSitzungen(vs []Visit) (starts [7][24]float64, std float64) {
+	var start, prev time.Time
+	flush := func() {
+		if start.IsZero() {
+			return
+		}
+		t := start.Local()
+		starts[(int(t.Weekday())+6)%7][t.Hour()]++
+		std += (prev.Sub(start) + 5*time.Minute).Hours()
+	}
+	for _, v := range vs {
+		if v.Herkunft == HerkunftSync {
+			continue
+		}
+		if start.IsZero() || v.Time.Sub(prev) > SessionGap {
+			flush()
+			start = v.Time
+		}
+		prev = v.Time
+	}
+	flush()
+	return
+}
+
 // Compute berechnet die Verteilungen aus sortierten Besuchen.
 func Compute(vs []Visit) Stats {
 	st := Stats{ErzeugtAm: time.Now(), Besuche: len(vs), Uebergaenge: map[string]float64{}}
@@ -442,6 +476,7 @@ func Compute(vs []Visit) Stats {
 	}
 	flush()
 	st.Sitzungen = len(dauer)
+	st.Starts, st.InSitzungStd = lokaleSitzungen(vs)
 
 	tage := make([]float64, 0, st.Tage)
 	for d := 0; d < st.Tage; d++ {

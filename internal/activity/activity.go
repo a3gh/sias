@@ -73,10 +73,27 @@ func Locked() bool {
 }
 
 // UserActive: nicht gesperrt und Eingabe innerhalb von IdleLimit. Fehler gelten als „abwesend“.
-func (m *Monitor) UserActive() bool {
-	if m == nil || Locked() {
+// Entscheidet, ob eine Sitzung beginnt.
+func (m *Monitor) UserActive() bool { return m.present(IdleLimit) }
+
+// StillThere: Eine laufende Sitzung endet erst nach NachIdle ohne Eingabe; die Sperre beendet
+// sie sofort. Wer liest oder ein Video sieht, tippt minutenlang nichts: Mit 5 min endeten
+// Sitzungen im Median nach 15 statt nach geplanten 31 min (13.12.2026).
+func (m *Monitor) StillThere() bool { return m.present(NachIdle) }
+
+// NachIdle: so lange darf eine laufende Sitzung ohne deine Eingabe weiterlaufen.
+const NachIdle = 15 * time.Minute
+
+func (m *Monitor) present(limit time.Duration) bool {
+	if m == nil {
 		return false
 	}
+	locked := Locked()
 	d, err := m.Idle()
-	return err == nil && d < IdleLimit
+	return Present(locked, d, err, limit)
+}
+
+// Present: nicht gesperrt und letzte Eingabe vor weniger als limit; Fehler gelten als abwesend.
+func Present(locked bool, idle time.Duration, err error, limit time.Duration) bool {
+	return !locked && err == nil && idle < limit
 }

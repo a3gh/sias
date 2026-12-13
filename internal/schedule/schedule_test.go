@@ -115,3 +115,46 @@ func TestEmptyCalibration(t *testing.T) {
 		t.Fatal("leere Kalibrierung akzeptiert")
 	}
 }
+
+// Mit Laufzeit (13.12.2026): Rate je Betriebsstunde. Der Rechner läuft täglich 18–23 Uhr, du
+// startest dort 3 Sitzungen am Tag und surfst 60 % der Laufzeit. Im Modus parallel, aktiv nur in
+// diesen 60 %, plant sias trotzdem etwa 3 Sitzungen am Tag.
+func TestJeBetriebsstunde(t *testing.T) {
+	st := testStats()
+	for d := 0; d < 7; d++ {
+		for h := 18; h < 23; h++ {
+			st.Laufzeit[d][h] = 90 * 5.0 / 7 / 5 * 1 // 90 Tage, je Stunde gleich
+			st.Starts[d][h] = 90 * 3.0 / 7 / 5
+		}
+	}
+	var lauf float64
+	for d := range st.Laufzeit {
+		for h := range st.Laufzeit[d] {
+			lauf += st.Laufzeit[d][h]
+		}
+	}
+	st.InSitzungStd = 0.6 * lauf
+	st.SitzungsdauerMin = calibrate.Quantile{P10: 5, P25: 10, P50: 20, P75: 30, P90: 45}
+	m, err := FromStats(st)
+	if err != nil || !m.JeBetriebsstunde {
+		t.Fatalf("kein Modell je Betriebsstunde: %v", err)
+	}
+	if f := m.ModeFactor(Parallel, true); f > m.Boost || m.ModeFactor(Gemischt, true) > m.Boost {
+		t.Fatalf("Faktor %v über Boost %v", f, m.Boost)
+	}
+	rng := rand.New(rand.NewPCG(7, 8))
+	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local)
+	on := func(t time.Time) bool { return t.Hour() >= 18 && t.Hour() < 23 }
+	// aktiv in 60 % der Laufzeit: die ersten 36 min jeder Stunde
+	active := func(t time.Time) bool { return on(t) && t.Minute() < 36 }
+	days := 56
+	ss := m.Simulate(rng, from, from.AddDate(0, 0, days), Parallel, active)
+	if per := float64(len(ss)) / float64(days); per < 2.2 || per > 3.6 {
+		t.Errorf("%.2f Sitzungen am Tag, erwartet etwa 3", per)
+	}
+	for _, s := range ss {
+		if !active(s.Start) {
+			t.Fatalf("Start ohne Aktivität: %s", s.Start)
+		}
+	}
+}
