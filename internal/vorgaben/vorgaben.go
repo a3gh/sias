@@ -94,6 +94,10 @@ const (
 	// AnsichtAb: Kürzere Abstände zwischen Ansichten sind Adressänderungen per Skript, keine
 	// Ansicht, die jemand liest (Entwickler: 62 % unter 3 s, die Hälfte unter 1 s; 13.12.2026).
 	AnsichtAb = time.Second
+	// Prüfseiten (sias captchas): Einträge desselben Hosts mit kürzerem Abstand als PruefGruppe
+	// sind ein Ereignis; durchgelassen, wenn der Host binnen PruefDurch ohne Prüfmerkmal folgt.
+	PruefGruppe = time.Minute
+	PruefDurch  = 20 * time.Second
 )
 
 // Lesezeiten (drive).

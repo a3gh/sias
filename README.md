@@ -527,10 +527,22 @@ sperrten Reddit und krunker.io die Test-Instanz; ob das an der IP (VPN) oder am 
 lag, ist offen.
 
 Captchas werden je Tag und Monat gezählt (`usage.json`, nur Zahlen) und erscheinen in
-`sias status`. `sias captchas` vergleicht die Rate je 1000 Seitenaufrufe mit deiner aus den
-letzten 30 Tagen. Dein Verlauf wird dafür wie bei der Kalibrierung lokal aus einer Kopie gelesen,
-gezählt werden nur Summen. Dein Wert ist eine Untergrenze: Der Verlauf speichert je Adresse nur den
-letzten Titel, gelöste Prüfseiten tragen danach den Titel der eigentlichen Seite.
+`sias status`. Dieser Zähler enthält auch die Test-Instanz und Sperrseiten und taugt deshalb nicht
+für den Vergleich mit dir.
+
+`sias captchas` (Abnahme 10.7, umgebaut 13.12.2026) zählt beide Seiten gleich: aus dem Verlauf, im
+selben Zeitraum (Vorgabe 30 Tage), mit Weiterleitungen, denn Prüfseiten sind fast immer welche.
+Einträge desselben Hosts binnen einer Minute sind ein Ereignis. „Geblieben“ heißt: Der Host kam
+nicht binnen 20 s ohne Prüfmerkmal, die Prüfung ging also nicht von selbst durch. Für sias zählen
+nur die Rausch-Profile, die Test-Instanz steht in einer eigenen Zeile (frisches Profil, gezielte
+Prüfaufrufe). Dein Verlauf wird wie bei der Kalibrierung lokal aus einer Kopie gelesen, ausgegeben
+werden nur Summen. Dein Wert ist eher zu niedrig: Der Verlauf speichert je Adresse nur den letzten
+Titel, gelöste Prüfseiten tragen danach den Titel der eigentlichen Seite.
+
+Messung vom 13.12.2026 (30 Tage, Rechner des Entwicklers): Prüfseiten je 1000 Besuche du 10,6,
+sias 11,8, Test-Instanz 8,3; geblieben du 1,5, sias 1,5 (1 Fall: Googles Prüfseite vor YouTube nach
+rund 40 min Video), Test-Instanz 6,4. Vorher meldete `sias captchas` „deutlich mehr als du“, weil
+es den Zähler samt Test-Instanz mit einer anders gezählten Rate aus deinem Verlauf verglich.
 
 ## Cookie-Banner (7.4)
 

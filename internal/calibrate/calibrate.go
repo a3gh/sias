@@ -341,6 +341,20 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 // (Basis-Persona, F-P5). Adressen und Titel verlassen diese Funktion nur in fn; der Aufrufer
 // darf daraus nur Verteilungen behalten (F-K2).
 func ScanVisits(profileDir string, since time.Time, fn func(t time.Time, rawURL, title string)) error {
+	return scanVisits(profileDir, since, keepVisit, fn)
+}
+
+// ScanVisitsMitWeiterleitungen wie ScanVisits, aber mit allen Einträgen von Weiterleitungen (nur
+// eingebettete Frames fehlen): Prüfseiten (Captchas, Cloudflare) sind fast immer Weiterleitungen
+// (sias captchas, Abnahme 10.7).
+func ScanVisitsMitWeiterleitungen(profileDir string, since time.Time, fn func(t time.Time, rawURL, title string)) error {
+	return scanVisits(profileDir, since, func(u uint32) bool {
+		core := int(u & 0xFF)
+		return core != tAutoSubframe && core != tManualSubframe
+	}, fn)
+}
+
+func scanVisits(profileDir string, since time.Time, keep func(uint32) bool, fn func(t time.Time, rawURL, title string)) error {
 	return withHistory(profileDir, func(db *sql.DB) error {
 		rows, err := db.Query(`SELECT v.visit_time, v.transition, u.url, u.title FROM visits v JOIN urls u ON u.id = v.url WHERE v.visit_time >= ?`, toChrome(since))
 		if err != nil {
@@ -353,7 +367,7 @@ func ScanVisits(profileDir string, since time.Time, fn func(t time.Time, rawURL,
 			if err := rows.Scan(&t, &tr, &raw, &title); err != nil {
 				return err
 			}
-			if !keepVisit(uint32(tr)) {
+			if !keep(uint32(tr)) {
 				continue
 			}
 			fn(fromChrome(t).Local(), raw.String, title.String)
