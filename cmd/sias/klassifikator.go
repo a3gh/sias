@@ -25,7 +25,9 @@ import (
 // Erweiterung Build 36 samt neuem Zeitverhalten (Lesezeit, Pausen), installiert am 12.12.2026 14:08.
 // Build 37 (kürzere Abstände, Suchverhalten, Linkauswahl), installiert am 12.12.2026 15:04.
 // Build 38 (Einstiege ohne vorige Seite als Herkunft, ein Spiel je Website), installiert am 12.12.2026 23:41.
-const fixFromAPI = "2026-12-12 23:41"
+// Build 39 (Ansichten in Web-Apps kurz, keine Einstiege im neuen Tab nach einer Suche, verschluckte
+// Klicks nicht wiederholen), installiert am 13.12.2026 19:47.
+const fixFromAPI = "2026-12-13 19:47"
 
 // Unter so vielen Rausch-Sitzungen ist die AUC kein Abnahmeergebnis.
 const minRauschSitzungen = 30
