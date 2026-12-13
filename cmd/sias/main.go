@@ -78,13 +78,8 @@ Dienst (P1):
   sias service uninstall      Dienst stoppen und entfernen
   sias messung [-tage 30]     Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des
                               Dienstes (7 Betriebstage)
-  sias killtest start|pruefen Abnahme 10.4: sias kill, dann über 24 h Betriebszeit prüfen, dass
-                              nichts mehr passiert (start schaltet sias aus!)
   sias korpus [-proben 40]     Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas
                               (Korpus, Stichproben aus UT1 und hagezi; offline)
-  sias klassifikator [-seit DATUM] [-tage 90] [-alle]
-                              Abnahme 10.3: Rauschen gegen dein Surfen allein aus der History
-                              unterscheidbar? (nur lesend, nur Zahlen)
   sias sitzungen [-seit DATUM] [-tage 90] [-test]
                               jede Rausch-Sitzung neben deinen Werten: Abstände, neue Tabs, Suchen,
                               Maps (nur lesend, nur Zahlen)
@@ -184,8 +179,6 @@ func main() {
 		err = cmdSpuren()
 	case "umzug":
 		err = cmdUmzug(args)
-	case "klassifikator":
-		err = cmdKlassifikator(args)
 	case "sitzungen":
 		err = cmdSitzungen(args)
 	case "seitenzeit":
@@ -194,8 +187,6 @@ func main() {
 		err = cmdKorpus(args)
 	case "messung":
 		err = cmdMessung(args)
-	case "killtest":
-		err = cmdKilltest(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":

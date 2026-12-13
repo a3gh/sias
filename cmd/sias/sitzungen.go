@@ -7,7 +7,10 @@ import (
 	"sort"
 	"time"
 
+	"sias/internal/brave"
+	"sias/internal/bridge"
 	"sias/internal/calibrate"
+	"sias/internal/persona"
 	"sias/internal/state"
 )
 
@@ -15,7 +18,7 @@ import (
 // Auswertung (calibrate.Compute). Nur lesend, auf Kopien; ausgegeben werden nur Zahlen.
 func cmdSitzungen(args []string) error {
 	fs := flag.NewFlagSet("sitzungen", flag.ExitOnError)
-	seitS := fs.String("seit", fixFromAPI, "Rausch-Sitzungen ab diesem Zeitpunkt (JJJJ-MM-TT [HH:MM])")
+	seitS := fs.String("seit", letzteAenderung, "Rausch-Sitzungen ab diesem Zeitpunkt (JJJJ-MM-TT [HH:MM])")
 	tage := fs.Int("tage", 90, "Zeitraum deines Verlaufs in Tagen")
 	minB := fs.Int("min", 2, "Mindestzahl Besuche je Sitzung")
 	test := fs.Bool("test", false, "Sitzungen der Test-Instanz statt der echten zeigen")
@@ -58,9 +61,6 @@ func cmdSitzungen(args []string) error {
 	}
 
 	fmt.Printf("%s seit %s: %d", quelle, seit.Format("02.01.2006 15:04"), len(ss))
-	if !*test {
-		fmt.Printf(" (Klassifikator braucht %d)", minRauschSitzungen)
-	}
 	fmt.Printf("\n\n%-13s%5s%7s%9s%8s%7s%13s%13s%8s%9s%6s\n", "Beginn", "Min.", "Seiten", "Abstand", "Pausen", "Lesen", "Tab gleiche", "Tab andere", "Suchen", "Treffer", "Maps")
 	var alle []calibrate.Visit
 	for _, s := range ss {
@@ -134,4 +134,39 @@ func sitzungsZeile(name string, st calibrate.Stats, maps int) {
 		sek(st.AbstandNeuSek.P50), pct(st.PausenAnteil, st.NeueSeiten-1), sek(st.LesezeitSeite.P50),
 		von(st.NeuerTabGleich, st.LinksGleich), von(st.NeuerTabFremd, st.LinksFremd),
 		pct(st.SuchenAnteil, st.NeueSeiten), pct(st.SucheTreffer, st.SuchenN), m)
+}
+
+// letzteAenderung: Installation der letzten Verhaltensänderung (Erweiterung Build 39: Ansichten in
+// Web-Apps kurz, keine Einstiege im neuen Tab nach einer Suche, verschluckte Klicks nicht
+// wiederholen). Ältere Sitzungen zeigen altes Verhalten; mit -seit trotzdem auswertbar.
+const letzteAenderung = "2026-12-13 19:47"
+
+// echtUndRausch: Brave-Ordner, dein Profil und die Rausch-Profile darin.
+func echtUndRausch() (dd, echt string, rausch []string, err error) {
+	if dd, err = brave.UserDataDir(); err != nil {
+		return
+	}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return
+	}
+	profs, last, err := brave.Profiles(dd)
+	if err != nil {
+		return
+	}
+	names := map[string]bool{}
+	for _, p := range ps {
+		names[p.Persona.Profil] = true
+	}
+	rausch = brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
+	return dd, brave.UserDir(profs, last, rausch), rausch, nil
+}
+
+func parseSeit(s string) (time.Time, error) {
+	for _, f := range []string{"2006-01-02 15:04", "2006-01-02"} {
+		if t, err := time.ParseInLocation(f, s, time.Local); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("-seit %q: Format JJJJ-MM-TT [HH:MM]", s)
 }

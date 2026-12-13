@@ -38,11 +38,9 @@ go test ./...
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
 | `sias messung [-tage 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
-| `sias killtest start\|pruefen` | Abnahme 10.4: `start` schaltet sias aus; `pruefen` zeigt, ob seitdem nichts passiert ist (24 h Betriebszeit) |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
-| `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
 | `sias seitenzeit [-tage 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
-| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit dem Zählbeginn neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
+| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (13.12.2026 19:47) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
@@ -627,51 +625,16 @@ Umgezogen am 08.12.2026; die erste Sitzung danach lief ohne Fehler, `sias spuren
 nur noch die alten Besuche mit Kennung „von einer Erweiterung“ (vom 06./07.12.), die fehlenden
 getippten Aufrufe und die Shell-Historie.
 
-## Geräte-Klassifikator (Abnahme 10.3)
+## Gestrichene Abnahmen 10.3 und 10.4
 
-`sias klassifikator` prüft, ob sich Rausch-Sitzungen allein an der History von deinen eigenen
-unterscheiden lassen – an dem, was ein Programm mit deinen Rechten (G3) dort sieht. Nur lesend, auf
-Kopien; ausgegeben werden nur Zahlen, keine Adressen oder Domains. Prozesse, Dateien und Sockets, der
-übrige Teil von 10.3, misst `sias spuren`.
+Am 13.12.2026 gestrichen (Entscheidung des Nutzers): der Geräte-Klassifikator (10.3, AUC über
+30 Rausch-Sitzungen) und der Kill-Test (10.4, 24 h Betriebszeit ausgeschaltet). Befehle und Code
+dazu sind entfernt. Ob das Rauschen zu deinem Surfen passt, zeigen `sias sitzungen` und
+`sias seitenzeit`; was ein Programm mit deinen Rechten von sias sieht, zeigt `sias spuren`.
 
-- **Sitzungen:** Besuche mit Lücken bis 30 min, mindestens 2 Besuche; dein Profil über 90 Tage
-  (`-tage`), ohne Besuche, die per Sync von anderen Geräten stammen (Handy); Rausch-Profile = alle
-  Profile der Personas, erst ab der letzten Verhaltensänderung (`-seit`, Vorgabe 13.12.2026 19:47,
-  Ansichten in Web-Apps kurz; davor 12.12.2026 23:41, Einstiege ohne vorige Seite als Herkunft; davor 12.12.2026 15:04,
-  kürzere Abstände, Suchverhalten und Linkauswahl; davor 12.12.2026 14:08,
-  Lesezeit und Pausen aus deinem Verlauf, neue Tabs und Maps-Ausflüge erstmals wirksam; davor 11.12.2026 21:34, Maps-Ausflüge; davor 11.12.2026 20:09, neue Tabs mit Anteilen nach Herkunft; davor 08.12.2026 00:55, Fix der Kennung „von einer Erweiterung“). Ältere
-  Rausch-Sitzungen erscheinen nur zum Vergleich.
-- **Merkmale je Sitzung** (30, aus allen Spalten der Tabelle `visits`): Zahl der Besuche, Dauer,
-  Verweildauer, Abstände und deren Streuung, Anteile der Übergangsarten und Kennungen (Link, Formular,
-  Neuladen, Zurück/Vor, Weiterleitung, von einer Erweiterung …), Herkunftsbesuch, Opener (neuer Tab oder neue Ansicht im selben Tab),
-  Kettentiefe, Domains und Adressen je Besuch, externer Referrer, Tageszeit. Kein Datum und kein
-  Wochentag: Deine History reicht Monate zurück, das Rauschen erst Tage – das trennte trivial.
-- **Modell:** L2-regularisierte logistische Regression mit Klassengewichten, Standardisierung nur aus
-  den Trainingsdaten, stratifizierte 5-fache Kreuzvalidierung, 20-mal wiederholt; AUC nach
-  Mann-Whitney mit 95-%-Bootstrap-Intervall. Zwei Werte: mit allen Merkmalen (die Zahl für die
-  Abnahme) und ohne die dokumentierte Grenze (getippt, Lesezeichen, Adressleiste, Segmente), damit
-  sichtbar bleibt, was der Persona-Motor sonst verrät.
-- **Ergebnis:** Ziel AUC ≤ 0,6. Unter 30 Rausch-Sitzungen gibt der Befehl „nicht aussagekräftig“
-  aus. Bei etwa 4 Sitzungen am Tag und nachts ausgeschaltetem Rechner reichen die Daten nach rund
-  1–2 Wochen Betrieb. Dazu die einzelnen Merkmale nach Auffälligkeit, mit den Medianen beider Seiten.
-- `-test` zählt Sitzungen der Test-Instanz als Rauschen mit (deren Timing ist mit `-fast` nicht
-  repräsentativ), `-alle` zeigt alle Merkmale.
+## Abnahme 10.5 (über die Betriebszeit)
 
-**Stand 08.12.2026:** 1 Rausch-Sitzung seit dem Fix, 336 eigene – noch nicht aussagekräftig. Die 6
-Sitzungen davor trennt der Klassifikator mit AUC 0,95, vor allem über die Kennung „von einer
-Erweiterung“. Hinweise zum Nachprüfen, sobald genug Sitzungen da sind: Beim Rauschen haben fast alle
-Besuche einen Herkunftsbesuch (bei dir ein Viertel), und ein Teil der Navigationen per
-`location.assign` steht als Client-Weiterleitung in der History (ohne Nutzergeste).
-
-**Stand 11.12.2026:** Die Hinweise sind nachgeprüft. Der erste stimmte andersherum: Beim Rauschen
-fehlten neue Tabs, 44 % der Links standen ohne Herkunft und ohne Opener in der History (bei dir 21 %;
-am 12.12. korrigiert: die zuerst genannten 5 % enthielten Adressänderungen innerhalb einer Seite).
-Behoben mit neuen Tabs wie bei dir (siehe Tabs); die Zählung beginnt deshalb neu. Der zweite
-stimmte nicht: Client-Weiterleitungen hast du häufiger (15 %) als das Rauschen (4 %).
-
-## Abnahmen 10.4 und 10.5 (über die Betriebszeit)
-
-Der Rechner ist nachts aus; „24 h“ und „7 Tage“ heißen deshalb Betriebszeit über mehrere Tage
+Der Rechner ist nachts aus; „7 Tage“ heißen deshalb Betriebszeit über mehrere Tage
 (Entscheidung 08.12.2026). Einen Netz-Mitschnitt gibt es nicht (ebenfalls entschieden).
 
 **10.5, `sias messung`:** Der Dienst schreibt, solange sias an ist, jede Minute eine Stichprobe nach
@@ -694,17 +657,6 @@ Anlass: Am 12.12.2026 blieben Seiten in echten Sitzungen viel länger vorn als g
 Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“, `sias seitenzeit` wertet
 sie je Sitzung aus. Endet eine Sitzung mitten auf einer Seite, steht dort auch der Grund.
 
-**10.4, `sias killtest start | pruefen`:** `start` führt `sias kill` aus und merkt sich Zeitpunkt
-und Zählerstände – **sias bleibt danach aus**, bis 24 h Betriebszeit zusammen sind (laut Bootliste
-des Journals). Das Rausch-Profil währenddessen nicht öffnen. Statt „0 Requests im Mitschnitt“ prüft
-`pruefen` rückwirkend die Spuren im Gerät: keine Besuche in der History der Rausch-Profile, keine
-Schreibzugriffe von Brave in ihren Profilordnern (Brave schreibt dort nur, solange ein Profil
-geladen ist – nach Sitzungsende noch bis etwa 10 min, deshalb zählen erst Zugriffe ab 15 min nach
-dem Kill), Profil nicht als zuletzt aktiv vermerkt, Datenvolumen-Zähler unverändert, kein Lauf des
-Daemons im Journal (Starts beim Anmelden, die sofort „ausgeschaltet – beendet“ melden, sind
-erwartet), gerade kein Prozess von sias. Reihenfolge: erst 10.5 und 10.3 Daten sammeln lassen
-(1–2 Wochen), dann den Kill-Test.
-
 ## Aufbau
 
 ```
@@ -722,7 +674,6 @@ internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
 internal/service/    systemd-User-Dienst
-internal/klassif/    Geräte-Klassifikator (Abnahme 10.3)
 internal/messung/    Stichproben im Betrieb, Auswertung Abnahme 10.5
 internal/guard/      Ressourcen-Wächter (Videocall, Vollbild, Last, Akku)
 internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
