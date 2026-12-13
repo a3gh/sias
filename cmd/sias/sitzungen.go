@@ -159,7 +159,7 @@ func echtUndRausch() (dd, echt string, rausch []string, err error) {
 		names[p.Persona.Profil] = true
 	}
 	rausch = brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
-	return dd, brave.UserDir(profs, last, rausch), rausch, nil
+	return dd, brave.UserDir(profs, last, rausch, wunschProfil()), rausch, nil
 }
 
 func parseSeit(s string) (time.Time, error) {
@@ -169,4 +169,10 @@ func parseSeit(s string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, fmt.Errorf("-seit %q: Format JJJJ-MM-TT [HH:MM]", s)
+}
+
+// wunschProfil: eingestelltes echtes Profil (sias profiles echt), leer = automatisch.
+func wunschProfil() string {
+	st, _ := state.Load()
+	return st.EchtesProfil
 }

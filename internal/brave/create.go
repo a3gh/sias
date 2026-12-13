@@ -53,7 +53,7 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 		return "", errors.New("kein freier Profilordner")
 	}
 	if lastUsed == "" {
-		lastUsed = "Default"
+		lastUsed = DefaultProfile
 	}
 
 	lsPath := filepath.Join(dataDir, "Local State")
@@ -72,7 +72,7 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 
 	// Erststart: Brave legt den Profilordner an und trägt ihn in "Local State" ein.
 	args := []string{"--profile-directory=" + dir}
-	if cfg, err := os.UserConfigDir(); err == nil && filepath.Clean(dataDir) != filepath.Join(cfg, "BraveSoftware", "Brave-Browser") {
+	if def, err := standardDataDir(); err == nil && filepath.Clean(dataDir) != def {
 		args = append(args, "--user-data-dir="+dataDir) // nur für Tests mit abweichendem Verzeichnis
 	}
 	cmd := exec.Command(bin, args...)

@@ -66,18 +66,32 @@ func TestCompareAndApply(t *testing.T) {
 
 func TestUserDir(t *testing.T) {
 	profs := []Profile{{Dir: "Profile 1"}, {Dir: "Default"}, {Dir: "Profile 2"}}
-	if UserDir(profs, "Profile 1", []string{"Profile 1"}) != "Default" {
+	if UserDir(profs, "Profile 1", []string{"Profile 1"}, "") != "Default" {
 		t.Fatal("Rausch-Profil als Nutzerprofil")
 	}
-	if UserDir(profs, "Profile 2", []string{"Profile 1"}) != "Default" {
+	if UserDir(profs, "Profile 2", []string{"Profile 1"}, "") != "Default" {
 		t.Fatal("Default hat Vorrang vor einem weiteren eigenen Profil")
 	}
 	noDefault := []Profile{{Dir: "Profile 1"}, {Dir: "Profile 2"}, {Dir: "Profile 3"}}
-	if UserDir(noDefault, "Profile 3", []string{"Profile 1"}) != "Profile 3" {
+	if UserDir(noDefault, "Profile 3", []string{"Profile 1"}, "") != "Profile 3" {
 		t.Fatal("ohne Default: zuletzt genutztes ignoriert")
 	}
-	if UserDir(noDefault, "Profile 1", []string{"Profile 1"}) != "Profile 2" {
+	if UserDir(noDefault, "Profile 1", []string{"Profile 1"}, "") != "Profile 2" {
 		t.Fatal("ohne Default: Rausch-Profil als Nutzerprofil")
+	}
+	// Eingestelltes Profil (sias profiles echt) vor Default; ein Rausch-Profil oder ein fehlender
+	// Ordner zählt nicht.
+	if UserDir(profs, "Profile 1", []string{"Profile 1"}, "Profile 2") != "Profile 2" {
+		t.Fatal("eingestelltes Profil übergangen")
+	}
+	if UserDir(profs, "Profile 1", []string{"Profile 1"}, "Profile 1") != "Default" {
+		t.Fatal("Rausch-Profil als eingestelltes Profil")
+	}
+	if UserDir(profs, "Profile 1", []string{"Profile 1"}, "Profile 9") != "Default" {
+		t.Fatal("fehlendes eingestelltes Profil")
+	}
+	if RealProfile("") != "Default" || RealProfile("Profile 2") != "Profile 2" {
+		t.Fatal("RealProfile")
 	}
 }
 

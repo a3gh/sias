@@ -100,14 +100,24 @@ func ReadStatus() (Status, bool) {
 // RecalibrateAfter: Alter der Kalibrierung, ab dem der Daemon neu kalibriert.
 const RecalibrateAfter = 7 * 24 * time.Hour
 
-// Recalibrate wertet den Verlauf deines Profils (Default, 90 Tage) neu aus und speichert die
+// EchtesProfil: Ordner deines echten Brave-Profils (eingestellt mit sias profiles echt, sonst
+// "Default").
+func EchtesProfil() string { return brave.RealProfile(echtesWunsch()) }
+
+// echtesWunsch: eingestelltes echtes Profil, leer = automatisch.
+func echtesWunsch() string {
+	st, _ := state.Load()
+	return st.EchtesProfil
+}
+
+// Recalibrate wertet den Verlauf deines Profils (90 Tage) neu aus und speichert die
 // Verteilungen.
 func Recalibrate() (calibrate.Stats, error) {
 	dd, err := brave.UserDataDir()
 	if err != nil {
 		return calibrate.Stats{}, err
 	}
-	vs, err := calibrate.ReadHistory(filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -90))
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, EchtesProfil()), time.Now().AddDate(0, 0, -90))
 	if err != nil {
 		return calibrate.Stats{}, err
 	}
@@ -115,7 +125,7 @@ func Recalibrate() (calibrate.Stats, error) {
 	return st, SaveCalibration(st)
 }
 
-// RegenerateBasis erzeugt die Basis-Persona (F-P5) aus den Themen deines Profils (Default) der
+// RegenerateBasis erzeugt die Basis-Persona (F-P5) aus den Themen deines Profils der
 // letzten days Tage neu und schreibt sie nach persona.GeneratedFile. Aus dem Verlauf bleiben nur
 // Anteile; zurückgegeben werden sie zur Anzeige.
 func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, error) {
@@ -128,11 +138,12 @@ func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, erro
 	if err != nil {
 		return nil, in, "", err
 	}
-	in, err = basis.Read(k, filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -days))
+	echt := EchtesProfil()
+	in, err = basis.Read(k, filepath.Join(dd, echt), time.Now().AddDate(0, 0, -days))
 	if err != nil {
 		return nil, in, "", err
 	}
-	langs, _ := brave.Languages(dd, "Default")
+	langs, _ := brave.Languages(dd, echt)
 	p, err := basis.Build(k, in, langs)
 	if err != nil {
 		return nil, in, "", err
@@ -607,7 +618,7 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 			langs[pr.Dir] = p.BraveLanguages()
 		}
 	}
-	user = brave.UserDir(profs, lastUsed, noise)
+	user = brave.UserDir(profs, lastUsed, noise, echtesWunsch())
 	return
 }
 

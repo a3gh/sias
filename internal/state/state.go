@@ -26,8 +26,11 @@ type State struct {
 	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
 	// Entdeckung: neue Domains entdecken und nach Prüfung besuchen (F-D1–F-D7). Standard aus.
-	Entdeckung bool      `json:"entdeckung,omitempty"`
-	ChangedAt  time.Time `json:"changed_at"`
+	Entdeckung bool `json:"entdeckung,omitempty"`
+	// EchtesProfil: Ordner deines eigenen Brave-Profils (Kalibrierung, Vorlage der Einstellungen,
+	// Vergleich); leer = "Default".
+	EchtesProfil string    `json:"echtes_profil,omitempty"`
+	ChangedAt    time.Time `json:"changed_at"`
 }
 
 // Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/<Name()> bzw. ~/.local/state/<Name()>).

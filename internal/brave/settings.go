@@ -297,34 +297,32 @@ func unionKeys(a, b map[string]any) []string {
 	return ks
 }
 
-// UserDir wählt dein Profil: das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst
-// "Default" bzw. das erste Nicht-Rausch-Profil.
+// UserDir wählt dein Profil: das eingestellte (wish, sias profiles echt), sonst "Default", sonst
+// das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst das erste Nicht-Rausch-Profil.
 //
 // „Default“ hat Vorrang vor dem zuletzt genutzten Profil: Hast du weitere eigene Profile (am
 // 11.12.2026 „Lesen“, leer), würde sonst das zuletzt geöffnete zur Vorlage der Einstellungen und
 // zum Vergleich des Klassifikators.
-func UserDir(profs []Profile, lastUsed string, noise []string) string {
+func UserDir(profs []Profile, lastUsed string, noise []string, wish string) string {
 	isNoise := map[string]bool{}
 	for _, n := range noise {
 		isNoise[n] = true
 	}
-	first, hasLast := "", false
+	var first string
+	has := map[string]bool{}
 	for _, p := range profs {
 		if isNoise[p.Dir] {
 			continue
 		}
-		if p.Dir == "Default" {
-			return p.Dir
-		}
-		if p.Dir == lastUsed {
-			hasLast = true
-		}
+		has[p.Dir] = true
 		if first == "" {
 			first = p.Dir
 		}
 	}
-	if hasLast {
-		return lastUsed
+	for _, d := range []string{wish, DefaultProfile, lastUsed} {
+		if d != "" && has[d] {
+			return d
+		}
 	}
 	return first
 }

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"math/rand/v2"
@@ -57,6 +58,9 @@ Steuerung:
 Personas & Brave:
   sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
   sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
+  sias profiles echt <Ordner|auto>
+                              dein echtes Profil festlegen (Kalibrierung, Vorlage der Einstellungen);
+                              auto = "Default"
   sias profile create <id>    Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein)
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
@@ -144,7 +148,11 @@ func main() {
 	case "personas":
 		err = cmdPersonas(args)
 	case "profiles":
-		err = cmdProfiles()
+		if len(args) > 0 && args[0] == "echt" {
+			err = cmdProfilEcht(args[1:])
+		} else {
+			err = cmdProfiles()
+		}
 	case "blocklists":
 		err = cmdBlocklists(args)
 	case "profile":
@@ -642,9 +650,13 @@ func cmdProfiles() error {
 			byName[p.Persona.Profil] = p.Persona.ID
 		}
 	}
+	echt := daemon.EchtesProfil()
 	fmt.Println("Vorhandene Brave-Profile:")
 	for _, p := range profs {
-		who := "dein Profil"
+		who := "eigenes Profil"
+		if p.Dir == echt {
+			who = "dein echtes Profil (Kalibrierung)"
+		}
 		if id, ok := byName[p.Name]; ok {
 			who = "Persona " + id
 		}
@@ -723,7 +735,7 @@ func cmdBasis(args []string) error {
 		if err != nil {
 			return err
 		}
-		hosts, tage, err := basis.Unbekannte(k, filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -*days), *unbekannte)
+		hosts, tage, err := basis.Unbekannte(k, filepath.Join(dd, daemon.EchtesProfil()), time.Now().AddDate(0, 0, -*days), *unbekannte)
 		if err != nil {
 			return err
 		}
@@ -768,7 +780,7 @@ func cmdBasis(args []string) error {
 func cmdCalibrate(args []string) error {
 	fs := flag.NewFlagSet("calibrate", flag.ExitOnError)
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
-	prof := fs.String("profile", "Default", "Brave-Profilordner (dein echtes Profil)")
+	prof := fs.String("profile", daemon.EchtesProfil(), "Brave-Profilordner (dein echtes Profil)")
 	_ = fs.Parse(args)
 
 	dd, err := brave.UserDataDir()
@@ -1458,4 +1470,51 @@ func testArgs(dd string) []string {
 		return nil
 	}
 	return testBraveArgs(dd)
+}
+
+// cmdProfilEcht legt dein echtes Profil fest (state.EchtesProfil): Daraus kalibriert sias und
+// übernimmt die Einstellungen. auto = "Default".
+func cmdProfilEcht(args []string) error {
+	if len(args) != 1 {
+		return errors.New("Aufruf: sias profiles echt <Ordner|auto>, z. B. sias profiles echt \"Profile 3\"")
+	}
+	wunsch := args[0]
+	if wunsch == "auto" {
+		wunsch = ""
+	} else {
+		dd, err := brave.UserDataDir()
+		if err != nil {
+			return err
+		}
+		profs, _, err := brave.Profiles(dd)
+		if err != nil {
+			return err
+		}
+		ok := false
+		for _, p := range profs {
+			ok = ok || p.Dir == wunsch
+		}
+		if !ok {
+			return fmt.Errorf("kein Brave-Profil im Ordner %q (sias profiles zeigt die Ordner)", wunsch)
+		}
+		if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
+			for _, p := range ps {
+				for _, pr := range profs {
+					if pr.Dir == wunsch && pr.Name == p.Persona.Profil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
+						return fmt.Errorf("%q ist das Rausch-Profil der Persona %s", wunsch, p.Persona.ID)
+					}
+				}
+			}
+		}
+	}
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	st.EchtesProfil = wunsch
+	if err := state.Save(st); err != nil {
+		return err
+	}
+	fmt.Printf("Echtes Profil: %s. Wirkt ab der nächsten Kalibrierung (sias calibrate) und nach einem Neustart des Dienstes.\n", brave.RealProfile(wunsch))
+	return nil
 }

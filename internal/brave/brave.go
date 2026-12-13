@@ -43,11 +43,29 @@ func UserDataDir() (string, error) {
 	if d := os.Getenv("SIAS_BRAVE_DATA"); d != "" {
 		return d, nil
 	}
+	return standardDataDir()
+}
+
+// standardDataDir: Datenverzeichnis, das Brave ohne --user-data-dir nutzt. Einzige Stelle mit dem
+// Pfad; ein anderer Chromium-Browser bräuchte nur hier (und bei kandidaten) einen eigenen Wert.
+func standardDataDir() (string, error) {
 	cfg, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(cfg, "BraveSoftware", "Brave-Browser"), nil
+}
+
+// DefaultProfile: Profilordner, den Brave (wie jeder Chromium-Browser) zuerst anlegt.
+const DefaultProfile = "Default"
+
+// RealProfile: Ordner deines echten Profils – eingestellt (sias profiles echt, state.EchtesProfil)
+// oder DefaultProfile.
+func RealProfile(wish string) string {
+	if wish != "" {
+		return wish
+	}
+	return DefaultProfile
 }
 
 // Profile beschreibt ein Brave-Profil aus "Local State".
@@ -108,11 +126,7 @@ func RunningFor(dataDir string) bool { return len(MainPIDs(dataDir)) > 0 }
 // Prozesse ohne --user-data-dir nutzen das Standardverzeichnis des Nutzers.
 func MainPIDs(dataDir string) []int {
 	var pids []int
-	def, _ := UserDataDir()
-	if os.Getenv("SIAS_BRAVE_DATA") != "" {
-		cfg, _ := os.UserConfigDir()
-		def = filepath.Join(cfg, "BraveSoftware", "Brave-Browser")
-	}
+	def, _ := standardDataDir()
 	want := filepath.Clean(dataDir)
 	entries, _ := os.ReadDir("/proc")
 	for _, e := range entries {

@@ -62,8 +62,8 @@ func fixProfileState(p map[string]any, noise []string) bool {
 		}
 		if user == "" {
 			ic, _ := p["info_cache"].(map[string]any)
-			if _, ok := ic["Default"]; ok || ic == nil {
-				user = "Default"
+			if _, ok := ic[DefaultProfile]; ok || ic == nil {
+				user = DefaultProfile
 			} else {
 				for dir := range ic {
 					if !isNoise[dir] && (user == "" || dir < user) {

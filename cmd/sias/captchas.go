@@ -9,6 +9,7 @@ import (
 	"sias/internal/brave"
 	"sias/internal/budget"
 	"sias/internal/calibrate"
+	"sias/internal/daemon"
 	"sias/internal/drive"
 	"sias/internal/state"
 )
@@ -27,7 +28,7 @@ func cmdCaptchas(args []string) error {
 		return err
 	}
 	var visits, hits int
-	err = calibrate.ScanVisits(filepath.Join(dd, "Default"), time.Now().AddDate(0, 0, -*days), func(_ time.Time, raw, title string) {
+	err = calibrate.ScanVisits(filepath.Join(dd, daemon.EchtesProfil()), time.Now().AddDate(0, 0, -*days), func(_ time.Time, raw, title string) {
 		visits++
 		if drive.CaptchaKind(raw, title) != "" {
 			hits++
