@@ -7,6 +7,27 @@ import (
 	"testing"
 )
 
+// Die Test-Personas unter testdata/personas sind selbst gültig und als Satz stimmig; die Tests
+// der anderen Pakete bauen auf ihnen auf statt auf personas/.
+func TestTestdataPersonasValid(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	ps, err := LoadDir(filepath.Join("..", "..", "testdata", "personas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ps) != 5 {
+		t.Fatalf("%d Test-Personas, erwartet 5", len(ps))
+	}
+	for _, e := range ValidateSet(ps) {
+		t.Error(e)
+	}
+	for _, p := range ps {
+		for _, e := range p.Validate() {
+			t.Errorf("%s: %v", p.Persona.ID, e)
+		}
+	}
+}
+
 func TestRepoPersonasValid(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // keine erzeugte Basis-Persona des Nutzers
 	ps, err := LoadDir(filepath.Join("..", "..", "personas"))
@@ -27,14 +48,14 @@ func TestRepoPersonasValid(t *testing.T) {
 }
 
 func TestThemenfilterAhmad(t *testing.T) {
-	p, err := Load(filepath.Join("..", "..", "personas", "ahmad.toml"))
+	p, err := Load(filepath.Join("..", "..", "testdata", "personas", "ohne-themenfilter.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.ThemenfilterAktiv() {
-		t.Fatal("Ahmad: Themenfilter muss aus sein (F-X1d)")
+		t.Fatal("Themenfilter muss aus sein (F-X1d)")
 	}
-	q, _ := Load(filepath.Join("..", "..", "personas", "jonas.toml"))
+	q, _ := Load(filepath.Join("..", "..", "testdata", "personas", "test.toml"))
 	if !q.ThemenfilterAktiv() {
 		t.Fatal("Standard muss Themenfilter an sein")
 	}

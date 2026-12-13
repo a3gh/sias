@@ -273,7 +273,9 @@ Nötig:
 
 - Keine neuen festen Namen, Pfade, Ausgänge oder Layouts mehr in den Code schreiben. Neue Werte gleich
   über Konfiguration oder Erkennung.
-- Neue Tests auf `testdata/` statt auf `personas/` aufbauen.
+- Neue Tests auf `testdata/` statt auf `personas/` aufbauen. **Erledigt 13.12.2026:** Test-Personas in
+  `testdata/personas/` (siehe `testdata/README.md`); auf `personas/` bleiben nur die Tests, die die
+  ausgelieferten Personas selbst prüfen.
 - Konstanten mit Verhaltenswirkung (Wahrscheinlichkeiten, Verteilungen) an einer Stelle sammeln, damit
   sie später je Installation gezogen werden können. **Erledigt 13.12.2026:** `internal/vorgaben`
   (Anwesenheit, Planung, Dienst, Volumen, Auswertung, Lese- und Pausenverteilungen, plausible

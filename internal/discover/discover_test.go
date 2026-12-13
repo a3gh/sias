@@ -135,8 +135,8 @@ func TestPick(t *testing.T) {
 }
 
 func TestEligible(t *testing.T) {
-	for id, want := range map[string]bool{"jonas": true, "frank": true, "familie": true, "ahmad": false, "elias": false, "karim": false, "nico": false, "rana": false} {
-		p, err := persona.Load("../../personas/" + id + ".toml")
+	for id, want := range map[string]bool{"test": true, "erwachsen": false, "ohne-themenfilter": false, "arabisch": false} {
+		p, err := persona.Load("../../testdata/personas/" + id + ".toml")
 		if err != nil {
 			t.Fatal(err)
 		}

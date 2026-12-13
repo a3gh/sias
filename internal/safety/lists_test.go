@@ -14,7 +14,7 @@ func TestCheckPersonasAndFormats(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "x.txt"), []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := persona.Load("../../personas/jonas.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

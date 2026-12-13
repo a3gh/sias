@@ -55,7 +55,7 @@ func TestAdultHostsBlocked(t *testing.T) {
 }
 
 func TestAdultSubredditBlocked(t *testing.T) {
-	p, err := persona.Load("../../personas/jonas.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

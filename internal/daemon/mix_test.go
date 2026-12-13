@@ -32,7 +32,7 @@ func TestPickPersona(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	counts := map[string]int{}
 	for i := 0; i < 300; i++ {
-		p, dir, err := PickPersona(rng, "../../personas", map[string]float64{"jonas": 1, "frank": 5, "karim": 5, "rana": 5},
+		p, dir, err := PickPersona(rng, "../../testdata/personas", map[string]float64{"test": 1, "zweitprofil": 5, "erwachsen": 5, "arabisch": 5},
 			func(id string, err error) { skipped[id] = true })
 		if err != nil {
 			t.Fatal(err)
@@ -42,16 +42,16 @@ func TestPickPersona(t *testing.T) {
 		}
 		counts[p.Persona.ID]++
 	}
-	if counts["jonas"] != 300 {
+	if counts["test"] != 300 {
 		t.Fatalf("Wahl %v", counts)
 	}
-	// frank: Erweiterung fehlt; karim: Erwachsenen-Anteil; rana: kein Profil.
-	for _, id := range []string{"frank", "karim", "rana"} {
+	// zweitprofil: Erweiterung fehlt; erwachsen: Erwachsenen-Anteil; arabisch: kein Profil.
+	for _, id := range []string{"zweitprofil", "erwachsen", "arabisch"} {
 		if !skipped[id] {
 			t.Errorf("%s nicht ausgeschlossen", id)
 		}
 	}
-	if _, _, err := PickPersona(rng, "../../personas", map[string]float64{"frank": 1}, func(string, error) {}); err == nil {
+	if _, _, err := PickPersona(rng, "../../testdata/personas", map[string]float64{"zweitprofil": 1}, func(string, error) {}); err == nil {
 		t.Error("Mischung ohne geeignete Persona ohne Fehler")
 	}
 }

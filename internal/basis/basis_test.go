@@ -214,7 +214,7 @@ func TestBuild(t *testing.T) {
 	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
 		t.Errorf("Rechte %v", fi.Mode().Perm())
 	}
-	ps, err := persona.LoadDir(filepath.Join("..", "..", "personas"))
+	ps, err := persona.LoadDir(filepath.Join("..", "..", "testdata", "personas"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 
 func jonas(t *testing.T) *persona.Persona {
 	t.Helper()
-	p, err := persona.Load("../../personas/jonas.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestLoginPage(t *testing.T) {
 }
 
 func TestPersonalPagesBlocked(t *testing.T) {
-	p, err := persona.Load("../../personas/frank.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestPersonalPagesBlocked(t *testing.T) {
 }
 
 func TestArabicPolicyAndAdvertisingBlocked(t *testing.T) {
-	p, err := persona.Load("../../personas/rana.toml")
+	p, err := persona.Load("../../testdata/personas/arabisch.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

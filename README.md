@@ -682,6 +682,7 @@ internal/drive/      Sitzung einer Persona (Einstieg, Suche, Link-Folgen, Scroll
 internal/daemon/     Dauerbetrieb (sias run)
 internal/schedule/   Zeitmodell aus der Kalibrierung
 internal/vorgaben/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
+testdata/personas/   Personas nur für die Tests (fester Stand, unabhängig von personas/)
 internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)

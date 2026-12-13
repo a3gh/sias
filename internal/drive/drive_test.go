@@ -15,7 +15,7 @@ import (
 
 func setup(t *testing.T) (*persona.Persona, *safety.Filter, *rand.Rand) {
 	t.Helper()
-	p, err := persona.Load("../../personas/jonas.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

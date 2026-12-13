@@ -63,7 +63,7 @@ func TestCategoryHitsMissingCategory(t *testing.T) {
 
 func jonas(t *testing.T, dir string) *safety.Filter {
 	t.Helper()
-	p, err := persona.Load("../../personas/jonas.toml")
+	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
