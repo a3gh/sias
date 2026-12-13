@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"sias/internal/persona"
+	"sias/internal/vorgaben"
 )
 
 // Langsame Drift (Pflichtenheft F-P3, F-D4): Interessen und Lieblingsseiten einer Persona
@@ -14,10 +15,7 @@ import (
 // bekommt einen Faktor aus glattem Rauschen über die Zeit, abgeleitet aus Persona, Name und
 // Kalenderwoche – ohne gespeicherten Zustand, auf jedem Rechner gleich. Die Abschweifung bleibt
 // fest.
-const (
-	areaDriftAmp = 0.35 // Bereiche: Faktor etwa 0,7 bis 1,4
-	seedDriftAmp = 0.9  // Startseiten: wenige Lieblingsseiten, die langsam wechseln
-)
+// Stärke: vorgaben.AreaDriftAmp, vorgaben.SeedDriftAmp.
 
 // smoothNoise: Wert in etwa [-1, 1], ändert sich stetig; eine Woche und vier Wochen als Takte.
 func smoothNoise(key string, t time.Time) float64 {
@@ -53,7 +51,7 @@ func areaWeights(p *persona.Persona, t time.Time) []float64 {
 	for i, b := range p.Bereiche {
 		w[i] = b.Gewicht
 		if b.Art != "abschweifung" {
-			w[i] *= math.Exp(areaDriftAmp * smoothNoise(p.Persona.ID+"|"+b.Name, t))
+			w[i] *= math.Exp(vorgaben.AreaDriftAmp * smoothNoise(p.Persona.ID+"|"+b.Name, t))
 		}
 	}
 	return w
@@ -61,5 +59,5 @@ func areaWeights(p *persona.Persona, t time.Time) []float64 {
 
 // seedWeight: relatives Gewicht einer Startseite zur Zeit t.
 func seedWeight(p *persona.Persona, area, seed string, t time.Time) float64 {
-	return math.Exp(seedDriftAmp * smoothNoise(p.Persona.ID+"|"+area+"|"+seed, t))
+	return math.Exp(vorgaben.SeedDriftAmp * smoothNoise(p.Persona.ID+"|"+area+"|"+seed, t))
 }

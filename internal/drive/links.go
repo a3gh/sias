@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"sias/internal/vorgaben"
 )
 
 // Linkauswahl: Interessen der Persona vor Zufall (12.12.2026: „Freizeit“ klickte sich auf
@@ -49,14 +51,14 @@ func placeWeight(l link) float64 {
 	w := 1.0
 	switch l.Ort {
 	case "fuss":
-		w = 0.005
+		w = vorgaben.LinkFuss
 	case "nav":
-		w = 0.4
+		w = vorgaben.LinkNav
 	}
 	if u, err := url.Parse(l.Href); err == nil {
 		for _, p := range strings.Split(strings.ToLower(u.Path), "/") {
 			if metaParts[p] {
-				return min(w, 0.005)
+				return min(w, vorgaben.LinkFuss)
 			}
 		}
 	}

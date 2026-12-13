@@ -275,7 +275,10 @@ Nötig:
   über Konfiguration oder Erkennung.
 - Neue Tests auf `testdata/` statt auf `personas/` aufbauen.
 - Konstanten mit Verhaltenswirkung (Wahrscheinlichkeiten, Verteilungen) an einer Stelle sammeln, damit
-  sie später je Installation gezogen werden können.
+  sie später je Installation gezogen werden können. **Erledigt 13.12.2026:** `internal/vorgaben`
+  (Anwesenheit, Planung, Dienst, Volumen, Auswertung, Lesezeiten, Tabs, Links, Suchen, Blättern,
+  Videos, Karten). Noch verstreut: kleine Wartezeiten zwischen Handgriffen (Scrollen, Tippen,
+  Laden) und Pausen nach Fehlern; die Paketbeschreibung nennt sie.
 - Persönliche Messwerte und Datumsangaben in der Doku als solche kennzeichnen.
 
 ### 9.2 Nach der Testphase (der eigentliche Umbau)

@@ -6,19 +6,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"sias/internal/vorgaben"
 )
 
 // Blättern (F-N8): Foren-Threads, Bücher in Bibliotheken, Artikelserien und Ergebnisseiten
 // liest ein Mensch Seite für Seite. Ein Blätter-Lauf hat eine eigene, geometrisch verteilte
 // Länge und zählt nicht gegen max_tiefe – sonst bräche ein langer Thread nach wenigen Seiten ab.
-
-// Wahrscheinlichkeiten für den Beginn eines Blätter-Laufs, wenn die Seite eine nächste Seite hat.
-const (
-	pageStart       = 0.35 // Inhaltsseiten (Thread, Buch, Liste)
-	pageStartSearch = 0.08 // Ergebnisseite einer Suchmaschine: selten Seite 2
-	pageMean        = 4.0  // mittlere Länge eines Laufs (Seiten)
-	pageMax         = 40   // Obergrenze eines Laufs
-)
 
 // Linktexte für „nächste Seite“ (de/en/ar), klein geschrieben, ohne Leerraum am Rand.
 var nextTexts = map[string]bool{
@@ -141,7 +135,7 @@ func calendarLike(u *url.URL) bool {
 // runLength: Länge eines Blätter-Laufs, geometrisch mit Mittel mean, mindestens 1.
 func runLength(rng *rand.Rand, mean float64) int {
 	n := 1
-	for n < pageMax && rng.Float64() < 1-1/mean {
+	for n < vorgaben.PageMax && rng.Float64() < 1-1/mean {
 		n++
 	}
 	return n

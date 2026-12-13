@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
+	"sias/internal/vorgaben"
 )
 
 // Maps-Ausflüge (P4, 11.12.2026): In deinem Verlauf stammen die meisten schnellen Besuchsketten
@@ -28,7 +29,7 @@ func (s *session) wantMaps() bool {
 			s.mapsPlan = 1
 		}
 	}
-	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < 0.2
+	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < vorgaben.MapsAusflug
 }
 
 // mapsMoves: Zahl der Kartenbewegungen. Maps schreibt je Bewegung etwa 1,2 Ansichten in die
@@ -76,7 +77,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			break // Sitzungsende gilt auch hier
 		}
 		kind := "drag"
-		if s.rng.Float64() < 0.3 {
+		if s.rng.Float64() < vorgaben.MapsZoom {
 			kind = "zoom"
 		}
 		r, err := s.srv.Call("mapPan", map[string]any{"tabId": s.tab, "kind": kind}, 30*time.Second)
@@ -91,9 +92,9 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
 		// Meist gleich weiter (mapPan wartet selbst 1,5 s; bei dir 1–2 s je Ansicht), manchmal
 		// schaut die Persona genauer hin.
-		look := 100 + s.rng.IntN(900)
-		if s.rng.Float64() < 0.2 {
-			look = 2000 + s.rng.IntN(6000)
+		look := vorgaben.MapsBlickMs + s.rng.IntN(vorgaben.MapsBlickSpanneMs)
+		if s.rng.Float64() < vorgaben.MapsGenau {
+			look = vorgaben.MapsGenauMs + s.rng.IntN(vorgaben.MapsGenauSpanneMs)
 		}
 		if err := sleep(ctx, time.Duration(look)*time.Millisecond, s.checkStop); err != nil {
 			return true

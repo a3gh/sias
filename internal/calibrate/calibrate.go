@@ -16,6 +16,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"sias/internal/vorgaben"
 )
 
 // Visit ist ein einzelner Seitenbesuch, reduziert auf das, was die Kalibrierung braucht.
@@ -52,8 +54,8 @@ const (
 )
 
 // AnsichtAb: Kürzere Abstände zwischen Ansichten sind Adressänderungen per Skript, keine
-// Ansicht, die jemand liest (bei dir 62 % unter 3 s, die Hälfte unter 1 s; 13.12.2026).
-const AnsichtAb = time.Second
+// Ansicht, die jemand liest.
+const AnsichtAb = vorgaben.AnsichtAb
 
 // Seitentyp für die Lesezeit.
 const (
@@ -137,7 +139,7 @@ const (
 )
 
 // SessionGap trennt Sitzungen.
-const SessionGap = 30 * time.Minute
+const SessionGap = vorgaben.SessionGap
 
 // Stats sind die gespeicherten Verteilungen.
 type Stats struct {
@@ -690,7 +692,7 @@ func copyFile(src, dst string) error {
 }
 
 // PauseAb: ab diesem Abstand gilt die Zeit vor einer neuen Seite als Pause.
-const PauseAb = 2 * time.Minute
+const PauseAb = vorgaben.PauseAb
 
 // pausen misst die Abstände vor neuen Seiten; neue Ansichten und Neuladen beenden eine Pause,
 // zählen aber nicht als neue Seite (Maps und sich selbst ladende Seiten).

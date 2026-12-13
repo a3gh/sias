@@ -12,6 +12,7 @@ import (
 	"sias/internal/budget"
 	"sias/internal/persona"
 	"sias/internal/state"
+	"sias/internal/vorgaben"
 )
 
 // Mehrere Personas (F-P2): Gewichte in state.json, Wechsel pro Sitzung, jede im eigenen Profil.
@@ -19,7 +20,7 @@ import (
 // AdultMax: Personas mit höherem Erwachsenen-Anteil bleiben aus der Mischung, solange der
 // Safety-Filter v1 Erwachseneninhalte für alle sperrt (Positivliste F-X1a fehlt) – sonst bliebe
 // von ihnen nur ein kleiner, untypischer Rest.
-const AdultMax = 0.1
+const AdultMax = vorgaben.AdultMax
 
 // Eligible prüft, ob p im Daemon surfen kann, und liefert den Profilordner.
 func Eligible(p *persona.Persona) (string, error) {

@@ -36,6 +36,7 @@ import (
 	"sias/internal/schedule"
 	"sias/internal/state"
 	"sias/internal/uptime"
+	"sias/internal/vorgaben"
 	"sias/internal/wm"
 )
 
@@ -99,7 +100,7 @@ func ReadStatus() (Status, bool) {
 }
 
 // RecalibrateAfter: Alter der Kalibrierung, ab dem der Daemon neu kalibriert.
-const RecalibrateAfter = 7 * 24 * time.Hour
+const RecalibrateAfter = vorgaben.RecalibrateAfter
 
 // EchtesProfil: Ordner deines echten Brave-Profils (eingestellt mit sias profiles echt, sonst
 // "Default").
@@ -218,7 +219,7 @@ func AvoidNow(dir string) map[string]time.Time {
 }
 
 // CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
-const CaptchaPause = 6 * time.Hour
+const CaptchaPause = vorgaben.CaptchaPause
 
 // pauseFor pausiert sias für d (verlängert eine kürzere Pause, verkürzt keine längere).
 func pauseFor(d time.Duration) error {

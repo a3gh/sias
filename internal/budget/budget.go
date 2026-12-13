@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"sias/internal/vorgaben"
 )
 
 // PageBytes: angenommenes Volumen je Seitenaufruf (bewusst großzügig).
@@ -17,8 +19,8 @@ const PageBytes = 3 << 20
 
 // Standardgrenzen (Vorschlag aus 7.1).
 const (
-	DefaultDayMB   = 10 * 1024
-	DefaultMonthMB = 200 * 1024
+	DefaultDayMB   = vorgaben.DefaultDayMB
+	DefaultMonthMB = vorgaben.DefaultMonthMB
 )
 
 // Usage ist der Zählerstand.

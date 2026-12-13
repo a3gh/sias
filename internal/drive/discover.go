@@ -8,22 +8,13 @@ import (
 
 	"sias/internal/discover"
 	"sias/internal/safety"
+	"sias/internal/vorgaben"
 )
 
 // Entdeckung neuer Domains (Pflichtenheft 5.8). Nur aktiv, wenn Options.Discovery gesetzt ist:
 // Die Sitzung sammelt Hosts von Links auf fremde Domains als Kandidaten, ruft sie aber nie auf.
 // Aufgerufen werden nur Domains, die zwischen den Sitzungen geprüft und zugelassen wurden (sie
 // stehen von Anfang an in der Positivliste der Sitzung).
-
-const maxCandidatesPerPage = 20
-
-// Wachsende Suchbegriffe (F-D2).
-const (
-	learnedQueryShare = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
-	varyLearned       = 0.25 // gelernte Begriffe manchmal abwandeln
-	varyFixed         = 0.15 // feste Begriffe seltener
-	maxRelatedPerPage = 8
-)
 
 // notePage merkt Kandidaten der Seite und zählt den Aufruf einer neu entdeckten Domain.
 func (s *session) notePage(pg pageInfo) {
@@ -45,7 +36,7 @@ func (s *session) notePage(pg pageInfo) {
 	bereich := s.areaName(s.topic)
 	seen := map[string]bool{}
 	for _, l := range pg.Links {
-		if len(seen) >= maxCandidatesPerPage {
+		if len(seen) >= vorgaben.MaxCandidatesPerPage {
 			break
 		}
 		h := s.f.Candidate(l.Href, l.Text, l.Rel)
@@ -137,7 +128,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 		cur := strings.ToLower(strings.TrimSpace(u.Query().Get("q")))
 		n := 0
 		for _, l := range pg.Links {
-			if n >= maxRelatedPerPage {
+			if n >= vorgaben.MaxRelatedPerPage {
 				break
 			}
 			lu, err := url.Parse(l.Href)

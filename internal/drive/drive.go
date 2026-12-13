@@ -25,6 +25,7 @@ import (
 	"sias/internal/safety"
 	"sias/internal/state"
 	"sias/internal/typing"
+	"sias/internal/vorgaben"
 	"sias/internal/wm"
 )
 
@@ -124,10 +125,6 @@ var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, O
 	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25,
 	Karte: 0.15, KarteAnsichten: 15}
 
-// minLinksTab: so viele Links je Herkunft braucht ein Anteil aus der Kalibrierung, sonst gilt
-// der Vorgabewert.
-const minLinksTab = 50
-
 // MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
 // (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
 func MixFromStats(st calibrate.Stats) Mix {
@@ -143,25 +140,25 @@ func MixFromStats(st calibrate.Stats) Mix {
 	}
 	// Neue Tabs (12.12.2026, dein Verlauf): Links auf derselben Seite 43 % im neuen Tab, auf
 	// eine andere Seite 64 %.
-	if st.LinksGleich >= minLinksTab {
+	if st.LinksGleich >= vorgaben.MinLinksTab {
 		m.NeuerTabGleich = clamp(st.NeuerTabGleich, 0.1, 0.9)
 	}
-	if st.LinksFremd >= minLinksTab {
+	if st.LinksFremd >= vorgaben.MinLinksTab {
 		m.NeuerTabFremd = clamp(st.NeuerTabFremd, 0.05, 0.9)
 	}
-	if st.LinksOhneHerkunft >= minLinksTab {
+	if st.LinksOhneHerkunft >= vorgaben.MinLinksTab {
 		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, 0.05, 0.9)
 	}
 	// Lesezeit aus der Vordergrundzeit. Startseiten bleiben bei dir oft einfach offen (90 %:
 	// 396 s) – Median und Streuung sind deshalb begrenzt.
 	for typ, q := range map[int]calibrate.Quantile{calibrate.TypSeite: st.LesezeitSeite, calibrate.TypSuche: st.LesezeitSuche, calibrate.TypStart: st.LesezeitStart} {
-		if st.LesezeitN[typ] >= minLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+		if st.LesezeitN[typ] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, 4, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
 		}
 	}
 	// Ansichten innerhalb einer Seite (13.12.2026, dein Verlauf: Median 4 s, 90 % unter 2 min).
-	if q := st.Ansicht; st.AnsichtN >= minLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-		m.Ansicht = Lesezeit{Median: clamp(q.P50, 1.5, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
+	if q := st.Ansicht; st.AnsichtN >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+		m.Ansicht = Lesezeit{Median: clamp(q.P50, vorgaben.AnsichtMedianMin, vorgaben.AnsichtMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.AnsichtSigmaMin, vorgaben.AnsichtSigmaMax)}
 	}
 	if m.Lesezeit[calibrate.TypSeite].Median > 0 && st.PausenSek.P50 > 0 {
 		// Etwa ein Viertel der Abstände über 2 min sind schon lange Lesezeiten.
@@ -170,7 +167,7 @@ func MixFromStats(st calibrate.Stats) Mix {
 	}
 	// Suchen (12.12.2026, dein Verlauf): Search gilt für Seiten, die keine Ergebnisseite sind; die
 	// Folgesuchen kommen über Erneut hinzu und sind hier herausgerechnet.
-	if st.SuchenN >= minLinksTab && st.SuchenAnteil < 1 {
+	if st.SuchenN >= vorgaben.MinLinksTab && st.SuchenAnteil < 1 {
 		m.Treffer, m.Erneut = clamp(st.SucheTreffer, 0.1, 0.9), clamp(st.SucheErneut, 0, 0.6)
 		folge := (1 - m.Treffer) * m.Erneut
 		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), 0.02, 0.15)
@@ -683,7 +680,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		// Suche innerhalb der Seite (YouTube-Startseite meist, sonst gelegentlich).
 		if pu, err := url.Parse(page.URL); err == nil {
-			if y := s.rng.Float64(); (searchFirst(pu) && y < siteSearchStart) || y < siteSearchRate {
+			if y := s.rng.Float64(); (searchFirst(pu) && y < vorgaben.SiteSearchStart) || y < vorgaben.SiteSearchRate {
 				if s.siteSearch(ctx, page) {
 					continue
 				}
@@ -1017,7 +1014,7 @@ func (s *session) take(ctx context.Context, next string) bool {
 // gestoppt.
 func (s *session) settle(ctx context.Context, next string) bool {
 	d, ok := s.f.Wait(next, time.Now())
-	if !ok || d > maxTakeWait {
+	if !ok || d > vorgaben.MaxTakeWait {
 		return false
 	}
 	return d <= 0 || sleep(ctx, d+time.Duration(50+s.rng.IntN(600))*time.Millisecond, s.checkStop) == nil
@@ -1025,7 +1022,7 @@ func (s *session) settle(ctx context.Context, next string) bool {
 
 // readingSince: ab wann die Lesezeit der aktuellen Seite läuft. Dein Verlauf misst ab dem
 // Erscheinen der Seite, also samt Laden; sias zählte bis 12.12.2026 erst ab dem fertigen Einlesen
-// und war dadurch je Seite mehrere Sekunden zu langsam. Höchstens maxLoadCredit wird angerechnet:
+// und war dadurch je Seite mehrere Sekunden zu langsam. Höchstens vorgaben.MaxLoadCredit wird angerechnet:
 // Auf eine sehr langsame Seite wartet auch ein Mensch, bevor er liest.
 func (s *session) readingSince(now time.Time) time.Time {
 	t := s.arrived
@@ -1033,17 +1030,11 @@ func (s *session) readingSince(now time.Time) time.Time {
 	if t.IsZero() || t.After(now) {
 		return now
 	}
-	if now.Sub(t) > maxLoadCredit {
-		return now.Add(-maxLoadCredit)
+	if now.Sub(t) > vorgaben.MaxLoadCredit {
+		return now.Add(-vorgaben.MaxLoadCredit)
 	}
 	return t
 }
-
-const (
-	clickLag      = 1200 * time.Millisecond // vom Befehl bis zum Erscheinen der Seite (Hinscrollen, Klick)
-	maxTakeWait   = 6 * time.Second
-	maxLoadCredit = 8 * time.Second
-)
 
 // clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
 // Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
@@ -1054,7 +1045,7 @@ func (s *session) clickTo(next string) bool {
 		s.load(next, false)
 		return true
 	}
-	s.arrived = time.Now().Add(clickLag)
+	s.arrived = time.Now().Add(vorgaben.ClickLag)
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
 		if cr["loaded"] == false {
@@ -1234,16 +1225,16 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 			scale = 1
 		}
 		sec := a.Median * math.Exp(a.Sigma*s.rng.NormFloat64())
-		return time.Duration(min(max(sec, 1.5), 300) * scale * float64(time.Second))
+		return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
 	}
 	f := s.dwellFactor(pg)
 	typ, k := calibrate.TypSeite, 0.9
 	switch f {
-	case dwellSearch:
+	case vorgaben.DwellSearch:
 		typ, k = calibrate.TypSuche, 1
-	case dwellHome:
+	case vorgaben.DwellHome:
 		typ, k = calibrate.TypStart, 1
-	case dwellArticle:
+	case vorgaben.DwellArticle:
 		k = 1.1
 	}
 	l := s.o.Mix.Lesezeit[typ]
@@ -1255,8 +1246,7 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 		scale = 1
 	}
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
-	// Länger als 5 min liest niemand am Stück, das deckt pause ab (Startseite 10 min, 12.12.2026).
-	return time.Duration(min(max(sec, 1.5), 300) * scale * float64(time.Second))
+	return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
 }
 
 // view: page zeigt dasselbe Dokument wie die zuletzt gelesene Seite in diesem Tab, also nur eine
@@ -1301,12 +1291,7 @@ func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 }
 
 // Seitentypen (F-N2): Ergebnisseiten werden überflogen, Start- und Übersichtsseiten kurz
-// gemustert, Artikel, Threads und Buchseiten gelesen. Faktor auf die Verweildauer (Median 25 s).
-const (
-	dwellSearch  = 0.35 // Median ≈ 9 s
-	dwellHome    = 0.6  // Median ≈ 15 s
-	dwellArticle = 1.4  // Median ≈ 35 s
-)
+// gemustert, Artikel, Threads und Buchseiten gelesen (Faktoren: vorgaben.Dwell*).
 
 // dwellFactor schätzt den Seitentyp aus Adresse und Titel.
 func (s *session) dwellFactor(pg pageInfo) float64 {
@@ -1315,15 +1300,15 @@ func (s *session) dwellFactor(pg pageInfo) float64 {
 		return 1
 	}
 	if s.f != nil && s.f.IsSearchHost(u.Hostname()) {
-		return dwellSearch
+		return vorgaben.DwellSearch
 	}
 	path := strings.Trim(u.Path, "/")
 	if path == "" || path == "index.html" || path == "index.php" {
-		return dwellHome
+		return vorgaben.DwellHome
 	}
 	// Tiefe Pfade mit sprechendem Titel: Artikel, Thread, Buchseite.
 	if strings.Count(path, "/") >= 1 && len([]rune(pg.Title)) >= 30 {
-		return dwellArticle
+		return vorgaben.DwellArticle
 	}
 	return 1
 }
@@ -1429,7 +1414,7 @@ func (s *session) pickQueryOnce() string {
 	}
 	// Mehrsprachig nachsuchen (F-P9): Bleibt die Suche im selben Bereich, wechselt sie manchmal die
 	// Sprache – erst arabisch, dann dasselbe Thema auf Englisch –, wie mehrsprachige Menschen.
-	if i == prevArea && lang == prevLang && s.rng.Float64() < crossLang {
+	if i == prevArea && lang == prevLang && s.rng.Float64() < vorgaben.CrossLang {
 		if l := s.otherLang(langs, lang); l != "" {
 			s.trace("    nachsuchen auf %s statt %s", l, lang)
 			lang = l
@@ -1439,13 +1424,13 @@ func (s *session) pickQueryOnce() string {
 	// Mit Begriffs-Gedächtnis: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2, F-P4).
 	if d := s.queryStore(); d != nil {
 		now := time.Now()
-		if s.rng.Float64() < learnedQueryShare {
+		if s.rng.Float64() < vorgaben.LearnedQueryShare {
 			if q := d.PickQuery(s.rng, b.Name, lang, now); q != "" {
-				return discover.Vary(s.rng, q, lang, varyLearned, now)
+				return discover.Vary(s.rng, q, lang, vorgaben.VaryLearned, now)
 			}
 		}
 		if qs := b.Suchen[lang]; len(qs) > 0 {
-			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, varyFixed, now)
+			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, vorgaben.VaryFixed, now)
 		}
 		return ""
 	}
@@ -1455,9 +1440,6 @@ func (s *session) pickQueryOnce() string {
 	}
 	return qs[s.rng.IntN(len(qs))]
 }
-
-// crossLang: Anteil der Folgesuchen im selben Bereich, die in eine andere Sprache wechseln (F-P9).
-const crossLang = 0.3
 
 // otherLang wählt eine andere Sprache des Bereichs nach dem Sprachprofil der Persona; nur Sprachen
 // mit mindestens 10 % Anteil, sonst "".

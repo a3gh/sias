@@ -9,40 +9,34 @@ import (
 	"time"
 
 	"sias/internal/budget"
+	"sias/internal/vorgaben"
 )
 
 // Video (F-N6): Auf einer Seite mit einem großen Video (YouTube, Nachrichtenvideos) schaut die
 // Persona meist eine Weile zu: manche brechen nach Sekunden ab, andere sehen einen Teil oder
 // das ganze Video. Wiedergabe stumm (der Tab ist stummgeschaltet) und in niedriger Qualität;
 // das geschätzte Volumen geht ins Budget (7.1).
-const (
-	videoMinLen   = 20.0             // kürzere Clips (Vorschauen, Hintergrundvideos) zählen nicht
-	videoWatch    = 0.8              // Anteil der Videoseiten, auf denen geschaut wird
-	videoBounce   = 0.3              // davon: Abbruch nach kurzer Zeit
-	videoMax      = 25 * time.Minute // längstes Zuschauen am Stück
-	videoCheckMin = 20 * time.Second // Abstand der Zustandsabfragen
-	videoCheckMax = 45 * time.Second
-)
+// Anteile und Grenzen: vorgaben.Video*.
 
 // watchPlan: wie lange eine Persona ein Video der Länge length (Sekunden) ansieht, höchstens
 // left. 0: nicht schauen.
 func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration {
-	if length < videoMinLen || rng.Float64() >= videoWatch {
+	if length < vorgaben.VideoMinLen || rng.Float64() >= vorgaben.VideoWatch {
 		return 0
 	}
 	var sec float64
-	if rng.Float64() < videoBounce {
-		sec = 8 + rng.Float64()*50 // reingeschaut, weg
+	if rng.Float64() < vorgaben.VideoBounce {
+		sec = vorgaben.VideoKurzMin + rng.Float64()*vorgaben.VideoKurzSpanne // reingeschaut, weg
 	} else {
 		// Teil oder ganz: Anteil gleichverteilt zwischen 20 % und 100 %, ein Viertel bis zum Ende.
-		f := 0.2 + 0.8*rng.Float64()
-		if rng.Float64() < 0.25 {
+		f := vorgaben.VideoTeilMin + vorgaben.VideoTeilSpanne*rng.Float64()
+		if rng.Float64() < vorgaben.VideoGanz {
 			f = 1
 		}
 		sec = f * length
 	}
 	d := time.Duration(math.Min(sec, length) * float64(time.Second))
-	return min(d, videoMax, max(left, 0))
+	return min(d, vorgaben.VideoMax, max(left, 0))
 }
 
 // videoPage: Auf der Seite geht es um ein Video (Adresse eines Videos oder Videoportal).
@@ -106,7 +100,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	if length == 0 {
 		s.trace("    Video: Länge nicht geladen – übersprungen")
 	}
-	left := videoMax
+	left := vorgaben.VideoMax
 	if s.o.Duration > 0 {
 		left = s.o.Duration - time.Since(s.start)
 	}
@@ -119,7 +113,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	}
 	// Video auf einer Startseite (Aufmacher): nur kurz hineinsehen.
 	if u, err := url.Parse(page); err == nil && strings.Trim(u.Path, "/") == "" {
-		plan = min(plan, time.Duration(8+s.rng.IntN(50))*time.Second)
+		plan = min(plan, time.Duration(vorgaben.VideoKurzMin+s.rng.IntN(vorgaben.VideoKurzSpanne))*time.Second)
 	}
 	quality, rate := "large", float64(budget.Video480)
 	if s.o.LowVideo != nil && s.o.LowVideo() {
@@ -149,7 +143,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	end := time.Duration(float64(plan) * scale)
 	retried := false
 	for watched() < end {
-		step := videoCheckMin + time.Duration(s.rng.Int64N(int64(videoCheckMax-videoCheckMin)))
+		step := vorgaben.VideoCheckMin + time.Duration(s.rng.Int64N(int64(vorgaben.VideoCheckMax-vorgaben.VideoCheckMin)))
 		step = min(step, end-watched())
 		if err := sleep(ctx, step, s.checkStop); err != nil {
 			return true, err

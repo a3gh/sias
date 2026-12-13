@@ -681,6 +681,7 @@ internal/bridge/     Native Messaging ⇄ Unix-Socket ⇄ Daemon
 internal/drive/      Sitzung einer Persona (Einstieg, Suche, Link-Folgen, Scrollen, Verweilen)
 internal/daemon/     Dauerbetrieb (sias run)
 internal/schedule/   Zeitmodell aus der Kalibrierung
+internal/vorgaben/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
 internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)

@@ -10,6 +10,7 @@ import (
 	"sias/internal/calibrate"
 	"sias/internal/persona"
 	"sias/internal/safety"
+	"sias/internal/vorgaben"
 )
 
 func setup(t *testing.T) (*persona.Persona, *safety.Filter, *rand.Rand) {
@@ -124,9 +125,9 @@ func TestDwellFactor(t *testing.T) {
 		url, title string
 		want       float64
 	}{
-		{OmniboxURL(engine, "test"), "test - Suche", dwellSearch},
-		{"https://news.example/", "Nachrichten", dwellHome},
-		{"https://news.example/politik/2026/haushalt-beschlossen", "Bundestag beschließt den Haushalt für 2027", dwellArticle},
+		{OmniboxURL(engine, "test"), "test - Suche", vorgaben.DwellSearch},
+		{"https://news.example/", "Nachrichten", vorgaben.DwellHome},
+		{"https://news.example/politik/2026/haushalt-beschlossen", "Bundestag beschließt den Haushalt für 2027", vorgaben.DwellArticle},
 		{"https://news.example/politik", "Politik", 1},
 	}
 	for _, c := range cases {
@@ -306,7 +307,7 @@ func TestReadingSince(t *testing.T) {
 		t.Error("Wert gilt nur für eine Seite")
 	}
 	s.arrived = now.Add(-time.Minute)
-	if got := s.readingSince(now); now.Sub(got) != maxLoadCredit {
+	if got := s.readingSince(now); now.Sub(got) != vorgaben.MaxLoadCredit {
 		t.Errorf("zu viel angerechnet: %v", now.Sub(got))
 	}
 }

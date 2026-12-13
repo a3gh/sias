@@ -7,17 +7,14 @@ import (
 	"time"
 
 	"sias/internal/typing"
+	"sias/internal/vorgaben"
 )
 
 // Suche innerhalb von Seiten (F-N8, F-D1): Auf YouTube, Wikipedia, Fandom, Reddit, in Foren und
 // Bibliotheken sucht die Persona mit ihren Suchbegriffen im Suchfeld der Seite. Getippt wird
 // nur in ein reines GET-Suchformular desselben Hosts (die Erweiterung prüft das). Findet sich
 // kein Feld, nutzt sias für bekannte Seiten deren Such-Adresse – wie nach dem Absenden.
-const (
-	siteSearchRate  = 0.05 // Anteil der Aktionen nach dem Lesen einer Seite
-	siteSearchType  = 0.75 // Anteil, der im Suchfeld tippt (statt Such-Adresse direkt)
-	siteSearchStart = 0.6  // auf Startseiten mit Suchschwerpunkt (YouTube): Suche statt Klick
-)
+// Anteile: vorgaben.SiteSearch*.
 
 // siteSearchURL: Ergebnisseite der Suche nach q auf der Seite u, für bekannte Seiten; sonst "".
 func siteSearchURL(u *url.URL, q string) string {
@@ -68,7 +65,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	if err := s.f.Take(pg.URL, time.Now()); err != nil {
 		return false
 	}
-	if s.rng.Float64() < siteSearchType {
+	if s.rng.Float64() < vorgaben.SiteSearchType {
 		keys := typing.Plan(s.rng, q, typing.Default)
 		tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true, "site": true}, 120*time.Second)
 		s.arrived = time.Now()

@@ -21,12 +21,13 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
+	"sias/internal/vorgaben"
 )
 
 // Grenzen der Sitzungsdauer.
 const (
-	MinSession = 3 * time.Minute
-	MaxSession = 150 * time.Minute
+	MinSession = vorgaben.MinSession
+	MaxSession = vorgaben.MaxSession
 )
 
 // Model ist das Zeitmodell.
@@ -44,11 +45,10 @@ type Model struct {
 }
 
 // MinLaufzeit: Unter so vielen Stunden Laufzeit plant sias nach dem Wochenprofil.
-const MinLaufzeit = 20.0
+const MinLaufzeit = vorgaben.MinLaufzeit
 
-// glaett: Stunden Laufzeit, mit denen jede Stunde zur Gesamtrate hin gezogen wird (wenige
-// Beobachtungen einer Stunde schwanken stark).
-const glaett = 3.0
+// glaett: siehe vorgaben.Glaett.
+const glaett = vorgaben.Glaett
 
 type point struct{ p, v float64 }
 
@@ -125,7 +125,7 @@ func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
 		}
 	}
 	m.JeBetriebsstunde = true
-	m.Aktiv = clamp(st.InSitzungStd/lauf, 0.2, 1)
+	m.Aktiv = clamp(st.InSitzungStd/lauf, vorgaben.AktivMin, vorgaben.AktivMax)
 	m.Boost = math.Max(Boost, 1/m.Aktiv)
 }
 
@@ -148,8 +148,8 @@ func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time 
 	h := rng.ExpFloat64() / lam
 	d := time.Duration(h * float64(time.Hour))
 	d += time.Duration(rng.Int64N(int64(time.Second)))
-	if d < 20*time.Second {
-		d = 20*time.Second + time.Duration(rng.Int64N(int64(10*time.Second)))
+	if d < vorgaben.WeckMin {
+		d = vorgaben.WeckMin + time.Duration(rng.Int64N(int64(vorgaben.WeckSpanne)))
 	}
 	return now.Add(d)
 }
@@ -207,7 +207,7 @@ const (
 )
 
 // Boost: Faktor bei Aktivität ohne Laufzeitdaten (Wochenprofil); mit Laufzeit siehe Model.Boost.
-const Boost = 1.5
+const Boost = vorgaben.Boost
 
 // ModeFactor gewichtet die Rate je nach Modus und Nutzeraktivität.
 func (m Model) ModeFactor(mode string, userActive bool) float64 {

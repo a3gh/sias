@@ -9,6 +9,7 @@ import (
 	"sias/internal/bridge"
 	"sias/internal/persona"
 	"sias/internal/safety"
+	"sias/internal/vorgaben"
 )
 
 // Themen-Cluster pro Sitzung (Pflichtenheft 6): Eine Sitzung hat einen Hauptbereich, gezogen
@@ -16,10 +17,7 @@ import (
 // in einen anderen Bereich – eine Abschweifung nur vorübergehend, sonst wechselt mit etwas
 // Wahrscheinlichkeit das Thema der Sitzung. Hauptbereich, Ausflüge und Wechsel folgen alle den
 // Gewichten, so dass die Anteile über viele Sitzungen den Gewichten der Persona entsprechen.
-const (
-	topicStay   = 0.7  // Anteil der Einstiege/Suchen im aktuellen Bereich
-	topicSwitch = 0.25 // Anteil der Ausflüge, nach denen das Thema der Sitzung wechselt
-)
+// Anteile: vorgaben.TopicStay, vorgaben.TopicSwitch.
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
 	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1, qFixed: -1}
@@ -41,11 +39,11 @@ func (s *session) area(search bool) int {
 		}
 		return len(b.Seiten) > 0
 	}
-	if s.topic >= 0 && ok(s.p.Bereiche[s.topic]) && s.rng.Float64() < topicStay {
+	if s.topic >= 0 && ok(s.p.Bereiche[s.topic]) && s.rng.Float64() < vorgaben.TopicStay {
 		return s.topic
 	}
 	i := s.weighted(ok)
-	if i >= 0 && i != s.topic && s.p.Bereiche[i].Art != "abschweifung" && s.rng.Float64() < topicSwitch {
+	if i >= 0 && i != s.topic && s.p.Bereiche[i].Art != "abschweifung" && s.rng.Float64() < vorgaben.TopicSwitch {
 		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Bereiche[i].Name)
 		s.topic = i
 	}
@@ -139,7 +137,7 @@ func (s *session) areaName(i int) string {
 }
 
 // wantPage entscheidet nach dem Lesen, ob auf die nächste Seite geblättert wird, und liefert
-// deren Adresse oder "". Ein Lauf beginnt mit pageStart (Ergebnisseiten: pageStartSearch, dann
+// deren Adresse oder "". Ein Lauf beginnt mit vorgaben.PageStart (Ergebnisseiten: vorgaben.PageStartSearch, dann
 // nur eine Seite) und dauert runLength Seiten.
 func (s *session) wantPage(pg pageInfo) string {
 	next := nextPage(pg)
@@ -162,12 +160,12 @@ func (s *session) wantPage(pg pageInfo) string {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
 	if onSearch {
-		if s.rng.Float64() < pageStartSearch {
+		if s.rng.Float64() < vorgaben.PageStartSearch {
 			return next
 		}
 		return ""
 	}
-	if s.rng.Float64() < pageStart {
+	if s.rng.Float64() < vorgaben.PageStart {
 		s.paging = runLength(s.rng, s.pageMean()) - 1
 		s.pageRun = true
 		return next
@@ -179,7 +177,7 @@ func (s *session) pageMean() float64 {
 	if m := s.p.Entdeckung.Blaettern; m >= 1 {
 		return m
 	}
-	return pageMean
+	return vorgaben.PageMean
 }
 
 // turnPage blättert um (Klick auf den sichtbaren Link). Blättern zählt nicht gegen max_tiefe.
