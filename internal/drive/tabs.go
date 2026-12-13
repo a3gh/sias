@@ -50,7 +50,10 @@ func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
 	}
 	// Strg+Klick auf den Link (wie openNewTab, aber ohne Wechsel): Der alte Weg (leerer Tab, dann
 	// tabs.update) trug in der History die Kennung „von einer Erweiterung“ und keinen Opener.
-	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": next, "create": false}, 20*time.Second)
+	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": next, "create": s.swallows(pg.URL)}, 20*time.Second)
+	if err == nil && r["tabId"] == nil {
+		s.swallowed(pg.URL)
+	}
 	if err != nil || r["tabId"] == nil {
 		s.trace("    Hintergrund-Tab nicht geöffnet: %v", err)
 		return false
@@ -136,7 +139,13 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	if s.srv == nil || !s.started {
 		return false, false
 	}
-	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": !link}, 20*time.Second)
+	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": !link || s.swallows(s.cur)}, 20*time.Second)
+	if err == nil && r["tabId"] == nil && link && !s.swallows(s.cur) {
+		// Die Seite hat den Klick verschluckt (Spiele, Web-Apps): mit einem unsichtbaren Link, den
+		// sie nicht sieht, noch einmal – der Opener bleibt.
+		s.swallowed(s.cur)
+		r, err = s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": true}, 20*time.Second)
+	}
 	if err != nil || r["tabId"] == nil {
 		s.trace("    neuer Tab nicht geöffnet: %v", err)
 		return false, false
@@ -159,6 +168,21 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	}
 	s.newTabs++
 	return true, true
+}
+
+// swallows: Auf dieser Website gingen in der Sitzung schon Klicks ins Leere.
+func (s *session) swallows(page string) bool { return s.swallow[calibrate.Site(page)] }
+
+// swallowed merkt sich, dass die Website von page Klicks auf Links verschluckt. Jeder weitere Klick
+// kostete dort bis zu 10 s (Test 12.12.2026: drei Klicks auf einer Spielewebsite).
+func (s *session) swallowed(page string) {
+	if s.swallow == nil {
+		s.swallow = map[string]bool{}
+	}
+	if h := calibrate.Site(page); h != "" && !s.swallow[h] {
+		s.swallow[h] = true
+		s.trace("    Website verschluckt Klicks – ab jetzt direkt")
+	}
 }
 
 // canBack: Im aktuellen Tab gibt es eine Seite, zu der „zurück“ führt. Ein frischer Tab hat keine –

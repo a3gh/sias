@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ type ruf struct {
 	cmd, ziel string
 	tab       int
 	fresh     bool // ohne Herkunft
+	create    bool // clickNew mit unsichtbarem Link
 	t         time.Time
 }
 
@@ -62,6 +64,7 @@ func (x *ext) serve() {
 		tab, _ := m["tabId"].(float64)
 		c.tab = int(tab)
 		c.fresh, _ = m["fresh"].(bool)
+		c.create, _ = m["create"].(bool)
 		x.mu.Lock()
 		x.log = append(x.log, c)
 		x.mu.Unlock()
@@ -219,14 +222,18 @@ func TestWechselScheitert(t *testing.T) {
 	}
 }
 
-// Öffnet sich gar kein neuer Tab, folgt sias dem Link im selben Tab.
+// Öffnet sich gar kein neuer Tab, auch nicht über den unsichtbaren Link, folgt sias dem Link im
+// selben Tab – direkt, denn die Website verschluckt offenbar Klicks.
 func TestKeinNeuerTab(t *testing.T) {
 	s, x := testSession(t, seiteA, Options{Mix: Mix{NeuerTabGleich: 1}}, nil)
 	pg, _ := s.readPage()
+	s.cur = pg.URL
 	s.bg = []bgTab{{id: float64(8)}, {id: float64(9)}}
 	s.follow(context.Background(), pg)
-	if n := x.aufrufe(); len(n) != 2 || n[0].cmd != "clickNew" || n[1].cmd != "click" || n[0].ziel != n[1].ziel {
-		t.Errorf("Aufrufe %v, erwartet clickNew, dann click auf denselben Link", n)
+	n := x.aufrufe()
+	if len(n) != 3 || n[0].cmd != "clickNew" || n[0].create || n[1].cmd != "clickNew" || !n[1].create ||
+		n[2].cmd != "navigate" || n[2].fresh || n[0].ziel != n[2].ziel || n[1].ziel != n[2].ziel {
+		t.Errorf("Aufrufe %v, erwartet clickNew, clickNew mit unsichtbarem Link, dann Aufruf desselben Links", n)
 	}
 }
 
@@ -354,5 +361,59 @@ func TestZeitBeiAbbruch(t *testing.T) {
 	}
 	if len(zs) != 1 || zs[0].Abbruch != stopp.Error() || zs[0].Gesamt < time.Second {
 		t.Errorf("Zeiten: %+v", zs)
+	}
+}
+
+// Nach einer Suche ohne Treffer kommt der nächste Einstieg nie in einem neuen Tab: Die Ergebnisseite
+// stünde sonst als Herkunft in der History, wie bei einem geöffneten Treffer.
+func TestNachSucheKeinNeuerTab(t *testing.T) {
+	s, x := testSession(t, "https://duckduckgo.com/?q=test", Options{Steps: 1}, nil)
+	s.o.Mix.NeuerTabEinstieg = 1
+	s.onResults = true
+	for i := 0; i < 5; i++ {
+		s.entry()
+	}
+	for _, c := range x.aufrufe() {
+		if c.cmd == "clickNew" || !c.fresh {
+			t.Errorf("Einstieg nach Suche: %+v", c)
+		}
+	}
+	if len(x.aufrufe()) == 0 {
+		t.Error("kein Einstieg")
+	}
+}
+
+// Verschluckt eine Website Klicks, versucht sias es dort gleich mit dem unsichtbaren Link bzw. ruft
+// direkt auf, statt jedes Mal bis zu 10 s zu warten.
+func TestKlickVerschluckt(t *testing.T) {
+	s, x := testSession(t, seiteB, Options{Steps: 1}, func(x *ext, c ruf) map[string]any {
+		switch {
+		case c.cmd == "clickNew" && c.create:
+			return map[string]any{"tabId": float64(7)}
+		case c.cmd == "click":
+			return map[string]any{"clicked": true, "navigated": false}
+		}
+		return nil
+	})
+	s.cur = seiteB
+	if ok, _ := s.openNewTab(seiteB+"/eins", true); !ok {
+		t.Fatal("neuer Tab nicht geöffnet")
+	}
+	var cmds []string
+	for _, c := range x.aufrufe() {
+		cmds = append(cmds, fmt.Sprintf("%s/%v", c.cmd, c.create))
+	}
+	if strings.Join(cmds, " ") != "clickNew/false clickNew/true" {
+		t.Errorf("Aufrufe %v", cmds)
+	}
+	s.clickTo(seiteB + "/zwei")
+	if a := x.aufrufe(); len(a) != 3 || a[2].cmd != "navigate" || a[2].fresh {
+		t.Errorf("nach verschlucktem Klick: %+v", a[2:])
+	}
+	if ok, _ := s.openNewTab(seiteB+"/drei", true); !ok {
+		t.Fatal("neuer Tab nicht geöffnet")
+	}
+	if a := x.aufrufe(); len(a) != 4 || !a[3].create {
+		t.Errorf("dritter Aufruf: %+v", a[3:])
 	}
 }

@@ -426,7 +426,10 @@ und Suchen öffnen einen neuen Tab im Verhältnis „andere Seite im neuen Tab�
 (bei dir 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab soll ein Einstieg ohne
 Herkunft in der History stehen. Bis Build 37 stand dort die vorige Seite als Herkunft, weil der Aufruf
 ihren Referrer trug: Einstiege zählten als Link auf eine andere Website im selben Tab und nach einer
-Suche als geöffneter Treffer. Seit Build 38 gehen sie ohne Referrer hinaus. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
+Suche als geöffneter Treffer. Seit Build 38 gehen sie ohne Referrer hinaus. Direkt nach einer
+Ergebnisseite öffnet ein Einstieg nie einen neuen Tab: Sie stünde dort als Herkunft und zählte als
+Treffer. Verschluckt eine Website einen Klick (Spiele, Web-Apps), nimmt sias dort für den Rest der
+Sitzung gleich den unsichtbaren Link bzw. ruft direkt auf; vorher kostete jeder Klick bis zu 10 s. Unter 50 Links je Fall gelten Vorgaben (60 %, 25 %, 25 %).
 
 Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen auf einen
 unsichtbaren Link): nur so trägt Brave den Opener ein. `target=_blank`, `window.open` oder

@@ -219,6 +219,9 @@ type session struct {
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
+	cur          string          // Adresse der zuletzt gelesenen Seite
+	swallow      map[string]bool // Websites, die Klicks verschlucken (Spiele, Web-Apps)
+	onResults    bool            // die zuletzt gelesene Seite ist eine Ergebnisseite
 	readEnd      time.Time       // Ende des Lesens der vorigen Seite (Zeit.Weg)
 	moved        bool            // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
 	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
@@ -661,6 +664,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		if s.moved {
 			continue // die Links von page gehören zum verschwundenen Tab
 		}
+		s.onResults, s.cur = s.resultPage(page.URL), page.URL
 
 		if next := s.wantPage(page); next != "" && s.turnPage(ctx, next) {
 			continue
@@ -865,7 +869,10 @@ func (s *session) navigate(target string) bool {
 // History (fresh), im neuen Tab als Link von einer anderen Seite – NeuerTabEinstieg hält beide im
 // Verhältnis wie bei dir (getippte Aufrufe kann eine Erweiterung nicht erzeugen).
 func (s *session) navigateNew(target string) bool {
-	newTab := s.started && s.rng.Float64() < s.o.Mix.NeuerTabEinstieg
+	// Von einer Ergebnisseite aus nicht: Im neuen Tab stünde sie als Herkunft in der History, als
+	// wäre ein Treffer geöffnet worden (Test 12.12.2026). Bei dir kommt nach einer Suche ohne
+	// Treffer ein getippter Aufruf, und der hat keine Herkunft.
+	newTab := s.started && !s.onResults && s.rng.Float64() < s.o.Mix.NeuerTabEinstieg
 	if s.avoided(target) || s.f.CheckURL(target) != nil {
 		return s.navigate(target) // meldet den Grund
 	}
@@ -1028,6 +1035,11 @@ const (
 // Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
 // auf derselben Seite hängen. false: Laden abgebrochen, wieder auf der alten Seite.
 func (s *session) clickTo(next string) bool {
+	if s.swallows(s.cur) {
+		// Kein Klick, der wieder ins Leere ginge; der Aufruf trägt die Seite als Herkunft wie ein Link.
+		s.load(next, false)
+		return true
+	}
 	s.arrived = time.Now().Add(clickLag)
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
@@ -1042,6 +1054,7 @@ func (s *session) clickTo(next string) bool {
 	}
 	if err == nil && cr["clicked"] == true {
 		s.trace("    Klick ohne Seitenwechsel – direkt aufgerufen")
+		s.swallowed(s.cur)
 	}
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": next}, 45*time.Second)
 	return true
