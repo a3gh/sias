@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"sias/internal/safety"
+	"sias/internal/vorgaben"
 )
 
 // Captchas (Pflichtenheft 7.4, Abnahme 10.7). sias löst nie ein Captcha. Auf einer gewöhnlichen
@@ -96,7 +97,7 @@ func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
 		return pageInfo{}, false
 	}
 	for i := 0; i < 3; i++ {
-		if err := sleep(ctx, time.Duration(3500+s.rng.IntN(1000))*time.Millisecond, s.checkStop); err != nil {
+		if err := sleep(ctx, time.Duration(vorgaben.CaptchaWarteMs+s.rng.IntN(vorgaben.CaptchaWarteSpanneMs))*time.Millisecond, s.checkStop); err != nil {
 			return pageInfo{}, false
 		}
 		p, err := s.readPage()

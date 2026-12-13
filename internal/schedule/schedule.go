@@ -147,7 +147,7 @@ func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time 
 	}
 	h := rng.ExpFloat64() / lam
 	d := time.Duration(h * float64(time.Hour))
-	d += time.Duration(rng.Int64N(int64(time.Second)))
+	d += time.Duration(rng.Int64N(int64(vorgaben.WeckRauschen)))
 	if d < vorgaben.WeckMin {
 		d = vorgaben.WeckMin + time.Duration(rng.Int64N(int64(vorgaben.WeckSpanne)))
 	}
@@ -188,7 +188,7 @@ func (m Model) Duration(rng *rand.Rand) time.Duration {
 		}
 	}
 	d := time.Duration(min * float64(time.Minute))
-	d += time.Duration(rng.Int64N(int64(30 * time.Second)))
+	d += time.Duration(rng.Int64N(int64(vorgaben.DauerRauschen)))
 	return max(MinSession, min2(d, MaxSession))
 }
 

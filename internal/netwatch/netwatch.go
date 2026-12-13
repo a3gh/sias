@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"sias/internal/vorgaben"
 )
 
 // DefaultRoute liefert Schnittstelle und Gateway der Standardroute aus /proc/net/route.
@@ -158,7 +160,7 @@ func StartWatch(ctx context.Context, gw string, rng *rand.Rand) *Watch {
 	go func() {
 		high := 0
 		for {
-			d := time.Duration(20000+rng.IntN(20000)) * time.Millisecond
+			d := time.Duration(vorgaben.NetzPruefMs+rng.IntN(vorgaben.NetzPruefSpanneMs)) * time.Millisecond
 			select {
 			case <-ctx.Done():
 				return

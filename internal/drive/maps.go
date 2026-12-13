@@ -56,7 +56,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 	if !s.navigateNew(target) {
 		return false
 	}
-	if err := sleep(ctx, time.Duration(2500+s.rng.IntN(2500))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(vorgaben.MapsLadenMs+s.rng.IntN(vorgaben.MapsLadenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
 		return true // gestoppt: nichts mehr aufrufen, die Hauptschleife endet
 	}
 	if pg, err := s.page(); err == nil {

@@ -12,9 +12,9 @@
 //     drive.GameBytes) sowie Messwerte über fremde Seiten (Maps: 1,2 Ansichten je Bewegung).
 //   - Werte nur für Testsitzungen (Options.TabTest, Options.MapsTest).
 //   - Rechenverfahren wie die Glättung über Nachbarstunden in schedule.
-//   - Noch nicht gesammelt: kleine Wartezeiten zwischen einzelnen Handgriffen (Scroll-, Tipp- und
-//     Ladepausen in drive, typing, captcha, seedcheck) und Wartezeiten bei Fehlern (daemon,
-//     netwatch).
+//   - Feste Wartezeiten auf Programme (Brave schreibt Dateien, Fenster erscheinen, eine Seite lädt
+//     nach dem Abschicken langsam, Abfrage-Schleifen). Zufällige Wartezeiten, die wie ein Mensch
+//     wirken sollen, stehen dagegen hier.
 //
 // Messwerte in Kommentaren stammen vom Rechner des Entwicklers (Datum dabei); sie begründen die
 // Vorgabe, gelten aber nicht allgemein.
@@ -54,6 +54,10 @@ const (
 	// WeckMin+WeckSpanne, gleichverteilt).
 	WeckMin    = 20 * time.Second
 	WeckSpanne = 10 * time.Second
+	// WeckRauschen, DauerRauschen: zufälliger Zuschlag auf Weckzeit und Sitzungsdauer
+	// (gleichverteilt bis zu diesem Wert), damit nichts auf glatten Zeiten liegt.
+	WeckRauschen  = time.Second
+	DauerRauschen = 30 * time.Second
 )
 
 // Dienst (daemon).
@@ -65,6 +69,14 @@ const (
 	// AdultMax: Personas mit höherem Erwachsenen-Anteil bleiben aus der Mischung, solange der
 	// Safety-Filter v1 Erwachseneninhalte für alle sperrt (Positivliste F-X1a fehlt).
 	AdultMax = 0.1
+	// Nach FehlerFolge gescheiterten Sitzungen in Folge ruht der Dienst FehlerPauseMin bis
+	// FehlerPauseMin+FehlerPauseSpanne Minuten (7.4: Fehler führen zu Pause, nie zu Dauerschleifen).
+	FehlerFolge       = 3
+	FehlerPauseMin    = 20
+	FehlerPauseSpanne = 40
+	// Netzwächter: Abstand der Latenzmessungen in ms (NetzPruefMs bis …+NetzPruefSpanneMs).
+	NetzPruefMs       = 20000
+	NetzPruefSpanneMs = 20000
 )
 
 // Datenvolumen (budget): Standardgrenzen (Vorschlag aus 7.1), in MB.
@@ -160,6 +172,66 @@ const (
 	PatienceHi = 35 * time.Second
 )
 
+// Handgriffe (drive): zufällige Wartezeiten in ms, jeweils Basis + gleichverteilt [0, Spanne).
+const (
+	// Scrollen: Abstand der Schritte (die Erweiterung zieht zwischen min und max); auf
+	// Spielseiten etwas ruhiger.
+	ScrollMinDelayMs      = 600
+	ScrollMaxDelayMs      = 2500
+	ScrollSpielMinDelayMs = 800
+	// Lesen: ein Schritt je ScrollAlleSek Sekunden Restzeit, höchstens ScrollMaxMin+[0,
+	// ScrollMaxSpanne) Schritte; unter ScrollAb Restzeit gar nicht (schneller Weiterklick).
+	ScrollAlleSek   = 3
+	ScrollMaxMin    = 2
+	ScrollMaxSpanne = 6
+	ScrollAb        = 800 * time.Millisecond
+	// Nach einem Video kurz darunter scrollen (Kommentare, Empfehlungen).
+	ScrollVideoMin    = 1
+	ScrollVideoSpanne = 3
+	// Reaktion, nachdem eine Seite erschienen ist.
+	ReaktionMs       = 50
+	ReaktionSpanneMs = 600
+	// Innehalten vor einer Fehlerseite, bevor die Persona neu einsteigt.
+	InnehaltenMs       = 2000
+	InnehaltenSpanneMs = 4000
+	// Nachsehen, ob eine Seite ein Spiel ist (zweimal).
+	SpielNachsehenMs       = 2000
+	SpielNachsehenSpanneMs = 1500
+	// Warten, ob sich eine Captcha-Prüfung von selbst erledigt (bis zu dreimal).
+	CaptchaWarteMs       = 3500
+	CaptchaWarteSpanneMs = 1000
+	// Google Maps laden lassen, bevor die Karte bewegt wird.
+	MapsLadenMs       = 2500
+	MapsLadenSpanneMs = 2500
+	// Startseiten-Prüfung (sias drive -startseiten -testinstanz): Seite laden lassen.
+	PruefLadenMs       = 2500
+	PruefLadenSpanneMs = 2000
+)
+
+// Tippen (typing): Abstände zwischen Tasten log-normal um TippMedianMs mit Streuung TippSigma,
+// begrenzt auf TippMinMs bis TippMaxMs; Faktoren für die erste Taste, den Wortanfang, nach einem
+// Fehler und beim Löschen.
+const (
+	TippMedianMs   = 170.0 // geübter Zehn-Finger-Tipper
+	TippSigma      = 0.45
+	TippMinMs      = 35.0
+	TippMaxMs      = 4000.0
+	TippErsteTaste = 2.5
+	TippWortanfang = 1.4
+	TippNachFehler = 1.2
+	TippLoeschen   = 0.7
+	// Denkpause an einer Wortgrenze: Anteil und Länge.
+	TippDenkpause    = 0.12
+	TippDenkMs       = 400
+	TippDenkSpanneMs = 1500
+	// Tippfehler je Buchstabe; danach bis zu TippWeiterMax weitere Zeichen, bis der Fehler
+	// auffällt, dann Bemerken und Löschen.
+	TippFehler           = 0.035
+	TippWeiterMax        = 2
+	TippBemerkenMs       = 250
+	TippBemerkenSpanneMs = 500
+)
+
 // Tabs (drive). Höchstens MaxBgTabs zusätzliche Tabs (7.2: RAM).
 const (
 	MaxBgTabs  = 2
@@ -199,9 +271,12 @@ const (
 	ThemaGewicht        = 4.0
 	ThemaGewichtSitzung = 12.0
 	// Wachsende Suchbegriffe (F-D2).
-	LearnedQueryShare    = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
-	VaryLearned          = 0.25 // gelernte Begriffe manchmal abwandeln
-	VaryFixed            = 0.15 // feste Begriffe seltener
+	LearnedQueryShare = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
+	VaryLearned       = 0.25 // gelernte Begriffe manchmal abwandeln
+	VaryFixed         = 0.15 // feste Begriffe seltener
+	// Art der Abwandlung (discover.Vary): Zusatzwort, sonst Jahreszahl, sonst letztes Wort weg.
+	VaryZusatz           = 0.55
+	VaryJahr             = 0.2
 	MaxRelatedPerPage    = 8
 	MaxCandidatesPerPage = 20
 	// Suche auf Websites.

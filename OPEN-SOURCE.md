@@ -279,9 +279,10 @@ Nötig:
 - Konstanten mit Verhaltenswirkung (Wahrscheinlichkeiten, Verteilungen) an einer Stelle sammeln, damit
   sie später je Installation gezogen werden können. **Erledigt 13.12.2026:** `internal/vorgaben`
   (Anwesenheit, Planung, Dienst, Volumen, Auswertung, Lese- und Pausenverteilungen, plausible
-  Bereiche der Kalibrierung, Tabs, Linkgewichte, Suchen, Blättern, Videos, Karten, Spiele). Noch
-  verstreut: kleine Wartezeiten zwischen Handgriffen (Scrollen, Tippen, Laden) und Pausen nach
-  Fehlern; die Paketbeschreibung nennt sie und was bewusst nicht dazugehört.
+  Bereiche der Kalibrierung, Tabs, Linkgewichte, Suchen, Blättern, Videos, Karten, Spiele). Seit dem
+  Nachtrag auch die zufälligen Wartezeiten (Scrollen, Tippen, Innehalten, Laden) und die Pausen nach
+  Fehlern. Bewusst im Code bleiben feste Wartezeiten auf Programme; die Paketbeschreibung nennt, was
+  nicht dazugehört.
 - Persönliche Messwerte und Datumsangaben in der Doku als solche kennzeichnen.
 
 ### 9.2 Nach der Testphase (der eigentliche Umbau)

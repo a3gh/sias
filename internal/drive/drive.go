@@ -629,7 +629,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		} else if watched {
 			z.Art = "video"
 			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1 + s.rng.IntN(3), "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": vorgaben.ScrollVideoMin + s.rng.IntN(vorgaben.ScrollVideoSpanne), "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
 		} else {
 			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
 			d := s.readTime(page, view)
@@ -638,10 +638,10 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				z.Art = "ansicht"
 			}
 			// Ist die Zeit schon fast um, scrollt die Persona gar nicht (schneller Weiterklick).
-			if rest := d - time.Since(t0) - time.Second; rest > 800*time.Millisecond {
-				steps := min(max(int(rest.Seconds()/3), 1), 2+s.rng.IntN(6))
+			if rest := d - time.Since(t0) - time.Second; rest > vorgaben.ScrollAb {
+				steps := min(max(int(rest.Seconds()/vorgaben.ScrollAlleSek), 1), vorgaben.ScrollMaxMin+s.rng.IntN(vorgaben.ScrollMaxSpanne))
 				mark = time.Now()
-				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": 600, "maxDelay": 2500}, 60*time.Second)
+				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
 				z.Scrollen = time.Since(mark)
 			}
 			// Bis zum nächsten Klick vergeht noch gut eine Sekunde (pageClick, neuer Tab).
@@ -789,7 +789,7 @@ func (s *session) page() (pageInfo, error) {
 	// Spielflächen (F-N7) ändern beim Laden ihre Größe: einmal erkannt, gilt die Seite als Spiel.
 	game := pi.Game
 	for i := 0; i < 2; i++ {
-		time.Sleep(time.Duration(2000+s.rng.IntN(1500)) * time.Millisecond)
+		time.Sleep(time.Duration(vorgaben.SpielNachsehenMs+s.rng.IntN(vorgaben.SpielNachsehenSpanneMs)) * time.Millisecond)
 		p2, err := s.readPage()
 		if err != nil {
 			break
@@ -912,7 +912,7 @@ func (s *session) load(target string, fresh bool) {
 // recover: kurz innehalten (wie ein Mensch vor einer Fehlerseite), dann neu einsteigen. Die
 // Pause verhindert, dass wiederholte Fehler zu schnellen Folgeaufrufen führen.
 func (s *session) recover(ctx context.Context) error {
-	if err := sleep(ctx, time.Duration(2000+s.rng.IntN(4000))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(vorgaben.InnehaltenMs+s.rng.IntN(vorgaben.InnehaltenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
 		return err
 	}
 	s.entry()
@@ -1016,7 +1016,7 @@ func (s *session) settle(ctx context.Context, next string) bool {
 	if !ok || d > vorgaben.MaxTakeWait {
 		return false
 	}
-	return d <= 0 || sleep(ctx, d+time.Duration(50+s.rng.IntN(600))*time.Millisecond, s.checkStop) == nil
+	return d <= 0 || sleep(ctx, d+time.Duration(vorgaben.ReaktionMs+s.rng.IntN(vorgaben.ReaktionSpanneMs))*time.Millisecond, s.checkStop) == nil
 }
 
 // readingSince: ab wann die Lesezeit der aktuellen Seite läuft. Dein Verlauf misst ab dem

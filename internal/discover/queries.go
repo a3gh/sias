@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"sias/internal/safety"
+	"sias/internal/vorgaben"
 )
 
 // Wachsende Suchbegriffe (Pflichtenheft F-D2). Feste Suchlisten wiederholen sich über Wochen und
@@ -242,12 +243,12 @@ func Vary(rng *rand.Rand, q, lang string, rate float64, now time.Time) string {
 	}
 	words := strings.Fields(q)
 	switch x := rng.Float64(); {
-	case x < 0.55 && len(zusaetze[lang]) > 0:
+	case x < vorgaben.VaryZusatz && len(zusaetze[lang]) > 0:
 		z := zusaetze[lang][rng.IntN(len(zusaetze[lang]))]
 		if !strings.Contains(q, z) && len(words) < maxWoerter {
 			return q + " " + z
 		}
-	case x < 0.75 && lang != "ar":
+	case x < vorgaben.VaryZusatz+vorgaben.VaryJahr && lang != "ar":
 		y := now.Format("2006")
 		if !strings.Contains(q, y) {
 			return q + " " + y

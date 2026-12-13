@@ -561,9 +561,9 @@ func Run(ctx context.Context, c Config) error {
 		default:
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)
-			if fails >= 3 {
+			if fails >= vorgaben.FehlerFolge {
 				// Fehler führen zu Pause, nie zu Dauerschleifen (7.4).
-				back := time.Duration(20+rng.IntN(40)) * time.Minute
+				back := time.Duration(vorgaben.FehlerPauseMin+rng.IntN(vorgaben.FehlerPauseSpanne)) * time.Minute
 				logf("%d Fehlschläge in Folge — Pause %s", fails, back.Round(time.Minute))
 				if err := waitUntil(ctx, time.Now().Add(back)); err != nil {
 					return nil

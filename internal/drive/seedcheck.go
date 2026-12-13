@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sias/internal/bridge"
+	"sias/internal/vorgaben"
 )
 
 // Startseiten-Prüfung (nur Test-Instanz): ruft jede Startseite der Persona einmal auf und meldet,
@@ -66,7 +67,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	if s.o.OnPage != nil {
 		s.o.OnPage()
 	}
-	_ = sleep(ctx, time.Duration(2500+s.rng.IntN(2000))*time.Millisecond, s.checkStop)
+	_ = sleep(ctx, time.Duration(vorgaben.PruefLadenMs+s.rng.IntN(vorgaben.PruefLadenSpanneMs))*time.Millisecond, s.checkStop)
 	pg, err := s.page()
 	consented := ""
 	// Einwilligungsseite wie im Betrieb beantworten (7.4), dann neu lesen.

@@ -10,6 +10,8 @@ import (
 	"math/rand/v2"
 	"strings"
 	"unicode"
+
+	"sias/internal/vorgaben"
 )
 
 // Backspace ist die Rücktaste im Plan.
@@ -29,43 +31,43 @@ type Options struct {
 }
 
 // Default entspricht einem geübten Zehn-Finger-Tipper mit gelegentlichen Fehlern.
-var Default = Options{MedianMs: 170, TypoRate: 0.035, ThinkRate: 0.12}
+var Default = Options{MedianMs: vorgaben.TippMedianMs, TypoRate: vorgaben.TippFehler, ThinkRate: vorgaben.TippDenkpause}
 
 // Plan erzeugt die Tastenfolge für text. Das Ergebnis ergibt nach dem Abspielen genau text.
 func Plan(rng *rand.Rand, text string, o Options) []Key {
 	var out []Key
 	gap := func(scale float64) int {
-		ms := math.Exp(math.Log(o.MedianMs)+0.45*rng.NormFloat64()) * scale
-		return int(math.Max(35, math.Min(ms, 4000)))
+		ms := math.Exp(math.Log(o.MedianMs)+vorgaben.TippSigma*rng.NormFloat64()) * scale
+		return int(math.Max(vorgaben.TippMinMs, math.Min(ms, vorgaben.TippMaxMs)))
 	}
 	runes := []rune(text)
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
 		d := gap(1)
 		if i == 0 {
-			d = gap(2.5)
+			d = gap(vorgaben.TippErsteTaste)
 		} else if runes[i-1] == ' ' {
-			d = gap(1.4)
+			d = gap(vorgaben.TippWortanfang)
 			if rng.Float64() < o.ThinkRate {
-				d += 400 + rng.IntN(1500)
+				d += vorgaben.TippDenkMs + rng.IntN(vorgaben.TippDenkSpanneMs)
 			}
 		}
 		if n, ok := neighbor(rng, r); ok && rng.Float64() < o.TypoRate {
 			// Falsches Zeichen, dann 0–2 weitere richtige Zeichen, bis der Fehler auffällt.
 			out = append(out, Key{string(n), d})
-			extra := rng.IntN(3)
+			extra := rng.IntN(vorgaben.TippWeiterMax + 1)
 			if i+extra >= len(runes) {
 				extra = len(runes) - 1 - i
 			}
 			for j := 1; j <= extra; j++ {
 				out = append(out, Key{string(runes[i+j]), gap(1)})
 			}
-			pause := 250 + rng.IntN(500) // Bemerken
+			pause := vorgaben.TippBemerkenMs + rng.IntN(vorgaben.TippBemerkenSpanneMs) // Bemerken
 			for j := 0; j <= extra; j++ {
 				out = append(out, Key{Backspace, pause})
-				pause = gap(0.7)
+				pause = gap(vorgaben.TippLoeschen)
 			}
-			d = gap(1.2)
+			d = gap(vorgaben.TippNachFehler)
 		}
 		out = append(out, Key{string(r), d})
 	}
