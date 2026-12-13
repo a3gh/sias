@@ -315,12 +315,44 @@ func TestEinstiegOhneHerkunft(t *testing.T) {
 // Jede gelesene Seite meldet ihre Zeiten.
 func TestZeitJeSeite(t *testing.T) {
 	var zs []Zeit
-	s, _ := testSession(t, seiteA, Options{Steps: 1, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
+	s, _ := testSession(t, seiteA, Options{Steps: 2, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
 	s.o.Mix = DefaultMix
 	if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
 		t.Fatal(err)
 	}
-	if len(zs) != 1 || zs[0].Art != "lesen" || zs[0].Plan <= 0 || zs[0].Gesamt <= 0 || zs[0].Laden != -1 {
+	if len(zs) != 2 || zs[0].Art != "lesen" || zs[0].Plan <= 0 || zs[0].Gesamt <= 0 || zs[0].Laden != -1 || zs[0].Weg != 0 {
+		t.Fatalf("Zeiten: %+v", zs)
+	}
+	if zs[1].Laden < 0 {
+		t.Errorf("zweite Seite ohne Ladezeit: %+v", zs[1])
+	}
+	b, _ := json.Marshal(zs[1])
+	var z Zeit
+	if err := json.Unmarshal(b, &z); err != nil || z.Art != zs[1].Art || z.Gesamt.Round(100*time.Millisecond) != zs[1].Gesamt.Round(100*time.Millisecond) {
+		t.Errorf("JSON hin und zurück: %s → %+v (%v)", b, z, err)
+	}
+}
+
+// Wird die Sitzung beim Lesen gestoppt, meldet die Seite ihre Zeit mit Grund.
+func TestZeitBeiAbbruch(t *testing.T) {
+	var zs []Zeit
+	stopp := errors.New("Nutzer nicht mehr aktiv")
+	s, _ := testSession(t, seiteA, Options{Steps: 3, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
+	s.o.Mix = DefaultMix
+	s.o.DwellScale = 1
+	n := 0
+	s.o.Stop = func() error { // erst beim Lesen stoppen (Prüfung alle 2 s im Schlaf)
+		if n++; n > 1 {
+			return stopp
+		}
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if _, err := s.loop(ctx, func() bool { return false }); !errors.Is(err, stopp) {
+		t.Fatalf("Fehler %v", err)
+	}
+	if len(zs) != 1 || zs[0].Abbruch != stopp.Error() || zs[0].Gesamt < time.Second {
 		t.Errorf("Zeiten: %+v", zs)
 	}
 }

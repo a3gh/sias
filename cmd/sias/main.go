@@ -88,6 +88,8 @@ Dienst (P1):
   sias sitzungen [-seit DATUM] [-tage 90] [-test]
                               jede Rausch-Sitzung neben deinen Werten: Abstände, neue Tabs, Suchen,
                               Maps (nur lesend, nur Zahlen)
+  sias seitenzeit [-tage 7]   je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden,
+                              Einlesen, Banner, Video (nur Zahlen)
   sias umzug [-ausfuehren] [-zurueck]
                               auf neutrale Namen (reading-helper) umziehen bzw. aktualisieren;
                               ohne -ausfuehren nur Probelauf
@@ -186,6 +188,8 @@ func main() {
 		err = cmdKlassifikator(args)
 	case "sitzungen":
 		err = cmdSitzungen(args)
+	case "seitenzeit":
+		err = cmdSeitenzeit(args)
 	case "korpus":
 		err = cmdKorpus(args)
 	case "messung":

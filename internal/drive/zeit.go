@@ -20,17 +20,46 @@ type Zeit struct {
 	Scrollen time.Duration
 	Pause    time.Duration // geplante Pause
 	Gesamt   time.Duration // angerechnete Ladezeit bis zur Entscheidung, wie es weitergeht
+	Weg      time.Duration // vom Ende des Lesens der vorigen Seite bis zum Aufruf dieser (Klicks, Tabs, Rate-Limit)
+	Abbruch  string        // Sitzung endete auf dieser Seite: Grund (ohne Adressen)
 }
 
 func sek(d time.Duration) float64 { return math.Round(d.Seconds()*10) / 10 }
 
 func (z Zeit) String() string {
-	return fmt.Sprintf("%s, Plan %.1f, Laden %.1f, Einlesen %.1f, Banner %.1f, Video %.1f, Scrollen %.1f, Pause %.0f, gesamt %.1f s",
-		z.Art, sek(z.Plan), sek(z.Laden), sek(z.Einlesen), sek(z.Banner), sek(z.Video), sek(z.Scrollen), sek(z.Pause), sek(z.Gesamt))
+	s := fmt.Sprintf("%s, Plan %.1f, Laden %.1f, Einlesen %.1f, Banner %.1f, Video %.1f, Scrollen %.1f, Pause %.0f, gesamt %.1f s, Weg %.1f",
+		z.Art, sek(z.Plan), sek(z.Laden), sek(z.Einlesen), sek(z.Banner), sek(z.Video), sek(z.Scrollen), sek(z.Pause), sek(z.Gesamt), sek(z.Weg))
+	if z.Abbruch != "" {
+		s += ", abgebrochen: " + z.Abbruch
+	}
+	return s
 }
 
-// MarshalJSON: Sekunden mit einer Nachkommastelle.
+// zeitJSON: Sekunden mit einer Nachkommastelle.
+type zeitJSON struct {
+	Art      string  `json:"art"`
+	Plan     float64 `json:"plan"`
+	Laden    float64 `json:"laden"`
+	Einlesen float64 `json:"einlesen"`
+	Banner   float64 `json:"banner"`
+	Video    float64 `json:"video"`
+	Scrollen float64 `json:"scrollen"`
+	Pause    float64 `json:"pause"`
+	Gesamt   float64 `json:"gesamt"`
+	Weg      float64 `json:"weg"`
+	Abbruch  string  `json:"abbruch,omitempty"`
+}
+
 func (z Zeit) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"art": z.Art, "plan": sek(z.Plan), "laden": sek(z.Laden), "einlesen": sek(z.Einlesen),
-		"banner": sek(z.Banner), "video": sek(z.Video), "scrollen": sek(z.Scrollen), "pause": sek(z.Pause), "gesamt": sek(z.Gesamt)})
+	return json.Marshal(zeitJSON{z.Art, sek(z.Plan), sek(z.Laden), sek(z.Einlesen), sek(z.Banner), sek(z.Video), sek(z.Scrollen), sek(z.Pause), sek(z.Gesamt), sek(z.Weg), z.Abbruch})
+}
+
+func (z *Zeit) UnmarshalJSON(b []byte) error {
+	var j zeitJSON
+	if err := json.Unmarshal(b, &j); err != nil {
+		return err
+	}
+	d := func(x float64) time.Duration { return time.Duration(x * float64(time.Second)) }
+	*z = Zeit{j.Art, d(j.Plan), d(j.Laden), d(j.Einlesen), d(j.Banner), d(j.Video), d(j.Scrollen), d(j.Pause), d(j.Gesamt), d(j.Weg), j.Abbruch}
+	return nil
 }

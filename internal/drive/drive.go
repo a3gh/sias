@@ -219,6 +219,7 @@ type session struct {
 	games        int             // Spielseiten, auf denen die Persona verweilte (F-N7)
 	avoid        map[string]bool // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
 	bg           []bgTab         // Hintergrund-Tabs (F-N4), ältester zuerst
+	readEnd      time.Time       // Ende des Lesens der vorigen Seite (Zeit.Weg)
 	moved        bool            // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
 	skipCount    bool            // nächste gelesene Seite schon beim Öffnen gezählt
 	bgOpened     int
@@ -505,6 +506,10 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		if !s.arrived.IsZero() {
 			z.Laden = max(top.Sub(s.arrived), 0)
 		}
+		if !s.readEnd.IsZero() {
+			z.Weg = max(top.Sub(s.readEnd)-max(z.Laden, 0), 0)
+			s.readEnd = time.Time{}
+		}
 		page, err := s.page()
 		z.Einlesen = time.Since(top)
 		if errors.Is(err, bridge.ErrLost) {
@@ -593,15 +598,23 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		// Video ansehen oder lesen (scrollen und verweilen)
 		t0 := s.readingSince(time.Now()) // Laden, Einlesen und Videoprüfung zählen zur Lesezeit
 		mark = time.Now()
+		// Endet die Sitzung mitten auf der Seite, zählt das Angefangene mit (13.12.2026: eine Seite
+		// blieb 325 s vorn, ohne Messwert).
+		abbruch := func(err error) {
+			z.Gesamt, z.Abbruch = time.Since(t0), err.Error()
+			s.zeit(z)
+		}
 		watched, err := s.watch(ctx, page.URL)
 		z.Video = time.Since(mark)
 		if err != nil {
+			abbruch(err)
 			s.summary(start)
 			return false, err
 		}
 		if !watched && s.wantPlay(page) {
 			z.Art = "spiel"
 			if err := s.play(ctx, start); err != nil {
+				abbruch(err)
 				s.summary(start)
 				return false, err
 			}
@@ -634,15 +647,13 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
 			}
 			if err := sleep(ctx, d, s.checkStop); err != nil {
+				abbruch(err)
 				s.summary(start)
 				return false, err
 			}
 		}
 		z.Gesamt = time.Since(t0)
-		o.Trace("    Zeit: %s", z)
-		if o.OnZeit != nil {
-			o.OnZeit(z)
-		}
+		s.zeit(z)
 		if foreign() {
 			return false, nil
 		}
@@ -700,6 +711,15 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 	}
 	s.summary(start)
 	return true, nil
+}
+
+// zeit meldet die Zeiten einer Seite.
+func (s *session) zeit(z Zeit) {
+	s.readEnd = time.Now()
+	s.trace("    Zeit: %s", z)
+	if s.o.OnZeit != nil {
+		s.o.OnZeit(z)
+	}
 }
 
 func (s *session) summary(start time.Time) {

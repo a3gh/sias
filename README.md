@@ -41,6 +41,7 @@ go test ./...
 | `sias killtest start\|pruefen` | Abnahme 10.4: `start` schaltet sias aus; `pruefen` zeigt, ob seitdem nichts passiert ist (24 h Betriebszeit) |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias klassifikator [-seit DATUM] [-tage 90] [-alle] [-test]` | Abnahme 10.3: Rauschen allein an der History von deinem Surfen unterscheidbar? |
+| `sias seitenzeit [-tage 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
 | `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit dem Zählbeginn neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
@@ -678,7 +679,8 @@ Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
 `~/.local/state/reading-helper/seitenzeit/` (30 Tage aufbewahrt), wofür die Zeit draufging: geplante
 Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Scrollen, Pause, gesamt. Nur Zahlen, keine Adressen.
 Anlass: Am 12.12.2026 blieben Seiten in echten Sitzungen viel länger vorn als geplant, in der
-Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“.
+Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“, `sias seitenzeit` wertet
+sie je Sitzung aus. Endet eine Sitzung mitten auf einer Seite, steht dort auch der Grund.
 
 **10.4, `sias killtest start | pruefen`:** `start` führt `sias kill` aus und merkt sich Zeitpunkt
 und Zählerstände – **sias bleibt danach aus**, bis 24 h Betriebszeit zusammen sind (laut Bootliste
