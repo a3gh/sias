@@ -8,7 +8,10 @@
 //   - Werte aus der Kalibrierung (drive.Mix, calibrate.Stats) – die sind schon je Installation;
 //     drive.DefaultMix bleibt als Vorgabe ohne Kalibrierung bei seinem Typ.
 //   - Formatwissen (Übergangscodes der History, Protokoll der Erweiterung, Build-Nummern).
-//   - Zeitlimits für Befehle an die Erweiterung und Volumen-Schätzungen (budget.PageBytes, Video*).
+//   - Zeitlimits für Befehle an die Erweiterung und Volumen-Schätzungen (budget.PageBytes, Video*,
+//     drive.GameBytes) sowie Messwerte über fremde Seiten (Maps: 1,2 Ansichten je Bewegung).
+//   - Werte nur für Testsitzungen (Options.TabTest, Options.MapsTest).
+//   - Rechenverfahren wie die Glättung über Nachbarstunden in schedule.
 //   - Noch nicht gesammelt: kleine Wartezeiten zwischen einzelnen Handgriffen (Scroll-, Tipp- und
 //     Ladepausen in drive, typing, captcha, seedcheck) und Wartezeiten bei Fehlern (daemon,
 //     netwatch).
@@ -96,9 +99,54 @@ const (
 	AnsichtMedianMax = 30.0
 	AnsichtSigmaMin  = 0.6
 	AnsichtSigmaMax  = 1.4
+	// Lesezeit ohne Kalibrierung: Log-Normal mit Median DwellMedian (s), Streuung DwellSigma,
+	// begrenzt auf DwellMin bis DwellMax (s); die Faktoren Dwell* je Seitentyp darauf.
+	DwellMedian = 25.0
+	DwellSigma  = 0.9
+	DwellMin    = 4.0
+	DwellMax    = 600.0
+	// Mit Kalibrierung: Artikel, Threads und Buchseiten etwas länger als andere Seiten (der
+	// gemessene Median umfasst beide; Entwickler: tiefe Seiten 1,2-mal so lange vorn, 12.12.2026).
+	LeseFaktorSeite   = 0.9
+	LeseFaktorArtikel = 1.1
+	// Pausen: Länge log-normal um den Median der Kalibrierung, höchstens PauseLaengeMax (s).
+	PauseSigma     = 0.6
+	PauseLaengeMax = 1200.0
 	// MinLinksTab: so viele Fälle braucht ein Anteil aus der Kalibrierung, sonst gilt der
 	// Vorgabewert.
 	MinLinksTab = 50
+)
+
+// Plausible Bereiche für Werte aus der Kalibrierung (drive.MixFromStats). Liegt dein Verlauf
+// außerhalb, gilt die Grenze.
+const (
+	SuchenMin         = 0.02 // Anteil der Suchen an den Aktionen
+	SuchenMax         = 0.15
+	EinstiegMin       = 0.04 // getippt oder Lesezeichen
+	EinstiegMax       = 0.2
+	OmniboxMin        = 0.1 // Anteil der Suchen über die Adressleiste
+	OmniboxMax        = 0.9
+	NeuerTabGleichMin = 0.1 // Links auf derselben Website im neuen Tab
+	NeuerTabMin       = 0.05
+	NeuerTabMax       = 0.9
+	LesezeitMedianMin = 4.0 // s; Startseiten bleiben oft einfach offen
+	LesezeitMedianMax = 30.0
+	LesezeitSigmaMin  = 0.6
+	LesezeitSigmaMax  = 1.4
+	// PauseAnteil: Teil der Abstände über PauseAb, der als Pause gilt (etwa ein Viertel davon sind
+	// schon lange Lesezeiten); höchstens PauseMax je Seite, Median höchstens PauseMedianMax (s).
+	PauseAnteil    = 0.75
+	PauseMax       = 0.25
+	PauseMedianMax = 600.0
+	TrefferMin     = 0.1 // nach einer Suche einen Treffer öffnen
+	TrefferMax     = 0.9
+	ErneutMax      = 0.6 // sonst erneut suchen
+	// Karten: erst ab MinSitzungenKarte Sitzungen im Verlauf; Anteil der Sitzungen mit Ausflug
+	// höchstens KarteMax, Median der Ansichten je Ausflug in KarteAnsichtenMin bis …Max.
+	MinSitzungenKarte = 30
+	KarteMax          = 0.5
+	KarteAnsichtenMin = 3.0
+	KarteAnsichtenMax = 60.0
 )
 
 // Laden und Klicken (drive).
@@ -126,6 +174,19 @@ const (
 const (
 	LinkFuss = 0.005
 	LinkNav  = 0.4
+	// Weitere Faktoren: Startseite derselben Website, übergeordnete Seite, Video auf YouTube,
+	// Linktext in einer Schrift, die die Persona nicht liest.
+	LinkStartseite  = 0.15
+	LinkElternseite = 0.3
+	LinkVideo       = 3.0
+	LinkUnlesbar    = 0.03
+	// Linktexte länger als LinkTitelAb Zeichen (Artikel-, Thread-Titel) bekommen LinkTitel dazu.
+	LinkTitelAb = 15
+	LinkTitel   = 1.0
+	// SpracheMin: Sprachen mit kleinerem Anteil der Persona wählt sias für Folgesuchen nicht.
+	SpracheMin = 0.1
+	// RelevanzAndere: Gewicht der Themen anderer Bereiche beim Entdecken (Sitzungsbereich: 1).
+	RelevanzAndere = 0.25
 )
 
 // Themen und Suchen (drive).
@@ -134,6 +195,9 @@ const (
 	TopicSwitch = 0.25 // Anteil der Ausflüge, nach denen das Thema der Sitzung wechselt
 	// CrossLang: Anteil der Folgesuchen im selben Bereich, die in eine andere Sprache wechseln (F-P9).
 	CrossLang = 0.3
+	// Linkwahl nach Thema: Gewicht der Themen eines Bereichs, des Sitzungsbereichs deutlich mehr.
+	ThemaGewicht        = 4.0
+	ThemaGewichtSitzung = 12.0
 	// Wachsende Suchbegriffe (F-D2).
 	LearnedQueryShare    = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
 	VaryLearned          = 0.25 // gelernte Begriffe manchmal abwandeln
@@ -191,7 +255,18 @@ const (
 	MapsGenau         = 0.2
 	MapsGenauMs       = 2000
 	MapsGenauSpanneMs = 6000
+	// Zahl der Bewegungen je Ausflug: log-normal um den Median der Kalibrierung.
+	MapsSigma    = 1.4
+	MapsMovesMin = 2
+	MapsMovesMax = 50
 )
 
-// Spieleseiten (drive).
-const GameScroll = 0.4 // Anteil der Spielseiten, auf denen einmal gescrollt wird
+// Spieleseiten (drive): Verweilen log-normal, Median GameMedian (s), begrenzt auf GameMin bis
+// GameMax (s).
+const (
+	GameMedian = 150.0
+	GameSigma  = 0.6
+	GameMin    = 40.0
+	GameMax    = 720.0
+	GameScroll = 0.4 // Anteil der Spielseiten, auf denen einmal gescrollt wird
+)

@@ -133,27 +133,27 @@ func MixFromStats(st calibrate.Stats) Mix {
 		return m
 	}
 	u := st.Uebergaenge
-	m.Search = clamp(u["formular"]+u["suche_adressleiste"], 0.02, 0.15)
-	m.Entry = clamp(u["getippt"]+u["lesezeichen"], 0.04, 0.2)
+	m.Search = clamp(u["formular"]+u["suche_adressleiste"], vorgaben.SuchenMin, vorgaben.SuchenMax)
+	m.Entry = clamp(u["getippt"]+u["lesezeichen"], vorgaben.EinstiegMin, vorgaben.EinstiegMax)
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
-		m.Omnibox = clamp(u["suche_adressleiste"]/t, 0.1, 0.9)
+		m.Omnibox = clamp(u["suche_adressleiste"]/t, vorgaben.OmniboxMin, vorgaben.OmniboxMax)
 	}
 	// Neue Tabs (12.12.2026, dein Verlauf): Links auf derselben Seite 43 % im neuen Tab, auf
 	// eine andere Seite 64 %.
 	if st.LinksGleich >= vorgaben.MinLinksTab {
-		m.NeuerTabGleich = clamp(st.NeuerTabGleich, 0.1, 0.9)
+		m.NeuerTabGleich = clamp(st.NeuerTabGleich, vorgaben.NeuerTabGleichMin, vorgaben.NeuerTabMax)
 	}
 	if st.LinksFremd >= vorgaben.MinLinksTab {
-		m.NeuerTabFremd = clamp(st.NeuerTabFremd, 0.05, 0.9)
+		m.NeuerTabFremd = clamp(st.NeuerTabFremd, vorgaben.NeuerTabMin, vorgaben.NeuerTabMax)
 	}
 	if st.LinksOhneHerkunft >= vorgaben.MinLinksTab {
-		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, 0.05, 0.9)
+		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, vorgaben.NeuerTabMin, vorgaben.NeuerTabMax)
 	}
 	// Lesezeit aus der Vordergrundzeit. Startseiten bleiben bei dir oft einfach offen (90 %:
 	// 396 s) – Median und Streuung sind deshalb begrenzt.
 	for typ, q := range map[int]calibrate.Quantile{calibrate.TypSeite: st.LesezeitSeite, calibrate.TypSuche: st.LesezeitSuche, calibrate.TypStart: st.LesezeitStart} {
 		if st.LesezeitN[typ] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, 4, 30), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, 0.6, 1.4)}
+			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, vorgaben.LesezeitMedianMin, vorgaben.LesezeitMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.LesezeitSigmaMin, vorgaben.LesezeitSigmaMax)}
 		}
 	}
 	// Ansichten innerhalb einer Seite (13.12.2026, dein Verlauf: Median 4 s, 90 % unter 2 min).
@@ -161,22 +161,21 @@ func MixFromStats(st calibrate.Stats) Mix {
 		m.Ansicht = Lesezeit{Median: clamp(q.P50, vorgaben.AnsichtMedianMin, vorgaben.AnsichtMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.AnsichtSigmaMin, vorgaben.AnsichtSigmaMax)}
 	}
 	if m.Lesezeit[calibrate.TypSeite].Median > 0 && st.PausenSek.P50 > 0 {
-		// Etwa ein Viertel der Abstände über 2 min sind schon lange Lesezeiten.
-		m.Pause = clamp(0.75*st.PausenAnteil, 0, 0.25)
-		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), 600)
+		m.Pause = clamp(vorgaben.PauseAnteil*st.PausenAnteil, 0, vorgaben.PauseMax)
+		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), vorgaben.PauseMedianMax)
 	}
 	// Suchen (12.12.2026, dein Verlauf): Search gilt für Seiten, die keine Ergebnisseite sind; die
 	// Folgesuchen kommen über Erneut hinzu und sind hier herausgerechnet.
 	if st.SuchenN >= vorgaben.MinLinksTab && st.SuchenAnteil < 1 {
-		m.Treffer, m.Erneut = clamp(st.SucheTreffer, 0.1, 0.9), clamp(st.SucheErneut, 0, 0.6)
+		m.Treffer, m.Erneut = clamp(st.SucheTreffer, vorgaben.TrefferMin, vorgaben.TrefferMax), clamp(st.SucheErneut, 0, vorgaben.ErneutMax)
 		folge := (1 - m.Treffer) * m.Erneut
-		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), 0.02, 0.15)
+		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), vorgaben.SuchenMin, vorgaben.SuchenMax)
 	}
 	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
-	if st.Sitzungen >= 30 {
-		m.Karte = clamp(st.KartenSitzungen, 0, 0.5)
+	if st.Sitzungen >= vorgaben.MinSitzungenKarte {
+		m.Karte = clamp(st.KartenSitzungen, 0, vorgaben.KarteMax)
 		if st.KartenAnsichten.P50 > 0 {
-			m.KarteAnsichten = clamp(st.KartenAnsichten.P50, 3, 60)
+			m.KarteAnsichten = clamp(st.KartenAnsichten.P50, vorgaben.KarteAnsichtenMin, vorgaben.KarteAnsichtenMax)
 		}
 	}
 	return m
@@ -1228,14 +1227,14 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 		return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
 	}
 	f := s.dwellFactor(pg)
-	typ, k := calibrate.TypSeite, 0.9
+	typ, k := calibrate.TypSeite, vorgaben.LeseFaktorSeite
 	switch f {
 	case vorgaben.DwellSearch:
 		typ, k = calibrate.TypSuche, 1
 	case vorgaben.DwellHome:
 		typ, k = calibrate.TypStart, 1
 	case vorgaben.DwellArticle:
-		k = 1.1
+		k = vorgaben.LeseFaktorArtikel
 	}
 	l := s.o.Mix.Lesezeit[typ]
 	if l.Median <= 0 {
@@ -1275,18 +1274,18 @@ func (s *session) pause() time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := s.o.Mix.PauseSek * math.Exp(0.6*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, calibrate.PauseAb.Seconds()), 1200) * scale * float64(time.Second))
+	sec := s.o.Mix.PauseSek * math.Exp(vorgaben.PauseSigma*s.rng.NormFloat64())
+	return time.Duration(min(max(sec, calibrate.PauseAb.Seconds()), vorgaben.PauseLaengeMax) * scale * float64(time.Second))
 }
 
-// dwellTime: Log-Normal-Verteilung, Median ~25 s – Vorgabe ohne Kalibrierung. Die Verweildauer der
+// dwellTime: Log-Normal-Verteilung (vorgaben.Dwell*) – Vorgabe ohne Kalibrierung. Die Verweildauer der
 // Tabelle visits ist durch Tabs, Weiterleitungen und Reloads verzerrt und wird nicht übernommen.
 func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := math.Exp(math.Log(25) + 0.9*rng.NormFloat64())
-	sec = math.Min(math.Max(sec, 4), 600) * scale
+	sec := math.Exp(math.Log(vorgaben.DwellMedian) + vorgaben.DwellSigma*rng.NormFloat64())
+	sec = math.Min(math.Max(sec, vorgaben.DwellMin), vorgaben.DwellMax) * scale
 	return time.Duration(sec * float64(time.Second))
 }
 
@@ -1447,7 +1446,7 @@ func (s *session) otherLang(langs []string, cur string) string {
 	var cands []string
 	var total float64
 	for _, l := range langs {
-		if w := s.p.Persona.Sprachen[l]; l != cur && w >= 0.1 {
+		if w := s.p.Persona.Sprachen[l]; l != cur && w >= vorgaben.SpracheMin {
 			cands = append(cands, l)
 			total += w
 		}
@@ -1490,9 +1489,9 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	}
 	var themen []thema
 	for i, b := range p.Bereiche {
-		w := 4.0
+		w := vorgaben.ThemaGewicht
 		if i == topic {
-			w = 12
+			w = vorgaben.ThemaGewichtSitzung
 		}
 		for _, t := range b.Themen {
 			if t != "" {
@@ -1523,8 +1522,8 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
-		if len(l.Text) > 15 {
-			w += 1 // Artikel-/Thread-Titel eher als Icons
+		if len(l.Text) > vorgaben.LinkTitelAb {
+			w += vorgaben.LinkTitel // Artikel-/Thread-Titel eher als Icons
 		}
 		for _, t := range themen {
 			if themeHit(lower, t.wort) {
@@ -1533,7 +1532,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		w *= navWeight(l.Href, pg.URL) * placeWeight(l)
 		if !readable(l.Text, p.Persona.Sprachen) {
-			w *= 0.03 // „Українська“ für eine deutsch-englische Persona (07.12.2026)
+			w *= vorgaben.LinkUnlesbar // „Українська“ für eine deutsch-englische Persona (07.12.2026)
 		}
 		cs = append(cs, cand{l.Href, w})
 		total += w

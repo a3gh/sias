@@ -19,13 +19,13 @@ import (
 // GameBytes: geschätzter Verkehr eines laufenden Browserspiels (Bytes/s) für das Budget (7.1).
 const GameBytes = 30 << 10
 
-// gameTime: Log-Normal, Median 2,5 min, 40 s bis 12 min.
+// gameTime: Log-Normal (vorgaben.Game*), Median 2,5 min, 40 s bis 12 min.
 func gameTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := math.Exp(math.Log(150) + 0.6*rng.NormFloat64())
-	sec = math.Min(math.Max(sec, 40), 720) * scale
+	sec := math.Exp(math.Log(vorgaben.GameMedian) + vorgaben.GameSigma*rng.NormFloat64())
+	sec = math.Min(math.Max(sec, vorgaben.GameMin), vorgaben.GameMax) * scale
 	return time.Duration(sec * float64(time.Second))
 }
 

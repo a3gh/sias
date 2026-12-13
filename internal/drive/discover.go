@@ -58,7 +58,7 @@ func (s *session) relevance(l link) float64 {
 	lower := strings.ToLower(l.Href + " " + l.Text)
 	var r float64
 	for i, b := range s.p.Bereiche {
-		w := 0.25
+		w := vorgaben.RelevanzAndere
 		if i == s.topic {
 			w = 1
 		}

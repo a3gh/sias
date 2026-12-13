@@ -36,9 +36,9 @@ func (s *session) wantMaps() bool {
 // History (Tests 11.12.2026: 37 Ansichten aus 31 Bewegungen); Streuung log-normal wie bei dir
 // (Median 18, 10 % bei 2, 90 % bei 79), nach oben begrenzt.
 func (s *session) mapsMoves() int {
-	med := max(s.o.Mix.KarteAnsichten, 3) / 1.2
-	n := int(math.Round(med * math.Exp(1.4*s.rng.NormFloat64())))
-	return min(max(n, 2), 50)
+	med := max(s.o.Mix.KarteAnsichten, vorgaben.KarteAnsichtenMin) / 1.2 // Ansichten je Bewegung (Maps)
+	n := int(math.Round(med * math.Exp(vorgaben.MapsSigma*s.rng.NormFloat64())))
+	return min(max(n, vorgaben.MapsMovesMin), vorgaben.MapsMovesMax)
 }
 
 // mapsTrip sucht einen Ort auf Google Maps und bewegt die Karte einige Male (ziehen, zoomen).
