@@ -26,7 +26,7 @@ go test ./...
 | Befehl | Zweck |
 |--------|-------|
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
-| `sias selftest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Konfiguration, Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
+| `sias selftest [-json]` (auch `sias doctor`) | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Konfiguration, Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
@@ -35,6 +35,7 @@ go test ./...
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`; steht als `browser.real_profile` in der Konfiguration) |
+| `sias setup [-json] [run <schritt>]` | Einrichtung Schritt für Schritt (siehe [Einrichtung und Identität](#einrichtung-und-identität)) |
 | `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| reset \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias discovery [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
@@ -56,6 +57,24 @@ go test ./...
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
 
 Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
+
+## Einrichtung und Identität
+
+`sias setup` zeigt die Einrichtung als Liste von Schritten, jeweils mit Stand und dem, was fehlt:
+Identität, Brave, Native Messaging, Erweiterung bereitlegen, Rausch-Profil mit Erweiterung je
+aktiver Persona, Fensterregel (i3), Kalibrierung, Sperrlisten, Dienst. `sias setup run <schritt>`
+erledigt einen automatischen Schritt; für die übrigen (Erweiterung in Brave laden, i3-Regel) steht
+die Anleitung dabei. Ohne `run` ändert `setup` nichts. `-json` liefert die Liste für Programme.
+
+**Identität (OPEN-SOURCE.md 1.2):** Erweiterungsschlüssel und damit Erweiterungs-ID, Name der
+Erweiterung (zugleich Fenstertitel der Startseite und Titel in der i3-Regel), Beschreibung und Name
+des Native-Messaging-Hosts. Sie steht in `identity.json` im Zustandsordner. Eine neue Installation
+erzeugt mit `sias setup run identity` eine eigene (der private Schlüssel wird nicht gebraucht und
+nicht gespeichert); `sias move -apply` und `setup run extension` schreiben die Erweiterung dann mit
+diesen Werten. Ohne `identity.json` gilt die bisherige Identität („Reading Helper“,
+`encejepfeoefekmmfcnpcaejjlhemdnb`, `local.reading.helper`), bestehende Installationen bleiben
+also unverändert. Eine vorhandene Identität überschreibt sias nie: Ein Wechsel hieße für Brave eine
+neue Erweiterung.
 
 ## Konfiguration
 
@@ -738,6 +757,7 @@ internal/daemon/     Dauerbetrieb (sias run)
 internal/schedule/   Zeitmodell aus der Kalibrierung
 internal/defaults/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
 internal/config/     Konfigurationsdatei (sias config), Schlüsseltabelle für CLI und Oberfläche
+internal/identity/   Identität der Installation (Erweiterungsschlüssel, ID, Name, Host-Name)
 testdata/personas/   Personas nur für die Tests (fester Stand, unabhängig von personas/)
 internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen

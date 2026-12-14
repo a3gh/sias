@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 	"runtime/debug"
 	"sias/extension"
 	"sias/internal/config"
+	"sias/internal/identity"
 	"sort"
 	"strconv"
 	"strings"
@@ -113,11 +115,38 @@ func missingCommits(dir, rev, head string) int {
 
 // cmdSelfTest checks whether everything is ready for operation. Read-only, no network
 // requests.
-func cmdSelfTest() error {
+// checkResult is one line of the self test, as -json gives it to programs.
+type checkResult struct {
+	Section string `json:"section"`
+	Status  string `json:"status"` // ok | problem | hint
+	Text    string `json:"text"`
+}
+
+func cmdSelfTest(args []string) error {
+	fs := flag.NewFlagSet("selftest", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "maschinenlesbar ausgeben")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
 	fault := 0
-	ok := func(f string, a ...any) { fmt.Printf("  ✓ "+f+"\n", a...) }
-	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); fault++ }
-	hint := func(f string, a ...any) { fmt.Printf("  · "+f+"\n", a...) }
+	section := ""
+	var results []checkResult
+	add := func(status, mark, f string, a ...any) {
+		t := fmt.Sprintf(f, a...)
+		results = append(results, checkResult{section, status, t})
+		if !*asJSON {
+			fmt.Printf("  %s %s\n", mark, t)
+		}
+	}
+	ok := func(f string, a ...any) { add("ok", "✓", f, a...) }
+	bad := func(f string, a ...any) { add("problem", "✗", f, a...); fault++ }
+	hint := func(f string, a ...any) { add("hint", "·", f, a...) }
+	head := func(s string) {
+		section = s
+		if !*asJSON {
+			fmt.Println(s)
+		}
+	}
 
 	dir, err := filepath.Abs(persona.DirFromEnv())
 	if err != nil {
@@ -128,14 +157,14 @@ func cmdSelfTest() error {
 		return err
 	}
 
-	fmt.Println("Programm")
-	head := ""
+	head("Programm")
+	srcHead := ""
 	// Source revision only from the sias repo – after the move the personas live outside, and a
 	// Git repo above them (say the home directory) would have a foreign revision.
 	if out, err := exec.Command("git", "-C", filepath.Dir(dir), "rev-parse", "--show-toplevel", "HEAD").Output(); err == nil {
 		if ls := strings.Fields(string(out)); len(ls) == 2 {
 			if fi, err := os.Stat(filepath.Join(ls[0], "cmd", "sias")); err == nil && fi.IsDir() {
-				head = ls[1]
+				srcHead = ls[1]
 			}
 		}
 	}
@@ -150,11 +179,11 @@ func cmdSelfTest() error {
 		bad("Dienst nicht eingerichtet: sias service install")
 	} else if rev, err := binaryRev(exe); err != nil {
 		bad("Dienst-Programm %s ist veraltet (Stand nicht lesbar) – %s", exe, rebuild(exe))
-	} else if n := missingCommits(filepath.Dir(dir), rev, head); n > 0 {
+	} else if n := missingCommits(filepath.Dir(dir), rev, srcHead); n > 0 {
 		open = true
 		hint("Dienst-Programm läuft auf Stand %s, %d Commit(s) seitdem noch nicht installiert – %s", rev[:7], n, rebuild(exe))
 	} else if n < 0 {
-		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – %s", rev[:7], head[:7], rebuild(exe))
+		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – %s", rev[:7], srcHead[:7], rebuild(exe))
 	} else {
 		ok("Dienst-Programm %s auf Stand %s", exe, rev[:7])
 	}
@@ -165,6 +194,12 @@ func cmdSelfTest() error {
 		ok("Konfiguration %s gültig", l.Path)
 	default:
 		ok("keine Konfigurationsdatei, Standardwerte")
+	}
+	// Identity: without identity.json the built-in one applies (no line, as before).
+	if id, exists, err := identity.Load(); err != nil {
+		bad("Identität fehlerhaft, die Erweiterung findet sias nicht: %v", err)
+	} else if exists {
+		ok("Identität: Erweiterung „%s“ (%s), Host %s", id.Name, id.ExtensionID, id.HostName)
 	}
 	if dd, err := brave.UserDataDir(); err == nil {
 		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName()+".json")
@@ -229,7 +264,7 @@ func cmdSelfTest() error {
 		}
 	}
 
-	fmt.Println("Personas")
+	head("Personas")
 	ps, err := persona.LoadDir(dir)
 	if err != nil {
 		bad("%v", err)
@@ -287,7 +322,7 @@ func cmdSelfTest() error {
 		}
 	}
 
-	fmt.Println("Umgebung")
+	head("Umgebung")
 	if wm.RuleInstalled(i3Config(), bridge.ParkTitle()) {
 		ok("i3-Regel für Rausch-Fenster vorhanden")
 	} else {
@@ -317,10 +352,23 @@ func cmdSelfTest() error {
 			}
 		}
 	}
-	fmt.Println()
+	if *asJSON {
+		b, err := json.MarshalIndent(struct {
+			Problems int           `json:"problems"`
+			Checks   []checkResult `json:"checks"`
+		}{fault, results}, "", "  ")
+		if err != nil {
+			return err
+		}
+		fmt.Println(string(b))
+	} else {
+		fmt.Println()
+	}
 	if fault > 0 {
 		return fmt.Errorf("%d Problem(e)", fault)
 	}
-	fmt.Println("Alles bereit.")
+	if !*asJSON {
+		fmt.Println("Alles bereit.")
+	}
 	return nil
 }

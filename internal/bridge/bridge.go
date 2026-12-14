@@ -119,7 +119,7 @@ func Install(braveDataDir, exe string) (string, error) {
 	}
 	m := map[string]any{
 		"name":            HostName(),
-		"description":     "Helper",
+		"description":     identity.Current().Description,
 		"path":            exe,
 		"type":            "stdio",
 		"allowed_origins": []string{"chrome-extension://" + ExtensionID() + "/"},

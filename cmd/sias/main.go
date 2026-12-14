@@ -53,7 +53,11 @@ Steuerung:
                               danach Fenster schließen und sias resume
   sias mode <parallel|autonomous|mixed> [2h | until 18:00]
                               Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
-  sias selftest               prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
+  sias selftest [-json]       prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist);
+                              auch als sias doctor
+  sias setup [-json] [run <schritt>]
+                              Einrichtung Schritt für Schritt: zeigt, was fehlt; run erledigt einen
+                              automatischen Schritt (Identität, Native Messaging, Kalibrierung …)
   sias version                Git-Stand dieses Programms
   sias config [-json] [check | set <schlüssel> <wert> | unset <schlüssel> | reset | template | path]
                               Einstellungen (echtes Profil, Datenvolumen, Wächter, Brave-Pfade)
@@ -178,7 +182,7 @@ func main() {
 	case "basis":
 		err = cmdBasis(args)
 	case "selftest", "doctor":
-		err = cmdSelfTest()
+		err = cmdSelfTest(args)
 	case "version", "--version":
 		err = cmdVersion()
 	case "discovery":
@@ -221,6 +225,8 @@ func main() {
 		err = cmdInspect(args)
 	case "config":
 		err = cmdConfig(args)
+	case "setup":
+		err = cmdSetup(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
