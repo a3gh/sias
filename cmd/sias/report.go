@@ -14,6 +14,7 @@ import (
 	"sias/internal/budget"
 	"sias/internal/config"
 	"sias/internal/daemon"
+	"sias/internal/discover"
 	"sias/internal/guard"
 	"sias/internal/persona"
 	"sias/internal/safety"
@@ -484,4 +485,190 @@ func printProfiles(r profilesReport) {
 		fmt.Printf("  %-12q → %-8s %s\n", p.Profile, p.Persona, st)
 	}
 	printSettings(r.Settings, true)
+}
+
+// ---------- persona choice ----------
+
+type personaChoice struct {
+	Mode     string             `json:"mode"`              // mix | single | default
+	Active   string             `json:"active,omitempty"`  // with single
+	Weights  map[string]float64 `json:"weights,omitempty"` // with mix
+	Default  string             `json:"default,omitempty"` // with default: the service's persona
+	Personas []choiceEntry      `json:"personas"`
+}
+
+type choiceEntry struct {
+	ID      string  `json:"id"`
+	Profile string  `json:"profile"`
+	Share   float64 `json:"share"`  // 0–1 of the mix; 1 for the single active persona
+	Active  bool    `json:"active"` // chosen (single), in the mix, or the service's default
+	Ready   bool    `json:"ready"`
+	Problem string  `json:"problem,omitempty"`
+}
+
+func collectPersonaChoice(st state.State) (personaChoice, error) {
+	r := personaChoice{Personas: []choiceEntry{}}
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return r, err
+	}
+	var total float64
+	for _, w := range st.Weights {
+		total += w
+	}
+	switch {
+	case len(st.Weights) > 0:
+		r.Mode, r.Weights = "mix", st.Weights
+	case st.Persona != "":
+		r.Mode, r.Active = "single", st.Persona
+	default:
+		r.Mode, r.Default = "default", "jonas"
+	}
+	for _, p := range ps {
+		id := p.Persona.ID
+		e := choiceEntry{ID: id, Profile: p.Persona.Profile, Ready: true}
+		if w := st.Weights[id]; w > 0 {
+			e.Share, e.Active = w/total, true
+		} else if r.Mode == "single" && id == st.Persona || r.Mode == "default" && id == r.Default {
+			e.Share, e.Active = 1, true
+		}
+		if _, err := daemon.Eligible(p); err != nil {
+			e.Ready, e.Problem = false, err.Error()
+		}
+		r.Personas = append(r.Personas, e)
+	}
+	return r, nil
+}
+
+func printPersonaChoice(r personaChoice) {
+	switch r.Mode {
+	case "mix":
+		fmt.Println("Mischung (Wahl pro Sitzung):")
+	case "single":
+		fmt.Println("Aktive Persona:", r.Active)
+	default:
+		fmt.Println("Aktive Persona: Vorgabe des Dienstes (sias service install -persona …, Standard jonas)")
+	}
+	fmt.Println()
+	for _, e := range r.Personas {
+		share := ""
+		switch {
+		case r.Mode == "mix" && e.Active:
+			share = fmt.Sprintf("%3.0f %%", 100*e.Share)
+		case r.Mode == "single" && e.Active:
+			share = "aktiv"
+		}
+		status := "bereit"
+		if !e.Ready {
+			status = e.Problem
+		}
+		fmt.Printf("  %-8s %-12q %-6s %s\n", e.ID, e.Profile, share, status)
+	}
+	fmt.Println("\nMischung setzen: sias persona mix jonas=3 frank=1 · eine Persona: sias persona use <id>")
+}
+
+// ---------- discovery ----------
+
+type discoveryReport struct {
+	Enabled  bool             `json:"enabled"`
+	UT1      bool             `json:"ut1_lists"`
+	Personas []discoveryEntry `json:"personas,omitempty"`
+}
+
+type discoveryEntry struct {
+	ID         string `json:"id"`
+	Eligible   bool   `json:"eligible"`
+	Reason     string `json:"reason,omitempty"` // why it does not discover
+	Admitted   int    `json:"admitted"`
+	Candidates int    `json:"candidates"`
+	Blocked    int    `json:"blocked"`
+	Terms      int    `json:"terms"`
+	Check      *struct {
+		Checked  int `json:"checked"`
+		Admitted int `json:"admitted"`
+		Blocked  int `json:"blocked"`
+		Faded    int `json:"faded"`
+	} `json:"check,omitempty"`
+}
+
+// discoveryJSON: sias discovery [on|off|check|show <persona>] -json. Same effects as the text
+// form; show gives the persona's discovery store as it is saved.
+func discoveryJSON(sub string, args []string) error {
+	st, err := state.Load()
+	if err != nil {
+		return err
+	}
+	sd, err := state.Dir()
+	if err != nil {
+		return err
+	}
+	bl := filepath.Join(sd, "blocklists")
+	r := discoveryReport{}
+	switch sub {
+	case "on", "off":
+		st.Discovery = sub == "on"
+		if err := state.Save(st); err != nil {
+			return err
+		}
+		r.Enabled = st.Discovery
+		_, r.UT1 = safety.UT1Age(bl)
+		return printJSON(r)
+	case "show":
+		if len(args) < 2 {
+			return fmt.Errorf("Aufruf: sias discovery show <persona> -json")
+		}
+		ds, err := discover.Load(args[1])
+		if err != nil {
+			return err
+		}
+		return printJSON(ds)
+	case "", "check":
+	default:
+		return fmt.Errorf("Aufruf: sias discovery [on|off|check|show <persona>] [-json]")
+	}
+	r.Enabled = st.Discovery
+	_, r.UT1 = safety.UT1Age(bl)
+	ps, err := persona.LoadDir(persona.DirFromEnv())
+	if err != nil {
+		return err
+	}
+	for _, p := range ps {
+		e := discoveryEntry{ID: p.Persona.ID}
+		ok, why := discover.Eligible(p)
+		e.Eligible, e.Reason = ok, why
+		if ok {
+			ds, err := discover.Load(p.Persona.ID)
+			if err != nil {
+				return err
+			}
+			if sub == "check" {
+				o, err := ds.Check(bl, time.Now())
+				if err != nil {
+					return err
+				}
+				if err := ds.Save(); err != nil {
+					return err
+				}
+				e.Check = &struct {
+					Checked  int `json:"checked"`
+					Admitted int `json:"admitted"`
+					Blocked  int `json:"blocked"`
+					Faded    int `json:"faded"`
+				}{o.Checked, len(o.Admitted), len(o.Blocked), o.Faded}
+			}
+			e.Admitted, e.Candidates, e.Blocked, e.Terms = len(ds.Admitted), len(ds.Candidates), len(ds.Blocked), ds.TermCount()
+		}
+		r.Personas = append(r.Personas, e)
+	}
+	return printJSON(r)
+}
+
+// ---------- kill ----------
+
+type killReport struct {
+	State                string `json:"state"` // always off
+	Killed               int    `json:"killed"`
+	StartProfileRestored bool   `json:"start_profile_restored"`
+	VirtRemoved          bool   `json:"virt_removed"`
+	Warning              string `json:"warning,omitempty"`
 }

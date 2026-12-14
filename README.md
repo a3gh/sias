@@ -58,11 +58,13 @@ go test ./...
 
 Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
 
-**Für Programme (`-json`):** `status`, `pause`, `resume`, `mode`, `personas`, `profiles`, `selftest`
+**Für Programme (`-json`):** `status`, `enable`, `kill`, `pause`, `resume`, `mode`, `persona` (auch
+`use`/`mix`), `personas`, `profiles`, `discovery` (auch `on`/`off`/`check`/`show`), `selftest`
 (`doctor`), `setup` und `config` geben mit `-json` dasselbe maschinenlesbar aus: englische, stabile
 Schlüssel, Modi als `parallel`/`autonomous`/`mixed`, Zeiten in RFC 3339, Dienst-Aktivität als
-`waiting`/`session`. Fehler: Exit-Code 1, Meldung auf stderr. `pause`, `resume` und `mode` antworten
-mit dem neuen Status. Grundlage für eine spätere grafische Oberfläche (OPEN-SOURCE.md Kapitel 4).
+`waiting`/`session`, Persona-Wahl als `mix`/`single`/`default` mit Anteilen 0–1. Fehler: Exit-Code
+1, Meldung auf stderr. `enable`, `pause`, `resume` und `mode` antworten mit dem neuen Status, `kill`
+mit der Zahl beendeter Prozesse. Grundlage für eine spätere grafische Oberfläche (OPEN-SOURCE.md Kapitel 4).
 
 ## Einrichtung und Identität
 

@@ -118,9 +118,9 @@ Phase P0 (Testaufbau S1):
   sias probe fingerprint [-display xvfb|current] [-url URL]
   sias probe compare <echt.json> <test.json>
 
--json (status, pause, resume, mode, personas, profiles, selftest, setup, config) gibt dasselbe
-maschinenlesbar aus, für Programme wie eine grafische Oberfläche; bei status, pause, resume und mode
-darf es an beliebiger Stelle stehen (sias pause 2h -json).
+-json (status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest,
+setup, config) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
+an beliebiger Stelle stehen (sias pause 2h -json).
 
 Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
 -tage, …) funktionieren weiter.
@@ -161,9 +161,9 @@ func main() {
 	case "status":
 		err = cmdStatus(args)
 	case "enable":
-		err = cmdEnable()
+		err = cmdEnable(args)
 	case "kill", "disable", "stop":
-		err = cmdKill()
+		err = cmdKill(args)
 	case "pause":
 		err = cmdPause(args)
 	case "resume":
@@ -338,9 +338,13 @@ func printUT1Info(ps []*persona.Persona, dir string) {
 }
 
 func cmdDiscovery(args []string) error {
+	asJSON, args := jsonFlag(args)
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
+	}
+	if asJSON {
+		return discoveryJSON(sub, args)
 	}
 	st, err := state.Load()
 	if err != nil {
@@ -438,7 +442,8 @@ func cmdDiscovery(args []string) error {
 	return nil
 }
 
-func cmdEnable() error {
+func cmdEnable(args []string) error {
+	asJSON, _ := jsonFlag(args)
 	s, err := state.Load()
 	if err != nil {
 		return err
@@ -453,22 +458,33 @@ func cmdEnable() error {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return showStatus(false)
+	return showStatus(asJSON)
 }
 
-func cmdKill() error {
+func cmdKill(args []string) error {
+	asJSON, _ := jsonFlag(args)
 	n, err := state.Kill()
 	if err != nil {
 		return err
 	}
+	r := killReport{State: "off", Killed: n}
 	if dir, err := filepath.Abs(persona.DirFromEnv()); err == nil {
-		if changed, _ := daemon.RestoreStartProfile(dir); changed {
-			fmt.Println("Brave-Startprofil auf dein Profil zurückgesetzt.")
-		}
+		r.StartProfileRestored, _ = daemon.RestoreStartProfile(dir)
 	}
 	// In case the daemon was killed hard and could not clean up by itself.
-	if removed, err := wm.TeardownVirt(); err != nil {
-		fmt.Fprintln(os.Stderr, "Warnung: virtueller Monitor:", err)
+	removed, verr := wm.TeardownVirt()
+	r.VirtRemoved = removed
+	if verr != nil {
+		r.Warning = "virtueller Monitor: " + verr.Error()
+	}
+	if asJSON {
+		return printJSON(r)
+	}
+	if r.StartProfileRestored {
+		fmt.Println("Brave-Startprofil auf dein Profil zurückgesetzt.")
+	}
+	if verr != nil {
+		fmt.Fprintln(os.Stderr, "Warnung: virtueller Monitor:", verr)
 	} else if removed {
 		fmt.Println("Virtueller Monitor entfernt.")
 	}
@@ -1107,12 +1123,13 @@ func profileDirOf(p *persona.Persona) (string, error) {
 }
 
 func cmdPersona(args []string) error {
+	asJSON, args := jsonFlag(args)
 	st, err := state.Load()
 	if err != nil {
 		return err
 	}
 	if len(args) == 0 {
-		return showPersonas(st)
+		return showPersonas(st, asJSON)
 	}
 	switch args[0] {
 	case "use":
@@ -1132,6 +1149,9 @@ func cmdPersona(args []string) error {
 		st.Persona, st.Weights = p.Persona.ID, nil
 		if err := state.Save(st); err != nil {
 			return err
+		}
+		if asJSON {
+			return showPersonas(st, true)
 		}
 		fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profile)
 		return nil
@@ -1159,45 +1179,21 @@ func cmdPersona(args []string) error {
 		if err := state.Save(st); err != nil {
 			return err
 		}
-		return showPersonas(st)
+		return showPersonas(st, asJSON)
 	}
-	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> …]")
+	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> …] [-json]")
 }
 
 // showPersonas shows the active persona or mix and which personas could browse.
-func showPersonas(st state.State) error {
-	ps, err := persona.LoadDir(persona.DirFromEnv())
+func showPersonas(st state.State, asJSON bool) error {
+	r, err := collectPersonaChoice(st)
 	if err != nil {
 		return err
 	}
-	var total float64
-	for _, w := range st.Weights {
-		total += w
+	if asJSON {
+		return printJSON(r)
 	}
-	switch {
-	case len(st.Weights) > 0:
-		fmt.Println("Mischung (Wahl pro Sitzung):")
-	case st.Persona != "":
-		fmt.Println("Aktive Persona:", st.Persona)
-	default:
-		fmt.Println("Aktive Persona: Vorgabe des Dienstes (sias service install -persona …, Standard jonas)")
-	}
-	fmt.Println()
-	for _, p := range ps {
-		id := p.Persona.ID
-		share := ""
-		if w := st.Weights[id]; w > 0 {
-			share = fmt.Sprintf("%3.0f %%", 100*w/total)
-		} else if len(st.Weights) == 0 && id == st.Persona {
-			share = "aktiv"
-		}
-		status := "bereit"
-		if _, err := daemon.Eligible(p); err != nil {
-			status = err.Error()
-		}
-		fmt.Printf("  %-8s %-12q %-6s %s\n", id, p.Persona.Profile, share, status)
-	}
-	fmt.Println("\nMischung setzen: sias persona mix jonas=3 frank=1 · eine Persona: sias persona use <id>")
+	printPersonaChoice(r)
 	return nil
 }
 
