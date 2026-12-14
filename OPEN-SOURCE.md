@@ -85,7 +85,7 @@ Bevor umgebaut wird, zu entscheiden:
 3. **Nicht veröffentlichen**, nur einzelne Bausteine (z. B. Safety-Filter, Kalibrierung) als
    eigenständige Bibliotheken.
 
-**Entschieden 14.12.2026: 2 (offener Kern, private Ausprägung).** Offen bleibt die Lizenz (Kapitel 6).
+**Entschieden 14.12.2026: 2 (offener Kern, private Ausprägung).** Lizenz siehe Kapitel 6.
 
 ---
 
@@ -209,7 +209,10 @@ Nötig:
 
 Alles in diesem Kapitel ist **juristisch zu prüfen**. Hier stehen nur die Fragen, keine Antworten.
 
-- **Lizenz:**
+- **Lizenz: entschieden 14.12.2026, eigene Fassung nach Vorbild der Unlicense** (Datei `LICENSE`):
+  Freigabe für jeden Zweck und Haftungsausschluss. Bewusst ohne den Verzichtsabsatz („In jurisdictions
+  that recognize copyright laws …“) und ohne den Verweis auf unlicense.org. Weil der Text abweicht,
+  heißt er nicht „Unlicense“. Die Abwägung von damals bleibt zur Nachvollziehbarkeit stehen:
   - *GPL-3.0/AGPL-3.0*: Abwandlungen müssen offen bleiben. Bei einem Werkzeug, das jemand zu einem
     Ad-Fraud- oder Traffic-Bot umbauen könnte, verhindert das den Missbrauch nicht, erschwert aber
     geschlossene kommerzielle Ableger.
@@ -306,7 +309,7 @@ Nötig:
 
 | Schritt | Inhalt | Abhängig von |
 |---------|--------|--------------|
-| 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (offen) | Testphase abgeschlossen |
+| 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei | – |
 | 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
