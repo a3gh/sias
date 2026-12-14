@@ -48,6 +48,16 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   Erweiterungsnamen oder lässt sie den Nutzer selbst setzen. Dasselbe gilt für den Namen des
   Native-Messaging-Hosts. Technisch: `sias setup` schreibt `manifest.json` mit eigenem `key` und
   passt `HostName`/`ExtensionID` zur Laufzeit an (heute Konstanten).
+  **Erledigt 14.12.2026:** `internal/identity` (`identity.json` im Zustandsordner: Schlüssel, ID,
+  Name = Fenstertitel, Beschreibung, Host-Name; ID aus dem Schlüssel wie Chromium, privater Schlüssel
+  wird verworfen), `extension.Render` setzt sie in Manifest, `background.js` und `park.html` ein,
+  `bridge.HostName()/ExtensionID()/ParkTitle()` lesen sie. Ohne Datei gilt die bisherige Identität,
+  Render ist dann byte-identisch zum Repo (weiter Build 40). Namen aus einem Pool von 20 unauffälligen
+  Erweiterungsnamen; selbst wählen ist noch offen. **Offen:** die bestehende Installation des
+  Entwicklers auf eine eigene Identität umstellen (neue Erweiterung für Brave: `chrome.storage` weg,
+  i3-Regel mit neuem Titel, Rausch-Profile werden über die ID erkannt). Vor einer Veröffentlichung
+  nötig, weil die bisherige Identität im Quelltext steht; erst in der Test-Instanz erproben (die
+  braucht dafür eine i3-Regel mit dem neuen Titel), dann nur mit ausdrücklicher Zustimmung.
 - **Namen und Pfade:** Binary, systemd-Unit, Zustandsverzeichnis, virtueller Monitor und Workspace
   frei wählbar. Der Projektname darf im laufenden System nirgends vorkommen. Anleitung: Binary unter
   beliebigem Namen bauen (`go build -o ~/.local/bin/<name>`), alles andere aus der Konfiguration.
@@ -150,6 +160,12 @@ Startzeile in der i3-Konfiguration, Kalibrierung, `profile create` bei geschloss
 
 Nötig:
 
+- **Stand 14.12.2026:** `sias setup [-json] [run <schritt>]` listet die Schritte (Identität, Brave,
+  Native Messaging, Erweiterung bereitlegen, Rausch-Profil mit Erweiterung je Persona, i3-Regel,
+  Kalibrierung, Sperrlisten, Dienst) mit Stand, Erklärung und Anleitung; automatische Schritte
+  einzeln per `run`, ohne `run` ändert es nichts. `sias doctor` = `sias selftest`, jetzt mit `-json`.
+  Noch nicht: Namen und Profile erzeugen, Kalibrierung mit Rückfrage, i3-Regel mit Zustimmung
+  eintragen, interaktiver Durchlauf.
 - **`sias setup`** (interaktiv): Umgebung erkennen, Namen und Schlüssel erzeugen (Kapitel 1.2),
   Kalibrierung starten, Profile anlegen, Native-Messaging-Host registrieren, Konfigurationsschnipsel
   für den Fenstermanager ausgeben oder (mit Zustimmung) eintragen.
@@ -174,7 +190,7 @@ Nötig:
   - maschinenlesbare Ausgabe (`-json`) mit stabilen Schlüsseln, Exit-Code ≠ 0 bei Fehlern,
   - Prüfung und Erklärtexte im Kern (Schlüsseltabelle in `internal/config` mit Beschreibung, Typ,
     Standard, Herkunft), nicht erst in der Oberfläche.
-  Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`). Nachzuziehen: `status`, `selftest`, `personas`, `profiles`, `mode`,
+  Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`), `sias setup -json`, `sias selftest -json`. Nachzuziehen: `status`, `personas`, `profiles`, `mode`,
   `pause` u. a. mit `-json`; `setup`/`doctor` (oben) als Schritte, die eine Oberfläche einzeln anzeigen
   kann.
 - **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
@@ -335,7 +351,7 @@ Nötig:
 |---------|--------|--------------|
 | 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei (**Datei, echtes Profil, Budgets, Wächter, Brave-Pfade erledigt 14.12.2026**; Namen → 2, Anzeige/Layout → 3) | – |
-| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` | 1 |
+| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; offen: Installationsname frei, bestehende Installation umstellen, Erweiterungsname selbst wählen) | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in | 1 |
 | 5 | Verhaltensparameter je Installation ziehen | 1 |
