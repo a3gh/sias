@@ -1,19 +1,67 @@
 // Package extension embeds the Brave extension into the program: after the move (P3) it lives
 // under a neutral name and must match the program in every build.
+//
+// The files in the repo carry the default identity (identity.Default). Render replaces key,
+// name, description and host name with those of the installation; with the default identity
+// the result is byte-identical to the files in the repo.
 package extension
 
 import (
+	"bytes"
 	"embed"
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sias/internal/identity"
 )
 
 //go:embed manifest.json background.js park.html park.js
 var files embed.FS
 
-// Files returns file name → content, readable in fixed order via Names.
-func Files() (map[string][]byte, []string, error) {
+// Files returns the extension of this installation (identity.Current): file name → content,
+// readable in fixed order via names.
+func Files() (map[string][]byte, []string, error) { return Render(identity.Current()) }
+
+// Render returns the extension for identity id.
+func Render(id identity.Identity) (map[string][]byte, []string, error) {
+	if err := id.Check(); err != nil {
+		return nil, nil, err
+	}
+	out, names, err := Raw()
+	if err != nil {
+		return nil, nil, err
+	}
+	d := identity.Default
+	for _, r := range []struct{ file, old, new string }{
+		{"manifest.json", `"name": ` + quote(d.Name), `"name": ` + quote(id.Name)},
+		{"manifest.json", `"description": ` + quote(d.Description), `"description": ` + quote(id.Description)},
+		{"manifest.json", `"key": ` + quote(d.Key), `"key": ` + quote(id.Key)},
+		{"background.js", `const HOST = ` + quote(d.HostName) + `;`, `const HOST = ` + quote(id.HostName) + `;`},
+		{"background.js", `[chrome.runtime.id, ` + quote(d.Name) + `, "park.html"]`, `[chrome.runtime.id, ` + quote(id.Name) + `, "park.html"]`},
+		{"park.html", `<title>` + d.Name + `</title>`, `<title>` + id.Name + `</title>`},
+	} {
+		b := out[r.file]
+		if n := bytes.Count(b, []byte(r.old)); n != 1 {
+			return nil, nil, fmt.Errorf("Erweiterung: %s enthält %q %d-mal statt einmal", r.file, r.old, n)
+		}
+		out[r.file] = bytes.Replace(b, []byte(r.old), []byte(r.new), 1)
+	}
+	return out, names, nil
+}
+
+// quote: JSON/JS string literal without HTML escaping (Check keeps <, >, & and quotes out).
+func quote(s string) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(s)
+	return string(bytes.TrimSpace(buf.Bytes()))
+}
+
+// Raw returns the files as they are in the repo (default identity).
+func Raw() (map[string][]byte, []string, error) {
 	es, err := fs.ReadDir(files, ".")
 	if err != nil {
 		return nil, nil, err

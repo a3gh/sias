@@ -53,7 +53,7 @@ func cmdTraces() error {
 		case tell(c) || tell(cl):
 			procs++
 			bad("Prozess %s: %s", c, shorten(cl, 110))
-		case strings.Contains(cl, bridge.ExtensionID) || strings.Contains(cl, "park.html"):
+		case strings.Contains(cl, bridge.ExtensionID()) || strings.Contains(cl, "park.html"):
 			procs++
 			bad("Prozess %s mit Kennung der Erweiterung in der Kommandozeile", c)
 		}
@@ -93,23 +93,23 @@ func cmdTraces() error {
 		}
 	}
 	if dd, err := brave.UserDataDir(); err == nil {
-		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json")
+		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName()+".json")
 		if b, err := os.ReadFile(mf); err == nil {
 			var m struct {
 				Path string `json:"path"`
 			}
 			_ = json.Unmarshal(b, &m)
 			if tell(m.Path) {
-				bad("Native-Messaging-Host %s → %s", bridge.HostName, m.Path)
+				bad("Native-Messaging-Host %s → %s", bridge.HostName(), m.Path)
 			} else {
-				ok("Native-Messaging-Host %s → %s", bridge.HostName, m.Path)
+				ok("Native-Messaging-Host %s → %s", bridge.HostName(), m.Path)
 			}
 		}
 		tracesProfile(dd, bad, ok)
 	}
 	if b, err := os.ReadFile(i3Config()); err == nil {
-		if strings.Contains(string(b), bridge.ParkTitle) {
-			ok("i3-Regel für Fenster „%s“", bridge.ParkTitle)
+		if strings.Contains(string(b), bridge.ParkTitle()) {
+			ok("i3-Regel für Fenster „%s“", bridge.ParkTitle())
 		}
 		if n := strings.Count(strings.ToLower(string(b)), "sias"); n > 0 {
 			bad("i3-Konfiguration: %d Erwähnung(en) von sias (Kommentare)", n)
@@ -197,7 +197,7 @@ func tracesProfile(dd string, bad, ok func(string, ...any)) {
 		names[p.Persona.Profile] = true
 	}
 	noise := map[string]bool{}
-	for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
+	for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID()) {
 		noise[d] = true
 	}
 	for _, pr := range profs {
@@ -218,9 +218,9 @@ func tracesProfile(dd string, bad, ok func(string, ...any)) {
 				} `json:"extensions"`
 			}
 			if json.Unmarshal(b, &m) == nil {
-				if e, has := m.Extensions.Settings[bridge.ExtensionID]; has && e.Path != "" {
+				if e, has := m.Extensions.Settings[bridge.ExtensionID()]; has && e.Path != "" {
 					if strings.Contains(strings.ToLower(e.Path), "sias") {
-						bad("Profil „%s“: Erweiterung „%s“ entpackt aus %s", pr.Name, bridge.ParkTitle, e.Path)
+						bad("Profil „%s“: Erweiterung „%s“ entpackt aus %s", pr.Name, bridge.ParkTitle(), e.Path)
 					} else {
 						ok("Profil „%s“: Erweiterung aus %s", pr.Name, e.Path)
 					}

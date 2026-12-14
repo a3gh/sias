@@ -160,7 +160,7 @@ func realAndNoise() (dd, realProf string, noise []string, err error) {
 	for _, p := range ps {
 		names[p.Persona.Profile] = true
 	}
-	noise = brave.NoiseDirs(dd, profs, names, bridge.ExtensionID)
+	noise = brave.NoiseDirs(dd, profs, names, bridge.ExtensionID())
 	return dd, brave.UserDir(profs, last, noise, wishProfile()), noise, nil
 }
 

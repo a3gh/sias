@@ -1,9 +1,12 @@
 package extension
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"sias/internal/identity"
 	"sort"
 	"strings"
 	"testing"
@@ -20,7 +23,7 @@ const (
 )
 
 func TestBuildRaised(t *testing.T) {
-	fs, names, err := Files()
+	fs, names, err := Raw()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,5 +47,58 @@ func TestBuildRaised(t *testing.T) {
 	hash := fmt.Sprintf("%x", h.Sum(nil))[:16]
 	if string(m[1]) != wantBuild || hash != wantHash {
 		t.Fatalf("Erweiterung geändert: BUILD in background.js erhöhen (jetzt %s, zuletzt %s), dann hier standBuild = %q und standHash = %q eintragen", m[1], wantBuild, m[1], hash)
+	}
+}
+
+// With the default identity the rendered extension is the one in the repo – an existing
+// installation sees no change and needs no reload.
+func TestRenderDefaultIsRaw(t *testing.T) {
+	raw, names, err := Raw()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := Render(identity.Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		if !bytes.Equal(raw[n], got[n]) {
+			t.Errorf("%s weicht ab", n)
+		}
+	}
+	if fs, _, _ := Files(); !bytes.Equal(fs["background.js"], raw["background.js"]) {
+		t.Error("Files ohne identity.json ist nicht die Fassung im Repo")
+	}
+}
+
+func TestRenderNewIdentity(t *testing.T) {
+	id, err := identity.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, _, err := Render(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := identity.Default
+	for n, b := range fs {
+		for _, old := range []string{d.Key, d.HostName, d.Name, d.ExtensionID} {
+			if bytes.Contains(b, []byte(old)) {
+				t.Errorf("%s enthält noch %q", n, old)
+			}
+		}
+	}
+	var m struct{ Name, Description, Key string }
+	if err := json.Unmarshal(fs["manifest.json"], &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Name != id.Name || m.Key != id.Key || m.Description != id.Description {
+		t.Fatalf("manifest: %+v", m)
+	}
+	if !bytes.Contains(fs["background.js"], []byte(`const HOST = "`+id.HostName+`";`)) {
+		t.Fatal("HOST nicht ersetzt")
+	}
+	if !bytes.Contains(fs["park.html"], []byte("<title>"+id.Name+"</title>")) {
+		t.Fatal("Titel nicht ersetzt")
 	}
 }

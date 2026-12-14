@@ -16,25 +16,27 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sias/internal/identity"
 	"sias/internal/state"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
-// HostName must match HOST in extension/background.js.
-const HostName = "local.reading.helper"
+// HostName: name of the native messaging host; extension.Render puts it into HOST in
+// background.js.
+func HostName() string { return identity.Current().HostName }
 
 // ExtensionBuild must match BUILD in extension/background.js. If an older extension
 // connects, sias reloads it.
 const ExtensionBuild = 40
 
-// ParkTitle is the window title of the extension's start page (park.html); the i3 rule moves
-// windows with this title to the scratchpad at once.
-const ParkTitle = "Reading Helper"
+// ParkTitle is the window title of the extension's start page (park.html), the extension's
+// name; the i3 rule moves windows with this title to the scratchpad at once.
+func ParkTitle() string { return identity.Current().Name }
 
-// ExtensionID follows from the public key in extension/manifest.json.
-const ExtensionID = "encejepfeoefekmmfcnpcaejjlhemdnb"
+// ExtensionID follows from the installation's public key (identity, manifest "key").
+func ExtensionID() string { return identity.Current().ExtensionID }
 
 // SocketPath lives in the user's volatile runtime directory.
 func SocketPath() (string, error) {
@@ -116,14 +118,14 @@ func Install(braveDataDir, exe string) (string, error) {
 		return "", err
 	}
 	m := map[string]any{
-		"name":            HostName,
+		"name":            HostName(),
 		"description":     "Helper",
 		"path":            exe,
 		"type":            "stdio",
-		"allowed_origins": []string{"chrome-extension://" + ExtensionID + "/"},
+		"allowed_origins": []string{"chrome-extension://" + ExtensionID() + "/"},
 	}
 	b, _ := json.MarshalIndent(m, "", "  ")
-	p := filepath.Join(d, HostName+".json")
+	p := filepath.Join(d, HostName()+".json")
 	// Atomic: Brave reads the file at every start of the host.
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {

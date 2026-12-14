@@ -273,7 +273,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		}
 		f.AddDiscovered(o.Discovery.Hosts())
 	}
-	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
+	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle()) {
 		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
 	}
 	// If Brave is not running, the call below would start Brave itself – with the park page on the
@@ -305,7 +305,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	// Whatever happens: do not leave start windows with a park page opened by this session hidden
 	// behind.
 	defer func() {
-		if n := wm.KillNewParks(before, "Brave-browser", bridge.ParkTitle); n > 0 {
+		if n := wm.KillNewParks(before, "Brave-browser", bridge.ParkTitle()); n > 0 {
 			logf("%d zurückgebliebene(s) Startfenster geschlossen", n)
 		}
 	}()
@@ -314,7 +314,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	// of the profile, which Brave brings to the front); the extension wakes up and connects. The
 	// park page (fixed title) makes i3 hide the window at once.
 	launch := func() error {
-		park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
+		park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID(), launched)
 		args := []string{"--profile-directory=" + o.ProfileDir}
 		if len(o.BraveArgs) > 0 {
 			args = o.BraveArgs

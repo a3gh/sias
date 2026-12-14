@@ -162,7 +162,7 @@ func cmdMove(args []string) error {
 	if !p.moved {
 		fmt.Printf("  3. Zustand          %s → %s (verschieben)\n", p.oldState, p.newState)
 	}
-	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json"), p.prog)
+	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json"), p.prog)
 	fmt.Printf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
 	fmt.Printf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
 	if hs := moveObstacles(p, p.moved); len(hs) > 0 {
@@ -191,7 +191,7 @@ func cmdMove(args []string) error {
 	// 3. Move the state, then the marker (from here on the new name applies)
 	if !p.moved {
 		info := moveInfo{}
-		if b, err := os.ReadFile(filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json")); err == nil {
+		if b, err := os.ReadFile(filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json")); err == nil {
 			var m struct {
 				Path string `json:"path"`
 			}
@@ -236,7 +236,7 @@ func cmdMove(args []string) error {
 	fmt.Println("  a) Alten Dienst entfernen:  rm " + p.unitOld + " && systemctl --user daemon-reload")
 	fmt.Println("  b) In Brave, Profil „Freizeit“ (und jedes weitere Rausch-Profil): brave://extensions →")
 	fmt.Println("     Entwicklermodus → „Entpackte Erweiterung laden“ → " + p.ext)
-	fmt.Println("     Bleibt „Reading Helper“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
+	fmt.Println("     Bleibt „" + bridge.ParkTitle() + "“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
 	fmt.Println("  c) In " + i3Config() + " die Startzeile ändern auf:")
 	fmt.Println("     exec --no-startup-id " + service.StartCmd())
 	fmt.Println("  d) Danach wie gewohnt: sias enable (startet " + state.NewName + ".service)")

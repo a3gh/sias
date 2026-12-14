@@ -1026,7 +1026,7 @@ func cmdBridge(args []string) error {
 		return err
 	}
 	fmt.Println("Native-Messaging-Host registriert:", p)
-	fmt.Println("Erweiterungs-ID:", bridge.ExtensionID)
+	fmt.Println("Erweiterungs-ID:", bridge.ExtensionID())
 	return nil
 }
 
@@ -1536,7 +1536,7 @@ func cmdProfileReal(args []string) error {
 		if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
 			for _, p := range ps {
 				for _, pr := range profs {
-					if pr.Dir == wish && pr.Name == p.Persona.Profile && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
+					if pr.Dir == wish && pr.Name == p.Persona.Profile && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID()) {
 						return fmt.Errorf("%q ist das Rausch-Profil der Persona %s", wish, p.Persona.ID)
 					}
 				}

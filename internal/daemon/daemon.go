@@ -638,7 +638,7 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 	langs = map[string]string{}
 	for _, pr := range profs {
 		// The name alone is not enough (brave.NoiseDirs): without the extension it is your profile.
-		if p := names[pr.Name]; p != nil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
+		if p := names[pr.Name]; p != nil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID()) {
 			noise = append(noise, pr.Dir)
 			langs[pr.Dir] = p.BraveLanguages()
 		}

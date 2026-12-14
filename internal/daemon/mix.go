@@ -39,7 +39,7 @@ func Eligible(p *persona.Persona) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !brave.HasExtension(dd, dir, bridge.ExtensionID) {
+	if !brave.HasExtension(dd, dir, bridge.ExtensionID()) {
 		return "", fmt.Errorf("Erweiterung fehlt im Profil %q (README: Erweiterung)", p.Persona.Profile)
 	}
 	return dir, nil

@@ -105,7 +105,7 @@ func stopTestInstance(dd string) {
 
 // testReady: do the test instance's data folder and native messaging host exist?
 func testReady(dd string) bool {
-	_, err := os.Stat(filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json"))
+	_, err := os.Stat(filepath.Join(dd, "NativeMessagingHosts", bridge.HostName()+".json"))
 	return err == nil
 }
 

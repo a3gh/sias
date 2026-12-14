@@ -167,7 +167,7 @@ func cmdSelfTest() error {
 		ok("keine Konfigurationsdatei, Standardwerte")
 	}
 	if dd, err := brave.UserDataDir(); err == nil {
-		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json")
+		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName()+".json")
 		var m struct {
 			Path string `json:"path"`
 		}
@@ -205,7 +205,7 @@ func cmdSelfTest() error {
 			}
 			profs, _, _ := brave.Profiles(dd)
 			want := fmt.Sprint(bridge.ExtensionBuild)
-			for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
+			for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID()) {
 				switch build, same := brave.LoadedWorker(dd, d, fs["background.js"]); {
 				case build == "":
 					hint("Erweiterung in %s: geladenes Skript nicht feststellbar", d)
@@ -288,7 +288,7 @@ func cmdSelfTest() error {
 	}
 
 	fmt.Println("Umgebung")
-	if wm.RuleInstalled(i3Config(), bridge.ParkTitle) {
+	if wm.RuleInstalled(i3Config(), bridge.ParkTitle()) {
 		ok("i3-Regel für Rausch-Fenster vorhanden")
 	} else {
 		bad("i3-Regel fehlt in %s (README: Rausch-Fenster)", i3Config())
