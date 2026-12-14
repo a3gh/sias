@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"sias/internal/compat"
+	"sias/internal/config"
 	"sync/atomic"
 	"time"
 
@@ -103,14 +104,15 @@ func ReadStatus() (Status, bool) {
 // RecalibrateAfter: age of the calibration from which the daemon recalibrates.
 const RecalibrateAfter = defaults.RecalibrateAfter
 
-// RealProfileDir: folder of your real Brave profile (configured with sias profiles real,
-// otherwise "Default").
+// RealProfileDir: folder of your real Brave profile (browser.real_profile, set with
+// sias profiles real; otherwise "Default").
 func RealProfileDir() string { return brave.RealProfile(realWanted()) }
 
-// realWanted: configured real profile, empty = automatic.
+// realWanted: configured real profile, empty = automatic. A broken configuration counts as
+// automatic here; the service loop refuses sessions while the file is broken.
 func realWanted() string {
-	st, _ := state.Load()
-	return st.RealProfileDir
+	cfg, _ := config.Load()
+	return cfg.Browser.RealProfile
 }
 
 // Recalibrate re-evaluates your profile's history (90 days) and stores the distributions.
@@ -390,6 +392,15 @@ func Run(ctx context.Context, c Config) error {
 		if !st.Active(now) {
 			continue // pause
 		}
+		// Configuration per round: sias config set … takes effect without a restart. A broken
+		// file stops the sessions instead of silently using other values.
+		cfg, err := config.Load()
+		if err != nil {
+			logf("Sitzung entfällt, Konfiguration fehlerhaft: %v", err)
+			continue
+		}
+		lim := cfg.Limits()
+		g.SetLimits(&lim)
 		if d := now.Format("2006-01-02"); d != day {
 			day, today = d, 0
 		}
@@ -439,7 +450,7 @@ func Run(ctx context.Context, c Config) error {
 		}
 		// Bandwidth (7.1): budget, and if you are downloading a lot yourself, the session is skipped.
 		if u, err := budget.Load(sd); err == nil {
-			if why := u.Exceeded(now, st.BudgetDayMB, st.BudgetMonthMB); why != "" {
+			if why := u.Exceeded(now, cfg.Budget.DayMB, cfg.Budget.MonthMB); why != "" {
 				vlog("Sitzung entfällt: %s", why)
 				continue
 			}

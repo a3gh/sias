@@ -35,7 +35,7 @@ func TestGuard(t *testing.T) {
 	}
 	check(false, 1)
 	write(t, root, "/sys/class/power_supply/ADP1/online", "0")
-	check(false, BatteryFactor)
+	check(false, DefaultLimits.BatteryFactor)
 	write(t, root, "/sys/class/power_supply/BAT0/capacity", "20")
 	check(true, 0)
 	write(t, root, "/sys/class/power_supply/ADP1/online", "1")

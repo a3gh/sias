@@ -128,8 +128,8 @@ Was heute fest auf diesen Rechner passt, muss hinter Schnittstellen. Schnitt nac
 | **Fenstermanager** | nur i3 (`i3-msg`) | `internal/wm/i3.go`, Vollbild-Prüfung `internal/guard/guard.go:131` | Schnittstelle `WindowManager` (verstecken, Workspace, Vollbild erkennen). Kandidaten: Sway (gleiche IPC wie i3, wenig Aufwand), KDE/KWin, GNOME/Mutter (schwierig, kaum Fenstersteuerung von außen). |
 | **Anzeige** | X11: virtueller Monitor per `xrandr --setmonitor`, Leerlauf per `xgb` | `internal/wm/i3.go:165–219`, `internal/activity/activity.go:13` | Wayland: Sway kann headless outputs anlegen (`swaymsg create_output`), Leerlauf über `ext-idle-notify`. Ob Chromium dort `visibilityState: visible` meldet, **ist zu prüfen** (P0-Test aus 3.3 wiederholen). |
 | **Xvfb** | 1920×1080 fest | `internal/xvfb/xvfb.go:32` | Auflösung aus dem echten Bildschirm übernehmen (sonst Fingerprint-Abweichung). |
-| **Browser** | nur Brave; Programmnamen (Datenverzeichnis seit 13.12.2026 nur noch in `standardDataDir`, `internal/brave/brave.go`) | `internal/brave/brave.go:17`, Profilordner `internal/brave/brave.go:50,114` | Andere Chromium-Browser (Chrome, Chromium, Edge, Vivaldi) wären mit demselben Ansatz möglich: Profilpfade, `Local State`-Schlüssel und Shields-Abgleich (`brave.SyncKeys`) sind Brave-spezifisch. Firefox bräuchte eine eigene Erweiterung (WebExtensions, `nativeMessaging` geht). Flatpak/Snap-Installationen haben andere Pfade und Sandbox-Grenzen für Native Messaging. |
-| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles real` (`state.RealProfileDir`, `brave.RealProfile`, `daemon.RealProfileDir`) | – | Später in die Konfigurationsdatei (Kapitel 5) |
+| **Browser** | nur Brave; Programmnamen (Datenverzeichnis seit 13.12.2026 nur noch in `standardDataDir`, `internal/brave/brave.go`) | `internal/brave/brave.go:17`, Profilordner `internal/brave/brave.go:50,114` | Andere Chromium-Browser (Chrome, Chromium, Edge, Vivaldi) wären mit demselben Ansatz möglich: Profilpfade, `Local State`-Schlüssel und Shields-Abgleich (`brave.SyncKeys`) sind Brave-spezifisch. Firefox bräuchte eine eigene Erweiterung (WebExtensions, `nativeMessaging` geht). Flatpak/Snap-Installationen haben andere Pfade und Sandbox-Grenzen für Native Messaging. Programm und Datenordner sind seit 14.12.2026 einstellbar (`browser.binary`, `browser.data_dir`). |
+| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles real` (`state.RealProfileDir`, `brave.RealProfile`, `daemon.RealProfileDir`) | – | **Erledigt 14.12.2026:** steht in der Konfigurationsdatei (`browser.real_profile`, Kapitel 5) |
 | **Tastatur** | QWERTZ-Nachbartasten für Tippfehler | `internal/typing/typing.go:92` | Layout aus dem System lesen (`setxkbmap -query`/XKB) oder konfigurieren; QWERTY, AZERTY, arabisches Layout. |
 | **Wächter** | `/proc/asound`, `/sys/class/power_supply` | `internal/guard/guard.go:74,99` | Für Linux allgemein brauchbar. PipeWire-Erkennung von Mikrofonnutzung wäre robuster. |
 | **Netz** | Ping zum Standard-Gateway | `internal/netwatch/netwatch.go:22,105` | Manche Router antworten nicht auf Ping → Rückfall auf ein anderes Ziel oder Wächter abschaltbar. |
@@ -167,6 +167,16 @@ Nötig:
     eine Update-URL, in der Regel also doch den Store. Ob ein Hinweis erscheint, ist zu prüfen.
   - Entpackt laden wie heute, aber mit Anleitung und Prüfung durch `doctor`. **Realistisch der
     Standardweg**, zu prüfen ist, wie sich Brave mit entpackten Erweiterungen über Updates verhält.
+- **Bedienung ohne Terminal (Ziel, 14.12.2026):** sias soll auch für Menschen ohne
+  Technikkenntnisse nutzbar sein, über eine normale grafische Oberfläche (Sprache offen, z. B. Rust).
+  Das CLI bleibt die Grundlage, die Oberfläche ruft es auf. Daraus folgt für jede Funktion:
+  - erreichbar ohne Dateien von Hand zu bearbeiten (Muster: `sias config set`),
+  - maschinenlesbare Ausgabe (`-json`) mit stabilen Schlüsseln, Exit-Code ≠ 0 bei Fehlern,
+  - Prüfung und Erklärtexte im Kern (Schlüsseltabelle in `internal/config` mit Beschreibung, Typ,
+    Standard, Herkunft), nicht erst in der Oberfläche.
+  Heute so gebaut: `sias config`. Nachzuziehen: `status`, `selftest`, `personas`, `profiles`, `mode`,
+  `pause` u. a. mit `-json`; `setup`/`doctor` (oben) als Schritte, die eine Oberfläche einzeln anzeigen
+  kann.
 - **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
   wahlweise die Rausch-Profile.
 
@@ -177,6 +187,20 @@ Nötig:
 - **Eine dokumentierte Konfigurationsdatei** (TOML, `$XDG_CONFIG_HOME/<name>/config.toml`) statt
   verteilter Einstellungen: Modus, Budgets (heute `budget_day_mb` in `state.json`), Wächter-Schwellen,
   echtes Profil, Fenstermanager, Namen. `state.json` bleibt reiner Laufzeitzustand.
+  **Erledigt 14.12.2026 (Fahrplan Schritt 1):** `internal/config` mit einer Schlüsseltabelle
+  (`browser.binary`, `browser.data_dir`, `browser.real_profile`, `budget.day_mb`, `budget.month_mb`,
+  `guard.min_battery`, `guard.battery_factor`, `guard.load_per_cpu`); Vorrang Umgebungsvariable >
+  Datei > alter Wert in `state.json` (nur gelesen) > Standard aus `internal/defaults`. `sias config`
+  zeigt, setzt (nur die eine Zeile, Kommentare bleiben), setzt zurück und prüft, auch als `-json`.
+  Fehlerhafte Datei: keine Sitzungen, Meldung in `status` und `selftest`. Der Dienst liest sie vor jeder
+  Sitzung neu. Abweichungen vom ursprünglichen Plan:
+  - **Modus bleibt in `state.json`.** Er ist ein Laufzeitschalter wie Ein/Aus und Pause (`sias mode`,
+    auch befristet), keine Einrichtungsentscheidung.
+  - **Namen bewusst noch nicht.** Der Ort der Datei hängt am Installationsnamen (`state.Name()`), die
+    Datei kann ihn also nicht selbst festlegen. Namen und Host-Name je Installation gehören zu
+    Schritt 2 (`sias setup` erzeugt sie, `bridge.HostName` muss zum Erweiterungs-Build passen).
+  - **Fenstermanager, virtueller Monitor (`rh-virt`/`rh`), Xvfb-Auflösung, Tastaturlayout:** Schritt 3,
+    dort als Adapter mit eigenen Schlüsseln.
 - **Sprache der Bedienung:** CLI-Ausgaben, Fehlermeldungen und Doku sind deutsch.
   Für ein internationales Publikum:
   - Persona-Format mit englischen Schlüsseln, deutsche als Alias weiter lesbar. **Erledigt
@@ -310,13 +334,15 @@ Nötig:
 | Schritt | Inhalt | Abhängig von |
 |---------|--------|--------------|
 | 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
-| 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei | – |
+| 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei (**Datei, echtes Profil, Budgets, Wächter, Brave-Pfade erledigt 14.12.2026**; Namen → 2, Anzeige/Layout → 3) | – |
 | 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in | 1 |
 | 5 | Verhaltensparameter je Installation ziehen | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
 | 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
+| 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) | 1 |
+| 7b | Grafische Oberfläche für Laien über dem CLI (Sprache offen, z. B. Rust) | 2, 7a |
 | 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
 | später | Wayland-Prüfung, weitere Chromium-Browser, KDE, Firefox | Rückmeldungen |
 

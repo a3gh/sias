@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sias/internal/config"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,13 +55,16 @@ Steuerung:
                               Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
   sias selftest               prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
   sias version                Git-Stand dieses Programms
+  sias config [-json] [check | set <schlüssel> <wert> | unset <schlüssel> | template | path]
+                              Einstellungen (echtes Profil, Datenvolumen, Wächter, Brave-Pfade)
+                              anzeigen und ändern; -json für Programme
 
 Personas & Brave:
   sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
   sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
   sias profiles real <Ordner|auto>
                               dein echtes Profil festlegen (Kalibrierung, Vorlage der Einstellungen);
-                              auto = "Default"
+                              auto = "Default"; steht in der Konfiguration (browser.real_profile)
   sias profile create <id>    Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein)
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
@@ -215,6 +219,8 @@ func main() {
 		err = cmdPersona(args)
 	case "inspect":
 		err = cmdInspect(args)
+	case "config":
+		err = cmdConfig(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -240,7 +246,16 @@ func cmdStatus() error {
 	default:
 		fmt.Println("Dienst: nicht eingerichtet (sias service install)")
 	}
-	why, fac := (&guard.Check{}).Blocked()
+	cfg, cerr := config.Load()
+	if cerr != nil {
+		fmt.Println("Konfiguration: fehlerhaft, der Dienst startet keine Sitzungen –", cerr)
+	}
+	g := &guard.Check{}
+	lim := cfg.Limits()
+	if cerr == nil {
+		g.SetLimits(&lim)
+	}
+	why, fac := g.Blocked()
 	switch {
 	case why != "":
 		fmt.Println("Wächter: keine Sitzungen –", why)
@@ -259,7 +274,7 @@ func cmdStatus() error {
 			if n := len(daemon.AvoidNow(sd)); n > 0 {
 				fmt.Printf(" · %d Host(s) nach Captcha/Sperrseite vorerst gemieden", n)
 			}
-			if why := u.Exceeded(time.Now(), s.BudgetDayMB, s.BudgetMonthMB); why != "" {
+			if why := u.Exceeded(time.Now(), cfg.Budget.DayMB, cfg.Budget.MonthMB); why != "" {
 				fmt.Print(" – ", why)
 			}
 			fmt.Println()
@@ -1493,7 +1508,7 @@ func testArgs(dd string) []string {
 	return testBraveArgs(dd)
 }
 
-// cmdProfileReal sets your real profile (state.RealProfileDir): sias calibrates from it and
+// cmdProfileReal sets your real profile (browser.real_profile in config.toml): sias calibrates from it and
 // copies its settings. auto = "Default".
 func cmdProfileReal(args []string) error {
 	if len(args) != 1 {
@@ -1528,13 +1543,21 @@ func cmdProfileReal(args []string) error {
 			}
 		}
 	}
-	st, err := state.Load()
+	var err error
+	if wish == "" {
+		err = config.Unset("browser.real_profile")
+	} else {
+		err = config.Set("browser.real_profile", wish)
+	}
 	if err != nil {
 		return err
 	}
-	st.RealProfileDir = wish
-	if err := state.Save(st); err != nil {
-		return err
+	// The old place (state.json before 14.12.2026) would otherwise still apply after "auto".
+	if st, err := state.Load(); err == nil && st.RealProfileDir != "" {
+		st.RealProfileDir = ""
+		if err := state.Save(st); err != nil {
+			return err
+		}
 	}
 	fmt.Printf("Echtes Profil: %s. Wirkt ab der nächsten Kalibrierung (sias calibrate) und nach einem Neustart des Dienstes.\n", brave.RealProfile(wish))
 	return nil

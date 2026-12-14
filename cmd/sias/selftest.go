@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"sias/extension"
+	"sias/internal/config"
 	"sort"
 	"strconv"
 	"strings"
@@ -156,6 +157,14 @@ func cmdSelfTest() error {
 		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – %s", rev[:7], head[:7], rebuild(exe))
 	} else {
 		ok("Dienst-Programm %s auf Stand %s", exe, rev[:7])
+	}
+	switch l, err := config.Load(); {
+	case err != nil:
+		bad("Konfiguration fehlerhaft, der Dienst startet keine Sitzungen: %v", err)
+	case l.Exists:
+		ok("Konfiguration %s gültig", l.Path)
+	default:
+		ok("keine Konfigurationsdatei, Standardwerte")
 	}
 	if dd, err := brave.UserDataDir(); err == nil {
 		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json")

@@ -26,7 +26,7 @@ go test ./...
 | Befehl | Zweck |
 |--------|-------|
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
-| `sias selftest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
+| `sias selftest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Konfiguration, Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
@@ -34,7 +34,8 @@ go test ./...
 | `sias mode parallel\|autonom\|gemischt [2h \| bis 18:00]` | Betriebsmodus, dauerhaft oder befristet (F-S1; danach gilt wieder der vorige) |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
-| `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`) |
+| `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`; steht als `browser.real_profile` in der Konfiguration) |
+| `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias discovery [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
@@ -55,6 +56,37 @@ go test ./...
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
 
 Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
+
+## Konfiguration
+
+Einstellungen, die du wählst, stehen in `~/.config/<name>/config.toml` (`<name>` ist `sias`, nach
+`sias move` `reading-helper`; `sias config path` zeigt den Ort, `$SIAS_CONFIG` ersetzt ihn). Die
+Datei ist optional: Fehlt sie oder eine Zeile, gilt der Standardwert. Ein Editor ist nicht nötig:
+
+```
+sias config                              alle Einstellungen mit Wert, Herkunft und Erklärung
+sias config set budget.day_mb 5000       einen Wert setzen (wird vorher geprüft)
+sias config unset budget.day_mb          zurück zum Standard
+sias config check                        Datei prüfen
+sias config template                     kommentierte Vorlage mit allen Schlüsseln ausgeben
+sias config -json [set …]                dasselbe maschinenlesbar, für Programme und eine spätere Oberfläche
+```
+
+| Schlüssel | Standard | Bedeutung |
+|-----------|----------|-----------|
+| `browser.binary` | im Suchpfad | Brave-Programm (`$SIAS_BRAVE` hat Vorrang) |
+| `browser.data_dir` | `~/.config/BraveSoftware/Brave-Browser` | Datenordner von Brave (`$SIAS_BRAVE_DATA` hat Vorrang) |
+| `browser.real_profile` | `Default` | Dein eigenes Profil (`sias profiles real`) |
+| `budget.day_mb` · `budget.month_mb` | 10240 · 204800 | Datenvolumen des Rauschens |
+| `guard.min_battery` | 30 | Akkustand in Prozent, unter dem im Akkubetrieb keine Sitzungen laufen |
+| `guard.battery_factor` | 0.5 | Anteil der Sitzungen im Akkubetrieb |
+| `guard.load_per_cpu` | 0.85 | 5-Minuten-Last je Kern, ab der sias pausiert |
+
+`set` ändert nur die eine Zeile, Kommentare bleiben. Unbekannte Schlüssel und Werte außerhalb des
+erlaubten Bereichs sind Fehler; solange die Datei fehlerhaft ist, startet der Dienst keine Sitzungen
+(`sias status` und `sias selftest` sagen das). Der Dienst liest die Datei vor jeder Sitzung neu.
+Ein echtes Profil oder Budget, das vor dem 14.12.2026 in `state.json` stand, gilt weiter, bis die
+Datei es setzt. Ein-/Ausschalten, Pause und Modus bleiben Laufzeitschalter in `state.json`.
 
 ## Fingerprint-Vergleich (P0)
 
@@ -152,8 +184,9 @@ selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
 **Ressourcen-Wächter (`internal/guard`):** Keine neue Sitzung, laufende wird beendet bei
 Videocall (ein Mikrofon nimmt auf, `/proc/asound`), Vollbild (fokussiertes Fenster, i3), hoher
 Last (5-min-Last > 0,85 je CPU) und Akku unter 30 %. Im Akkubetrieb halb so viele Sitzungen.
+Die Schwellen sind einstellbar (`guard.*`, [Konfiguration](#konfiguration)).
 **Bandbreite (7.1):** Vor jeder Sitzung prüft der Daemon das Budget (Standard 10 GB/Tag,
-200 GB/Monat; `budget_day_mb`/`budget_month_mb` in `state.json`) und misst 10 s lang die
+200 GB/Monat; `budget.day_mb`/`budget.month_mb` in der [Konfiguration](#konfiguration)) und misst 10 s lang die
 Empfangsrate – über 4 MB/s (großer Download) entfällt die Sitzung. Während der Sitzung pingt er alle
 20–40 s den Router (Median aus 3 Pings); liegt die Latenz zweimal hintereinander deutlich über dem
 Wert von vor der Sitzung, endet sie. Nur Verhalten, keine Paketdrosselung. Das Volumen ist
@@ -703,6 +736,7 @@ internal/drive/      Sitzung einer Persona (Einstieg, Suche, Link-Folgen, Scroll
 internal/daemon/     Dauerbetrieb (sias run)
 internal/schedule/   Zeitmodell aus der Kalibrierung
 internal/defaults/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
+internal/config/     Konfigurationsdatei (sias config), Schlüsseltabelle für CLI und Oberfläche
 testdata/personas/   Personas nur für die Tests (fester Stand, unabhängig von personas/)
 internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen

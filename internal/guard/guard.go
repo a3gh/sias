@@ -10,27 +10,33 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sias/internal/defaults"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// Limits.
-const (
-	MinBattery    = 30   // percent; below this no sessions on battery
-	BatteryFactor = 0.5  // rate on battery
-	LoadPerCPU    = 0.85 // 5-minute load per CPU from which to pause
-	cacheFor      = 10 * time.Second
-)
+const cacheFor = 10 * time.Second
+
+// Limits: thresholds of the guard (config.toml, section [guard]).
+type Limits struct {
+	MinBattery    int     // percent; below this no sessions on battery
+	BatteryFactor float64 // session rate on battery
+	LoadPerCPU    float64 // 5-minute load per CPU from which to pause
+}
+
+// DefaultLimits: the built-in thresholds.
+var DefaultLimits = Limits{defaults.MinBattery, defaults.BatteryFactor, defaults.LoadPerCPU}
 
 // Check reads the environment. The path prefix can be swapped for tests.
 type Check struct {
-	Root string // "" = real system
-	mu   sync.Mutex
-	at   time.Time
-	why  string
-	fac  float64
+	Root   string // "" = real system
+	limits *Limits
+	mu     sync.Mutex
+	at     time.Time
+	why    string
+	fac    float64
 }
 
 // Blocked returns a reason why no browsing should happen now ("" = free) and the factor for the
@@ -46,22 +52,37 @@ func (c *Check) Blocked() (string, float64) {
 	return c.why, c.fac
 }
 
+// SetLimits replaces the thresholds (nil = DefaultLimits) and drops the cached result.
+func (c *Check) SetLimits(l *Limits) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if l == nil && c.limits == nil || l != nil && c.limits != nil && *l == *c.limits {
+		return
+	}
+	c.limits = l
+	c.at = time.Time{}
+}
+
 func (c *Check) evaluate() (string, float64) {
+	lim := DefaultLimits
+	if c.limits != nil {
+		lim = *c.limits
+	}
 	if c.micInUse() {
 		return "Mikrofon in Benutzung (Videocall?)", 0
 	}
 	if c.Root == "" && fullscreen() {
 		return "Vollbild", 0
 	}
-	if l := c.load5(); l > LoadPerCPU*float64(runtime.NumCPU()) {
+	if l := c.load5(); l > lim.LoadPerCPU*float64(runtime.NumCPU()) {
 		return "hohe Systemlast", 0
 	}
 	onBat, capa := c.battery()
 	if onBat {
-		if capa >= 0 && capa < MinBattery {
-			return "Akku unter " + strconv.Itoa(MinBattery) + " %", 0
+		if capa >= 0 && capa < lim.MinBattery {
+			return "Akku unter " + strconv.Itoa(lim.MinBattery) + " %", 0
 		}
-		return "", BatteryFactor
+		return "", lim.BatteryFactor
 	}
 	return "", 1
 }

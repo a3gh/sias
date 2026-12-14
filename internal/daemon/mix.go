@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"sias/internal/config"
 	"sort"
 	"time"
 
@@ -105,9 +106,9 @@ func lowVideo(sd string, st state.State) bool {
 	if err != nil {
 		return true
 	}
-	day := st.BudgetDayMB
-	if day <= 0 {
-		day = budget.DefaultDayMB
+	day := int64(budget.DefaultDayMB)
+	if cfg, err := config.Load(); err == nil {
+		day = cfg.Budget.DayMB
 	}
 	used, _ := u.Today(time.Now())
 	return used*2 >= day

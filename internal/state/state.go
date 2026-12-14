@@ -23,13 +23,13 @@ type State struct {
 	Persona       string    `json:"persona,omitempty"` // active persona; empty = the service's default
 	// Weights: mix of several personas (F-P2), choice per session; empty = Persona only.
 	Weights map[string]float64 `json:"weights,omitempty"`
-	// bandwidth budget in MB (0 = default 10 GB/day, 200 GB/month, spec 7.1).
+	// Bandwidth budget in MB and RealProfileDir: before 14.12.2026 stored here, now in
+	// config.toml (budget.*, browser.real_profile). Only read as fallback by internal/config;
+	// sias profiles real clears RealProfileDir.
 	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
 	// Discovery: discover new domains and visit them after checking (F-D1–F-D7). Off by default.
-	Discovery bool `json:"discovery,omitempty" alias:"entdeckung"`
-	// RealProfileDir: folder of your own Brave profile (calibration, template for the settings,
-	// comparison); empty = "Default".
+	Discovery      bool      `json:"discovery,omitempty" alias:"entdeckung"`
 	RealProfileDir string    `json:"real_profile,omitempty" alias:"echtes_profil"`
 	ChangedAt      time.Time `json:"changed_at"`
 }

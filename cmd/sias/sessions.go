@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"path/filepath"
+	"sias/internal/config"
 	"sort"
 	"time"
 
@@ -172,8 +173,8 @@ func parseSince(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("-seit %q: Format JJJJ-MM-TT [HH:MM]", s)
 }
 
-// wishProfile: configured real profile (sias profiles real), empty = automatic.
+// wishProfile: configured real profile (browser.real_profile), empty = automatic.
 func wishProfile() string {
-	st, _ := state.Load()
-	return st.RealProfileDir
+	cfg, _ := config.Load()
+	return cfg.Browser.RealProfile
 }

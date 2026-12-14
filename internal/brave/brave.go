@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sias/internal/config"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,9 +17,14 @@ import (
 
 var candidates = []string{"brave-browser", "brave", "brave-browser-stable"}
 
-// Binary returns the path to the installed Brave binary.
+// Binary returns the path to the installed Brave binary: browser.binary from the
+// configuration ($SIAS_BRAVE, config.toml), otherwise the first candidate in PATH.
 func Binary() (string, error) {
-	if p := os.Getenv("SIAS_BRAVE"); p != "" {
+	cfg, err := config.Load()
+	if err != nil {
+		return "", err
+	}
+	if p := cfg.Browser.Binary; p != "" {
 		return p, nil
 	}
 	for _, k := range candidates {
@@ -26,7 +32,7 @@ func Binary() (string, error) {
 			return p, nil
 		}
 	}
-	return "", errors.New("Brave nicht gefunden (SIAS_BRAVE setzen)")
+	return "", errors.New("Brave nicht gefunden (sias config set browser.binary <Pfad>)")
 }
 
 // Version returns e.g. "Brave Browser 158.1.100.59".
@@ -38,9 +44,14 @@ func Version(bin string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// UserDataDir is the user's Brave data directory.
+// UserDataDir is the user's Brave data directory: browser.data_dir from the configuration
+// ($SIAS_BRAVE_DATA, config.toml), otherwise Brave's standard folder.
 func UserDataDir() (string, error) {
-	if d := os.Getenv("SIAS_BRAVE_DATA"); d != "" {
+	cfg, err := config.Load()
+	if err != nil {
+		return "", err
+	}
+	if d := cfg.Browser.DataDir; d != "" {
 		return d, nil
 	}
 	return standardDataDir()
@@ -59,8 +70,8 @@ func standardDataDir() (string, error) {
 // DefaultProfile: profile folder Brave (like every Chromium browser) creates first.
 const DefaultProfile = "Default"
 
-// RealProfile: folder of your real profile – configured (sias profiles real,
-// state.RealProfileDir) or DefaultProfile.
+// RealProfile: folder of your real profile – configured (browser.real_profile, set by
+// sias profiles real) or DefaultProfile.
 func RealProfile(wish string) string {
 	if wish != "" {
 		return wish

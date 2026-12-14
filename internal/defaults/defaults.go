@@ -87,6 +87,13 @@ const (
 	DefaultMonthMB = 200 * 1024
 )
 
+// Guard: limits for the computer's own use (adjustable in config.toml, section [guard]).
+const (
+	MinBattery    = 30   // percent; below this no sessions on battery
+	BatteryFactor = 0.5  // session rate on battery
+	LoadPerCPU    = 0.85 // 5-minute load per CPU from which to pause
+)
+
 // Evaluation of your history (calibrate): what counts as session, pause and view.
 const (
 	// SessionGap separates sessions.
