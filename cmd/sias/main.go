@@ -55,7 +55,7 @@ Steuerung:
                               Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
   sias selftest               prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
   sias version                Git-Stand dieses Programms
-  sias config [-json] [check | set <schlüssel> <wert> | unset <schlüssel> | template | path]
+  sias config [-json] [check | set <schlüssel> <wert> | unset <schlüssel> | reset | template | path]
                               Einstellungen (echtes Profil, Datenvolumen, Wächter, Brave-Pfade)
                               anzeigen und ändern; -json für Programme
 

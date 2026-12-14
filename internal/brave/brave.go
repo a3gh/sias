@@ -20,10 +20,7 @@ var candidates = []string{"brave-browser", "brave", "brave-browser-stable"}
 // Binary returns the path to the installed Brave binary: browser.binary from the
 // configuration ($SIAS_BRAVE, config.toml), otherwise the first candidate in PATH.
 func Binary() (string, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return "", err
-	}
+	cfg, _ := config.Load() // broken file: defaults and environment, see config.Load
 	if p := cfg.Browser.Binary; p != "" {
 		return p, nil
 	}
@@ -47,10 +44,7 @@ func Version(bin string) (string, error) {
 // UserDataDir is the user's Brave data directory: browser.data_dir from the configuration
 // ($SIAS_BRAVE_DATA, config.toml), otherwise Brave's standard folder.
 func UserDataDir() (string, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return "", err
-	}
+	cfg, _ := config.Load() // broken file: defaults and environment, see config.Load
 	if d := cfg.Browser.DataDir; d != "" {
 		return d, nil
 	}

@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BurntSushi/toml"
 )
@@ -211,7 +212,9 @@ type Loaded struct {
 }
 
 // Load reads the configuration. A missing file is no error (built-in defaults); a file with
-// syntax errors, unknown keys or values out of range is.
+// syntax errors, unknown keys or values out of range is. With an error the result still holds
+// the defaults plus environment variables, for callers that must keep working (kill switch,
+// native messaging host, finding Brave); the service refuses sessions on the error.
 func Load() (Loaded, error) {
 	p, err := Path()
 	if err != nil {
@@ -224,6 +227,11 @@ func Load() (Loaded, error) {
 	l, err := parse(string(b))
 	l.Path, l.Exists = p, rerr == nil
 	if err != nil {
+		l.Config = Default()
+		for _, k := range Keys {
+			l.Origin[k.Name] = FromDefault
+		}
+		env(&l)
 		return l, fmt.Errorf("%s: %w", p, err)
 	}
 	legacy(&l)
@@ -265,6 +273,9 @@ func parse(text string) (Loaded, error) {
 // legacy takes over values that `sias profiles real` stored in state.json before 14.12.2026,
 // as long as the file does not set them. Read only; the state folder is not created.
 func legacy(l *Loaded) {
+	if testing.Testing() && os.Getenv("XDG_STATE_HOME") == "" {
+		return // tests never read the real state
+	}
 	base, err := state.StateBase()
 	if err != nil {
 		return
@@ -303,6 +314,20 @@ func env(l *Loaded) {
 	}
 }
 
+// Reset moves the file aside (config.toml.bak-<time>) so that the defaults apply again – the
+// way out of a broken file without an editor. Returns the backup path ("" if there was no file).
+func Reset() (string, error) {
+	p, err := Path()
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	bak := p + ".bak-" + time.Now().Format("20060102-150405")
+	return bak, os.Rename(p, bak)
+}
+
 // Set writes one value into the file (created if missing). Only the line of this key changes;
 // comments and order stay. The value is checked before anything is written.
 func Set(name, value string) error { return edit(name, &value) }
@@ -327,7 +352,7 @@ func edit(name string, value *string) error {
 		return nil
 	}
 	if _, err := parse(string(old)); err != nil {
-		return fmt.Errorf("%s ist fehlerhaft, erst von Hand berichtigen: %w", p, err)
+		return fmt.Errorf("%s ist fehlerhaft (berichtigen oder sias config reset): %w", p, err)
 	}
 	var line string
 	if value != nil {

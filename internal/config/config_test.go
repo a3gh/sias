@@ -179,3 +179,30 @@ func TestPrecedence(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestBrokenFileKeepsDefaultsAndEnv(t *testing.T) {
+	p := isolate(t)
+	os.MkdirAll(filepath.Dir(p), 0o700)
+	os.WriteFile(p, []byte("[budget]\nday_mb = -5\n"), 0o600)
+	t.Setenv("SIAS_BRAVE_DATA", "/x")
+	l, err := Load()
+	if err == nil {
+		t.Fatal("kein Fehler")
+	}
+	if l.Budget != Default().Budget || l.Browser.DataDir != "/x" || l.Origin["budget.day_mb"] != FromDefault {
+		t.Fatalf("Rückfall: %+v %v", l.Config, l.Origin)
+	}
+	bak, err := Reset()
+	if err != nil || bak == "" {
+		t.Fatalf("Reset: %q %v", bak, err)
+	}
+	if b, _ := os.ReadFile(bak); string(b) != "[budget]\nday_mb = -5\n" {
+		t.Fatalf("Sicherung: %q", b)
+	}
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	if bak, err := Reset(); bak != "" || err != nil {
+		t.Fatalf("Reset ohne Datei: %q %v", bak, err)
+	}
+}

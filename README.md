@@ -35,7 +35,7 @@ go test ./...
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
 | `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`; steht als `browser.real_profile` in der Konfiguration) |
-| `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
+| `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| reset \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias discovery [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
@@ -68,6 +68,7 @@ sias config                              alle Einstellungen mit Wert, Herkunft u
 sias config set budget.day_mb 5000       einen Wert setzen (wird vorher geprüft)
 sias config unset budget.day_mb          zurück zum Standard
 sias config check                        Datei prüfen
+sias config reset                        Datei beiseitelegen (Sicherung), alles auf Standard
 sias config template                     kommentierte Vorlage mit allen Schlüsseln ausgeben
 sias config -json [set …]                dasselbe maschinenlesbar, für Programme und eine spätere Oberfläche
 ```
@@ -84,7 +85,7 @@ sias config -json [set …]                dasselbe maschinenlesbar, für Progra
 
 `set` ändert nur die eine Zeile, Kommentare bleiben. Unbekannte Schlüssel und Werte außerhalb des
 erlaubten Bereichs sind Fehler; solange die Datei fehlerhaft ist, startet der Dienst keine Sitzungen
-(`sias status` und `sias selftest` sagen das). Der Dienst liest die Datei vor jeder Sitzung neu.
+(`sias status` und `sias selftest` sagen das; `sias config reset` hilft ohne Editor heraus). Der Dienst liest die Datei vor jeder Sitzung neu.
 Ein echtes Profil oder Budget, das vor dem 14.12.2026 in `state.json` stand, gilt weiter, bis die
 Datei es setzt. Ein-/Ausschalten, Pause und Modus bleiben Laufzeitschalter in `state.json`.
 

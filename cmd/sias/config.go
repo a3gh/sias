@@ -62,6 +62,17 @@ func cmdConfig(args []string) error {
 			return err
 		}
 		return reportKey(rest[0], *asJSON)
+	case "reset":
+		bak, err := config.Reset()
+		if err != nil {
+			return err
+		}
+		if bak == "" {
+			fmt.Println("Keine Konfigurationsdatei, es gelten schon die Standardwerte.")
+		} else {
+			fmt.Println("Konfiguration zurückgesetzt, alte Datei gesichert:", bak)
+		}
+		return nil
 	case "template":
 		fmt.Print(config.Template())
 		return nil
@@ -73,7 +84,7 @@ func cmdConfig(args []string) error {
 		fmt.Println(p)
 		return nil
 	}
-	return fmt.Errorf("unbekannt: sias config %s (erlaubt: check, set, unset, template, path)", sub)
+	return fmt.Errorf("unbekannt: sias config %s (erlaubt: check, set, unset, reset, template, path)", sub)
 }
 
 // reportKey prints the effective value of one key after a change.

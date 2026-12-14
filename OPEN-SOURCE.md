@@ -174,7 +174,7 @@ Nötig:
   - maschinenlesbare Ausgabe (`-json`) mit stabilen Schlüsseln, Exit-Code ≠ 0 bei Fehlern,
   - Prüfung und Erklärtexte im Kern (Schlüsseltabelle in `internal/config` mit Beschreibung, Typ,
     Standard, Herkunft), nicht erst in der Oberfläche.
-  Heute so gebaut: `sias config`. Nachzuziehen: `status`, `selftest`, `personas`, `profiles`, `mode`,
+  Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`). Nachzuziehen: `status`, `selftest`, `personas`, `profiles`, `mode`,
   `pause` u. a. mit `-json`; `setup`/`doctor` (oben) als Schritte, die eine Oberfläche einzeln anzeigen
   kann.
 - **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
