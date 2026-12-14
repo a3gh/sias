@@ -16,43 +16,43 @@ import (
 	"time"
 )
 
-// Prüfkette für neu entdeckte Domains (Pflichtenheft F-D7). Neue Domains werden nie während
-// einer Sitzung zugelassen: Die Sitzung sammelt nur Kandidaten (Candidate), die Prüfung läuft
-// offline dazwischen (BlockedBy, CategoryHits, HostWords), zugelassene Domains kommen erst in den
-// Filter der nächsten Sitzung (AddDiscovered) und damit in die Regel der Erweiterung.
+// Check chain for newly discovered domains (spec F-D7). New domains are never admitted during
+// a session: the session only collects candidates (Candidate), the check runs offline in
+// between (BlockedBy, CategoryHits, HostWords), admitted domains only enter the filter of the
+// next session (AddDiscovered) and thus the extension's rule.
 
-// UT1 sind die Kategorie-Listen der Université Toulouse Capitole (CC BY-SA 4.0), ein tar.gz mit
-// einem Ordner je Kategorie. sias liest daraus nur die Dateien <Kategorie>/domains der
-// UT1Kategorien, direkt aus dem Archiv (nichts wird entpackt). Sie gelten nur für neu entdeckte
-// Domains, nie für die Startseiten der Personas (die sind kuratiert; UT1 führt z. B. auch große
-// Foren und Shops).
+// UT1 are the category lists of Université Toulouse Capitole (CC BY-SA 4.0), a tar.gz with one
+// folder per category. sias only reads the files <category>/domains of UT1Kategorien from it,
+// directly from the archive (nothing is unpacked). They only apply to newly discovered domains,
+// never to the personas' start pages (those are curated; UT1 also lists e.g. big forums and
+// shops).
 var UT1 = Source{"ut1-blacklists.tar.gz", "https://dsi.ut-capitole.fr/blacklists/download/blacklists.tar.gz",
 	"UT1 Toulouse (CC BY-SA 4.0): Kategorien für neu entdeckte Domains"}
 
-// UT1Kategorien: Kategorien, deren Domains nie neu aufgenommen werden (F-X1, F-X1a, F-X2, F-X3,
-// F-D10). Erwachsenen-Domains kämen laut F-D8 in eine Vorschlagsliste; solange die Positivliste
-// F-X1a fehlt, werden sie einfach gesperrt.
+// UT1Kategorien: categories whose domains are never admitted (F-X1, F-X1a, F-X2, F-X3,
+// F-D10). According to F-D8 adult domains would go into a suggestion list; as long as the
+// allow list F-X1a is missing, they are simply blocked.
 var UT1Kategorien = []string{
-	// Erwachsene (F-X1a, F-D8)
+	// adult (F-X1a, F-D8)
 	"adult", "mixed_adult", "lingerie", "dating",
-	// strafbar oder gefährlich (F-X1)
+	// criminal or dangerous (F-X1)
 	"agressif", "dangerous_material", "drogue", "sect", "hacking", "warez", "ddos", "stalkerware",
 	"malware", "phishing", "cryptojacking", "dialer", "remote-control", "fakenews",
-	// Glücksspiel, Betrug, Schummeln
-	"gambling", "arjel", "tricheur", // nicht tricheur_pix: laut UT1 nur für eine französische Prüfung
+	// gambling, fraud, cheating
+	"gambling", "arjel", "tricheur", // not tricheur_pix: according to UT1 only for a French exam
 
-	// Umgehung, Weiterleitung, Downloads, Werbung (F-D10, F-X2, F-X3)
+	// circumvention, redirection, downloads, advertising (F-D10, F-X2, F-X3)
 	"redirector", "strict_redirector", "strong_redirector", "shortener", "residential-proxies",
 	"vpn", "filehosting", "publicite", "marketingware", "reaffected", "dynamic-dns",
 }
 
-// Grenzen für neu entdeckte Hosts (F-X4, F-D11): deutlich vorsichtiger als für Startseiten.
+// Limits for newly discovered hosts (F-X4, F-D11): clearly more careful than for start pages.
 const (
 	DiscoveredMinGap    = 20 * time.Second
 	DiscoveredPerWindow = 6
 )
 
-// UpdateUT1 lädt die UT1-Listen nach dir.
+// UpdateUT1 downloads the UT1 lists to dir.
 func UpdateUT1(ctx context.Context, dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -62,7 +62,7 @@ func UpdateUT1(ctx context.Context, dir string) error {
 	return fetch(ctx, UT1.URL, filepath.Join(dir, UT1.Name))
 }
 
-// UT1Age: Alter der UT1-Listen; ok=false, wenn sie fehlen.
+// UT1Age: age of the UT1 lists; ok=false if they are missing.
 func UT1Age(dir string) (time.Duration, bool) {
 	st, err := os.Stat(filepath.Join(dir, UT1.Name))
 	if err != nil {
@@ -71,9 +71,9 @@ func UT1Age(dir string) (time.Duration, bool) {
 	return time.Since(st.ModTime()), true
 }
 
-// CategoryHits gleicht hosts (und ihre übergeordneten Domains) gegen die UT1Kategorien ab und
-// liefert Host → Kategorie für jeden Treffer. Liest das Archiv als Datenstrom; fehlt es oder ist
-// eine der Kategorien nicht darin, ist das ein Fehler (dann wird nichts zugelassen).
+// CategoryHits matches hosts (and their parent domains) against UT1Kategorien and returns
+// host → category for every hit. Reads the archive as a stream; if it is missing or one of
+// the categories is not in it, that is an error (then nothing is admitted).
 func CategoryHits(dir string, hosts []string) (map[string]string, error) {
 	fh, err := os.Open(filepath.Join(dir, UT1.Name))
 	if err != nil {
@@ -84,19 +84,19 @@ func CategoryHits(dir string, hosts []string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	want := map[string]string{} // Pfad im Archiv → Kategorie
+	want := map[string]string{} // path in the archive → category
 	for _, c := range UT1Kategorien {
 		want["blacklists/"+c+"/domains"] = c
 	}
-	// Alle Domains, die einen der Hosts abdecken: a.b.example.org → a.b.example.org, b.example.org,
-	// example.org (ohne die Endung allein).
+	// All domains covering one of the hosts: a.b.example.org → a.b.example.org, b.example.org,
+	// example.org (without the bare suffix).
 	suffix := map[string]bool{}
 	for _, h := range hosts {
 		for d := normHost(h); strings.Contains(d, "."); d = d[strings.IndexByte(d, '.')+1:] {
 			suffix[d] = true
 		}
 	}
-	found := map[string]string{} // Domain → Kategorie
+	found := map[string]string{} // domain → category
 	seen := map[string]bool{}
 	tr := tar.NewReader(gz)
 	for {
@@ -157,8 +157,8 @@ func blockedByCat(found map[string]string, h string) string {
 	}
 }
 
-// BlockedBy gleicht hosts gegen die Malware-/Phishing-Listen (Sources) ab: Host → Eintrag.
-// Fehlen die Listen, ist das ein Fehler.
+// BlockedBy matches hosts against the malware/phishing lists (Sources): host → entry.
+// Missing lists are an error.
 func BlockedBy(dir string, hosts []string) (map[string]string, error) {
 	if _, ok := Age(dir); !ok {
 		return nil, fmt.Errorf("Sperrlisten fehlen in %s – erst: sias blocklists update", dir)
@@ -176,7 +176,7 @@ func BlockedBy(dir string, hosts []string) (map[string]string, error) {
 	return out, nil
 }
 
-// HostWords prüft einen Hostnamen auf Sperr- und Erwachsenenwörter; Rückgabe: Grund oder "".
+// HostWords checks a host name for block and adult words; returns the reason or "".
 func HostWords(h string) string {
 	h = strings.ReplaceAll(normHost(h), "-", " ")
 	if hit(h, absoluteWords, absoluteNorm) != "" {
@@ -188,8 +188,8 @@ func HostWords(h string) string {
 	return ""
 }
 
-// Candidate liefert den Host eines Links auf eine fremde Domain, wenn der Link alle Prüfungen
-// außer der Positivliste besteht; sonst "". Aufgerufen wird nichts.
+// Candidate returns the host of a link to a foreign domain if the link passes all checks
+// except the allow list; otherwise "". Nothing is visited.
 func (f *Filter) Candidate(href, text, rel string) string {
 	u, err := url.Parse(href)
 	if err != nil {
@@ -205,9 +205,8 @@ func (f *Filter) Candidate(href, text, rel string) string {
 	return h
 }
 
-// AddDiscovered nimmt geprüfte neue Hosts in die Positivliste dieser Sitzung auf (vor dem
-// Öffnen des Rausch-Tabs, damit sie in der Regel der Erweiterung stehen). Hosts auf einer
-// Sperrliste bleiben draußen.
+// AddDiscovered adds checked new hosts to this session's allow list (before the noise tab is
+// opened, so that they are in the extension's rule). Hosts on a block list stay out.
 func (f *Filter) AddDiscovered(hosts []string) {
 	for _, h := range hosts {
 		h = normHost(h)
@@ -220,7 +219,7 @@ func (f *Filter) AddDiscovered(hosts []string) {
 	sort.Strings(f.discovered)
 }
 
-// DiscoveredHost: der neu entdeckte Host, zu dem h gehört (h selbst oder übergeordnet), sonst "".
+// DiscoveredHost: the newly discovered host h belongs to (h itself or a parent), otherwise "".
 func (f *Filter) DiscoveredHost(h string) string {
 	h = normHost(h)
 	for _, d := range f.discovered {
@@ -231,7 +230,7 @@ func (f *Filter) DiscoveredHost(h string) string {
 	return ""
 }
 
-// RemoveDiscovered nimmt einen gesperrten neuen Host sofort aus der Positivliste der Sitzung.
+// RemoveDiscovered removes a blocked new host from the session's allow list at once.
 func (f *Filter) RemoveDiscovered(h string) {
 	h = normHost(h)
 	drop := func(xs []string) []string {

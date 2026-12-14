@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// fehlend zählt nur Commits, die das Programm ändern.
+// fehlend only counts commits that change the program.
 func TestFehlend(t *testing.T) {
 	d := t.TempDir()
 	git := func(args ...string) string {
@@ -36,7 +36,7 @@ func TestFehlend(t *testing.T) {
 	doku := commit("README.md")
 	test := commit("internal/x_test.go")
 	neu := commit("internal/b.go")
-	sub := filepath.Join(d, "internal") // wie der Aufruf aus einem Unterordner
+	sub := filepath.Join(d, "internal") // like a call from a subfolder
 	for _, c := range []struct {
 		rev, head string
 		want      int

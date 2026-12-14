@@ -12,20 +12,20 @@ import (
 	"time"
 )
 
-// CreateOptions steuern das Anlegen eines Rausch-Profils.
+// CreateOptions control the creation of a noise profile.
 type CreateOptions struct {
-	Name    string // Anzeigename, z. B. "Freizeit"
-	Backup  string // Verzeichnis für die Sicherung von "Local State" (außerhalb des Brave-Ordners)
-	Display string // X-Display für den unsichtbaren Erststart (Xvfb)
+	Name    string // display name, e.g. "Freizeit"
+	Backup  string // directory for the backup of "Local State" (outside the Brave folder)
+	Display string // X display for the invisible first start (Xvfb)
 }
 
-// CreateProfile legt ein neues Brave-Profil an. Brave muss dafür beendet sein, weil Brave
-// "Local State" beim Beenden überschreibt. Ablauf:
-//  1. Sicherung von "Local State"
-//  2. Brave einmal unsichtbar mit --profile-directory=<neu> starten und sauber beenden
-//  3. Anzeigenamen setzen, zuletzt genutztes Profil wiederherstellen, Profilauswahl beim Start aus
+// CreateProfile creates a new Brave profile. Brave must not be running, because Brave
+// overwrites "Local State" when it exits. Steps:
+//  1. back up "Local State"
+//  2. start Brave invisibly once with --profile-directory=<new> and shut it down cleanly
+//  3. set the display name, restore the last used profile, turn off the profile picker at start
 //
-// Rückgabe: Ordnername des neuen Profils (z. B. "Profile 1").
+// Returns the folder name of the new profile (e.g. "Profile 1").
 func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 	if RunningFor(dataDir) {
 		return "", errors.New("Brave läuft — bitte Brave vollständig schließen und erneut versuchen")
@@ -57,7 +57,7 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 	}
 
 	lsPath := filepath.Join(dataDir, "Local State")
-	// Sicherung außerhalb des Brave-Verzeichnisses: dort hinterlässt sias keine Spuren.
+	// Backup outside the Brave directory: sias leaves no traces there.
 	bdir := o.Backup
 	if bdir == "" {
 		return "", errors.New("kein Sicherungsverzeichnis angegeben")
@@ -70,10 +70,10 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 		return "", fmt.Errorf("Sicherung: %w", err)
 	}
 
-	// Erststart: Brave legt den Profilordner an und trägt ihn in "Local State" ein.
+	// First start: Brave creates the profile folder and enters it in "Local State".
 	args := []string{"--profile-directory=" + dir}
 	if def, err := standardDataDir(); err == nil && filepath.Clean(dataDir) != def {
-		args = append(args, "--user-data-dir="+dataDir) // nur für Tests mit abweichendem Verzeichnis
+		args = append(args, "--user-data-dir="+dataDir) // only for tests with a different directory
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(), "DISPLAY="+o.Display)
@@ -82,24 +82,24 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 	}
 	prefs := filepath.Join(dataDir, dir, "Preferences")
 	ok := false
-	for i := 0; i < 300; i++ { // bis 30 s
+	for i := 0; i < 300; i++ { // up to 30 s
 		if _, err := os.Stat(prefs); err == nil {
 			ok = true
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	time.Sleep(3 * time.Second) // Erstinitialisierung abschließen lassen
-	// Der Starter (/usr/bin/brave-browser) ist ein Shell-Skript, das Signale nicht weiterreicht.
-	// Daher die eigentlichen Brave-Hauptprozesse beenden und warten, bis alle weg sind —
-	// sonst überschreibt Brave beim späten Beenden unsere Änderungen.
+	time.Sleep(3 * time.Second) // let the first initialisation finish
+	// The launcher (/usr/bin/brave-browser) is a shell script that does not forward signals.
+	// So stop the actual Brave main processes and wait until all are gone —
+	// otherwise Brave overwrites our changes when it exits late.
 	debugf("Hauptprozesse vor SIGTERM: %v", MainPIDs(dataDir))
 	for _, pid := range MainPIDs(dataDir) {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
 	}
 	go func() { _ = cmd.Wait() }()
 	gone := false
-	for i := 0; i < 200; i++ { // bis 20 s
+	for i := 0; i < 200; i++ { // up to 20 s
 		if !RunningFor(dataDir) {
 			gone = true
 			break
@@ -118,7 +118,7 @@ func CreateProfile(bin, dataDir string, o CreateOptions) (string, error) {
 		return "", errors.New("Brave hat das Profil nicht angelegt")
 	}
 
-	// Neuer Profilordner wurde angelegt; Anzeigenamen und Startverhalten setzen.
+	// The new profile folder was created; set display name and start behaviour.
 	if err := patchJSON(lsPath, func(m map[string]any) error {
 		p := obj(m, "profile")
 		ic := obj(p, "info_cache")
@@ -170,7 +170,7 @@ func obj(m map[string]any, k string) map[string]any {
 	return v
 }
 
-// patchJSON ändert eine JSON-Datei verlustfrei (Zahlen bleiben exakt) und schreibt atomar.
+// patchJSON changes a JSON file losslessly (numbers stay exact) and writes atomically.
 func patchJSON(path string, f func(map[string]any) error) error {
 	b, err := os.ReadFile(path)
 	if err != nil {

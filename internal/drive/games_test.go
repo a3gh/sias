@@ -43,7 +43,7 @@ func TestGameContext(t *testing.T) {
 	}
 }
 
-// Je Website und Sitzung nur ein Spiel.
+// Only one game per site and session.
 func TestWantPlay(t *testing.T) {
 	p, f, _ := setup(t)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)

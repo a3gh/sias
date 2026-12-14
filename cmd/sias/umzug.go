@@ -20,10 +20,10 @@ import (
 	"sias/internal/state"
 )
 
-// Umzug auf neutrale Namen (P3): Programm, Erweiterung, Personas, Zustand, Native-Messaging-Host
-// und Dienst heißen danach „reading-helper“ statt „sias“. Ohne -ausfuehren nur ein Probelauf.
-// systemctl ruft der Befehl nie auf – die Schritte am Dienst und in Brave macht der Nutzer.
-// Nach dem Umzug aktualisiert ein erneuter Aufruf Programm, Erweiterung und Personas.
+// Move to neutral names (P3): program, extension, personas, state, native messaging host and
+// service are then called "reading-helper" instead of "sias". Without -ausfuehren only a dry
+// run. The command never calls systemctl – the user does the steps on the service and in
+// Brave. After the move, running it again updates program, extension and personas.
 
 type umzugInfo struct {
 	AltesProgramm string `json:"altes_programm"`
@@ -80,10 +80,10 @@ func planUmzug() (umzugPlan, error) {
 	return p, nil
 }
 
-// umzugHindernisse: Was einem Umzug jetzt im Weg steht (leer = frei).
+// umzugHindernisse: what stands in the way of a move right now (empty = free).
 //
-// Nach dem Umzug (Aktualisierung) stören laufender Dienst und Host nicht: Programm, Erweiterung
-// und Personas werden atomar ersetzt, ein laufender Prozess behält seine alte Datei.
+// After the move (update) a running service and host do not get in the way: program,
+// extension and personas are replaced atomically, a running process keeps its old file.
 func umzugHindernisse(p umzugPlan, update bool) []string {
 	var out []string
 	if update {
@@ -175,18 +175,18 @@ func cmdUmzug(args []string) error {
 		return nil
 	}
 
-	// 1. Programm (atomar)
+	// 1. Program (atomic)
 	if err := copyAtomic(p.exe, p.prog, 0o755); err != nil {
 		return fmt.Errorf("Programm: %w", err)
 	}
-	// 2. Erweiterung und Personas
+	// 2. Extension and personas
 	if err := extension.Write(p.ext); err != nil {
 		return fmt.Errorf("Erweiterung: %w", err)
 	}
 	if err := copyPersonas(p.personaSrc, p.pers); err != nil {
 		return fmt.Errorf("Personas: %w", err)
 	}
-	// 3. Zustand verschieben, dann Marker (ab hier gilt der neue Name)
+	// 3. Move the state, then the marker (from here on the new name applies)
 	if !p.moved {
 		info := umzugInfo{}
 		if b, err := os.ReadFile(filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json")); err == nil {
@@ -195,7 +195,7 @@ func cmdUmzug(args []string) error {
 			info.AltesProgramm = m.Path
 		}
 		info.AlteErw = filepath.Join(filepath.Dir(filepath.Dir(p.exe)), "extension")
-		_ = os.Remove(p.newState) // leer angelegt (z. B. durch einen Aufruf von Dir) – sonst schlägt rename fehl
+		_ = os.Remove(p.newState) // created empty (e.g. by a call of Dir) – otherwise rename fails
 		if err := os.Rename(p.oldState, p.newState); err != nil {
 			return fmt.Errorf("Zustand verschieben: %w", err)
 		}
@@ -204,18 +204,18 @@ func cmdUmzug(args []string) error {
 			return fmt.Errorf("Marker: %w", err)
 		}
 	}
-	// 4. Native-Messaging-Host auf das neue Programm (erst jetzt: es liegt bereit)
+	// 4. Native messaging host to the new program (only now: it is in place)
 	if _, err := bridge.Install(p.braveDD, p.prog); err != nil {
 		return fmt.Errorf("Native-Messaging-Host: %w", err)
 	}
-	// 5. Unit (systemctl macht der Nutzer)
+	// 5. Unit (the user runs systemctl)
 	if err := os.MkdirAll(filepath.Dir(p.unitNew), 0o755); err != nil {
 		return err
 	}
 	if err := writeAtomic(p.unitNew, []byte(service.Unit(p.prog, "", "")), 0o644); err != nil {
 		return fmt.Errorf("Dienst: %w", err)
 	}
-	// 6. Test-Instanz: ihr Manifest zeigt auf das Programm
+	// 6. Test instance: its manifest points to the program
 	if _, err := os.Stat(p.testDD); err == nil {
 		if _, err := bridge.Install(p.testDD, p.prog); err != nil {
 			return fmt.Errorf("Test-Instanz: %w", err)
@@ -319,7 +319,7 @@ func copyAtomic(src, dst string, mode os.FileMode) error {
 	return os.Rename(tmp, dst)
 }
 
-// copyPersonas kopiert die Persona-Dateien (*.toml) und ersetzt dabei den ganzen Ordner atomar.
+// copyPersonas copies the persona files (*.toml), replacing the whole folder atomically.
 func copyPersonas(src, dst string) error {
 	es, err := os.ReadDir(src)
 	if err != nil {

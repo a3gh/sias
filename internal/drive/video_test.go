@@ -11,7 +11,7 @@ import (
 func TestWatchPlan(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 3))
 	const n = 20000
-	length := 600.0 // 10-min-Video
+	length := 600.0 // 10 min video
 	var none, short, full int
 	var total time.Duration
 	for i := 0; i < n; i++ {
@@ -39,7 +39,7 @@ func TestWatchPlan(t *testing.T) {
 	if f := frac(full); f < 0.11 || f > 0.17 { // 0.8 · 0.7 · 0.25
 		t.Errorf("ganz geschaut %.2f, erwartet ~0.14", f)
 	}
-	// Kurze Clips nie, Rest der Sitzung und Obergrenze werden eingehalten.
+	// Never short clips; the rest of the session and the upper limit are respected.
 	if watchPlan(rng, 15, time.Hour) != 0 {
 		t.Error("Clip unter 20 s geschaut")
 	}

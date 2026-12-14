@@ -10,16 +10,16 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Blättern (F-N8): Foren-Threads, Bücher in Bibliotheken, Artikelserien und Ergebnisseiten
-// liest ein Mensch Seite für Seite. Ein Blätter-Lauf hat eine eigene, geometrisch verteilte
-// Länge und zählt nicht gegen max_tiefe – sonst bräche ein langer Thread nach wenigen Seiten ab.
+// Paging (F-N8): a human reads forum threads, books in libraries, article series and results
+// pages page by page. A paging run has its own geometrically distributed length and does not
+// count against max_tiefe – otherwise a long thread would break off after a few pages.
 
-// Linktexte für „nächste Seite“ (de/en/ar), klein geschrieben, ohne Leerraum am Rand.
+// link texts for "next page" (de/en/ar), lower case, without surrounding whitespace.
 var nextTexts = map[string]bool{
 	"weiter": true, "nächste": true, "nächste seite": true, "vor": true, "vorwärts": true,
 	"next": true, "next page": true, "next »": true, "next ›": true, "older posts": true, "older": true,
 	"التالي": true, "الصفحة التالية": true, "التالية": true, "التالى": true,
-	"›": true, "→": true, ">": true, // „»“/„>>“ heißt in vielen Seitenleisten „letzte Seite“
+	"›": true, "→": true, ">": true, // "»"/">>" means "last page" in many page bars
 }
 
 var (
@@ -28,9 +28,9 @@ var (
 	pathNumRe  = regexp.MustCompile(`^(.*/)(\d+)/?$`)
 )
 
-// nextPage liefert den sichtbaren Link auf die nächste Seite oder "". Reihenfolge:
-// rel=next am Link, Link mit der Adresse aus <link rel="next">, eindeutiger Linktext,
-// Seitenzahl in Parameter oder Pfad genau um eins erhöht. Nur Links auf demselben Host.
+// nextPage returns the visible link to the next page or "". Order: rel=next on the link, link
+// with the address from <link rel="next">, unambiguous link text, page number in parameter or
+// path increased by exactly one. Only links on the same host.
 func nextPage(pg pageInfo) string {
 	cur, err := url.Parse(pg.URL)
 	if err != nil || calendarLike(cur) {
@@ -67,7 +67,7 @@ func nextPage(pg pageInfo) string {
 	return ""
 }
 
-// successor: Adresse der Folgeseite nach Seitenzahl in der Form von canon, oder "".
+// successor: address of the following page by page number in the form of canon, or "".
 func successor(u *url.URL) string {
 	q := u.Query()
 	for _, k := range pageParams {
@@ -82,7 +82,7 @@ func successor(u *url.URL) string {
 			return canon(v.String())
 		}
 	}
-	// Erste Seite ohne Zahl: Folgeseite trägt page=2 bzw. /page/2.
+	// First page without a number: the following page carries page=2 or /page/2.
 	for _, re := range []*regexp.Regexp{pathPageRe, pathNumRe} {
 		if m := re.FindStringSubmatch(u.Path); m != nil {
 			n, _ := strconv.Atoi(m[2])
@@ -97,8 +97,7 @@ func successor(u *url.URL) string {
 	return ""
 }
 
-// canon: Adresse ohne Fragment, Parameter sortiert – Seiten verlinken Parameter in beliebiger
-// Reihenfolge.
+// canon: address without fragment, parameters sorted – pages link parameters in any order.
 func canon(h string) string {
 	u, err := url.Parse(h)
 	if err != nil {
@@ -110,7 +109,7 @@ func canon(h string) string {
 	return u.String()
 }
 
-// Kalender und Terminlisten: „weiter“ führt dort endlos in die Zukunft (F-D10).
+// Calendars and event lists: "next" leads endlessly into the future there (F-D10).
 var (
 	calendarWords = []string{"calendar", "kalender", "termine", "events", "veranstaltungen", "agenda"}
 	datePathRe    = regexp.MustCompile(`/(19|20)\d\d/(0?[1-9]|1[0-2])(/|$)`)
@@ -132,7 +131,7 @@ func calendarLike(u *url.URL) bool {
 	return datePathRe.MatchString(lp)
 }
 
-// runLength: Länge eines Blätter-Laufs, geometrisch mit Mittel mean, mindestens 1.
+// runLength: length of a paging run, geometric with mean mean, at least 1.
 func runLength(rng *rand.Rand, mean float64) int {
 	n := 1
 	for n < vorgaben.PageMax && rng.Float64() < 1-1/mean {

@@ -42,7 +42,7 @@ func TestTypoRateRoughly(t *testing.T) {
 			}
 		}
 	}
-	// 31 Buchstaben × 3,5 % → etwa 2/3 der Anfragen haben mindestens einen Fehler.
+	// 31 letters × 3.5 % → about 2/3 of the queries have at least one error.
 	if r := float64(withTypo) / float64(n); r < 0.45 || r > 0.85 {
 		t.Errorf("Anteil Anfragen mit Tippfehler %.2f", r)
 	}

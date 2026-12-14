@@ -11,15 +11,15 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Browser-Games (Pflichtenheft F-N7). Erkennt die Erweiterung eine große Spielfläche, bleibt die
-// Persona deutlich länger: Das Spiel lädt, verbindet sich (WebSocket) und läuft im Leerlauf –
-// echter Spielverkehr. Gestartet wird nichts: Ein Klick auf „Play“ ist kein Navigations-,
-// Medien- oder Cookie-Element (F-N9), und viele Spiele verlangen dafür einen Namen.
+// Browser games (spec F-N7). If the extension detects a large play area, the persona stays
+// much longer: the game loads, connects (WebSocket) and runs idle – real game traffic. Nothing
+// is started: a click on "Play" is not a navigation, media or cookie element (F-N9), and many
+// games require a name for it.
 
-// GameBytes: geschätzter Verkehr eines laufenden Browserspiels (Bytes/s) für das Budget (7.1).
+// GameBytes: estimated traffic of a running browser game (bytes/s) for the budget (7.1).
 const GameBytes = 30 << 10
 
-// gameTime: Log-Normal (vorgaben.Game*), Median 2,5 min, 40 s bis 12 min.
+// gameTime: log-normal (vorgaben.Game*), median 2.5 min, 40 s to 12 min.
 func gameTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
@@ -29,9 +29,9 @@ func gameTime(rng *rand.Rand, scale float64) time.Duration {
 	return time.Duration(sec * float64(time.Second))
 }
 
-// wantPlay: auf jeder Website nur ein Spiel je Sitzung. Auf Spielewebsites hat jede Unterseite eine
-// Spielfläche: Am 12.12.2026 saß die Persona auf zehn davon je mehrere Minuten, 35 von 56 min der
-// Sitzung. Weitere Seiten liest sie wie andere.
+// wantPlay: only one game per site and session. On game sites every subpage has a play area:
+// on 12.12.2026 the persona sat on ten of them for several minutes each, 35 of the session's
+// 56 min. It reads further pages like others.
 func (s *session) wantPlay(pg pageInfo) bool {
 	if !pg.Game {
 		return false
@@ -47,8 +47,8 @@ func (s *session) wantPlay(pg pageInfo) bool {
 	return true
 }
 
-// play verweilt auf einer Spielseite. Ein kurzer Blick nach unten (Beschreibung, Steuerung)
-// gehört dazu; das Sitzungsende gilt auch hier.
+// play lingers on a game page. A short glance down (description, controls) is part of it; the
+// session end applies here too.
 func (s *session) play(ctx context.Context, start time.Time) error {
 	s.games++
 	d := gameTime(s.rng, s.o.DwellScale)
@@ -67,13 +67,13 @@ func (s *session) play(ctx context.Context, start time.Time) error {
 	return err
 }
 
-// gameWords: Adresse oder Titel einer Spielseite. Eine große Canvas allein ist kein Spiel
-// (Bildbetrachter auf JSTOR galten am 07.12.2026 als Spielfläche).
+// gameWords: address or title of a game page. A large canvas alone is not a game (image
+// viewers on JSTOR counted as play area on 07.12.2026).
 var gameWords = []string{"game", "spiel", "play", "puzzle", "sudoku", "solitaire", "mahjong", "quiz",
 	"rätsel", "kreuzwort", "chess", "schach", "لعبة", "ألعاب"}
 
-// gameContext: Die Seite ist plausibel ein Spiel – Spielwort in Adresse oder Titel, oder der Host
-// steht in einem Spiele-Bereich der Persona (diep.io heißt nur „diep.io“).
+// gameContext: the page is plausibly a game – game word in address or title, or the host is in
+// one of the persona's game areas (diep.io is just called "diep.io").
 func (s *session) gameContext(pg pageInfo) bool {
 	t := strings.ToLower(pg.URL + " " + pg.Title)
 	for _, w := range gameWords {

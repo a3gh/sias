@@ -1,10 +1,10 @@
-// Package drive führt eine Sitzung einer Persona im echten Brave aus (Stufe S2): Einstieg über
-// Startseite oder getippte Suche, Lesen (Scrollen, Verweilen), Link-Folgen, Zurück.
-// Der Daemon (sias run) und die Test-Sitzung (sias drive) nutzen denselben Ablauf.
+// Package drive runs a persona's session in the real Brave (stage S2): entry via a start page
+// or typed search, reading (scrolling, dwelling), following links, going back.
+// The daemon (sias run) and the test session (sias drive) use the same flow.
 //
-// Jedes Ziel läuft vorher durch den Safety-Filter (internal/safety), jede geladene Seite danach
-// noch einmal (End-URL nach Weiterleitungen, Titel). Zusätzlich setzt die Erweiterung die
-// Positivliste im Browser durch.
+// Every target passes the safety filter (internal/safety) beforehand, every loaded page once
+// more afterwards (final URL after redirects, title). In addition the extension enforces the
+// allow list in the browser.
 package drive
 
 import (
@@ -31,102 +31,103 @@ import (
 
 type Options struct {
 	BraveBin   string
-	ProfileDir string // z. B. "Profile 1"
-	// BraveArgs: nur Test – eigene Brave-Instanz (--user-data-dir=… und --profile-directory=…);
-	// sie darf von sias gestartet werden, dein Brave nie.
+	ProfileDir string // e.g. "Profile 1"
+	// BraveArgs: test only – own Brave instance (--user-data-dir=… and --profile-directory=…);
+	// sias may start it, never your Brave.
 	BraveArgs    []string
-	Steps        int           // Anzahl Seiten; 0 = nur Duration
-	Duration     time.Duration // Sitzungsdauer; 0 = nur Steps
-	DwellScale   float64       // 1 = realistisch; < 1 verkürzt Wartezeiten für Tests
-	I3Config     string        // Pfad der i3-Konfiguration (Regel für Rausch-Fenster)
-	Virt         bool          // Fenster auf den virtuellen Monitor legen statt im Scratchpad lassen
-	BlocklistDir string        // optionale Sperrlisten
+	Steps        int           // number of pages; 0 = Duration only
+	Duration     time.Duration // session duration; 0 = Steps only
+	DwellScale   float64       // 1 = realistic; < 1 shortens waits for tests
+	I3Config     string        // path of the i3 configuration (rule for noise windows)
+	Virt         bool          // put windows on the virtual monitor instead of leaving them in the scratchpad
+	BlocklistDir string        // optional block lists
 	Mix          Mix
-	// Start: nur Test – Einstieg über diese Startseite der Persona (Host[/Pfad] wie in der
-	// Datei); ihr Bereich wird Sitzungsthema.
+	// Start: test only – entry via this start page of the persona (host[/path] as in the file);
+	// its area becomes the session topic.
 	Start string
-	// Log: Betriebsmeldungen ohne URLs, Titel oder Suchbegriffe (landen im Journal).
+	// Log: operational messages without URLs, titles or search terms (end up in the journal).
 	Log func(format string, a ...any)
-	// Trace: Einzelheiten mit URLs – nur für Tests (sias drive) oder ausdrücklich -debug.
+	// Trace: details with URLs – only for tests (sias drive) or explicitly -debug.
 	Trace func(format string, a ...any)
-	// Stop: zusätzliche Abbruchbedingung, z. B. Nutzer im Modus parallel nicht mehr aktiv.
+	// Stop: additional abort condition, e.g. user no longer active in mode parallel.
 	Stop func() error
-	// OnPage: nach jeder gelesenen Seite (Budget-Zählung).
+	// OnPage: after every page read (budget count).
 	OnPage func()
-	// OnVideo: geschätzte Bytes nach jedem angesehenen Video (Budget-Zählung).
+	// OnVideo: estimated bytes after every watched video (budget count).
 	OnVideo func(bytes int64)
-	// OnZeit: wofür die Zeit auf einer Seite draufging – nur Zahlen, keine Adressen.
+	// OnZeit: where the time on a page went – numbers only, no addresses.
 	OnZeit func(Zeit)
-	// LowVideo: true = Videos in 360p statt 480p (z. B. wenn das Tagesbudget knapp wird).
+	// LowVideo: true = videos in 360p instead of 480p (e.g. when the daily budget runs short).
 	LowVideo func() bool
 	Rand     *rand.Rand
-	// Now: nur Test – Zeitpunkt für die Drift (F-P3); leer = jetzt.
+	// Now: test only – point in time for the drift (F-P3); empty = now.
 	Now time.Time
-	// SeedCheck: nur Test-Instanz – jede Startseite einmal aufrufen und das Ergebnis melden.
+	// SeedCheck: test instance only – visit every start page once and report the result.
 	SeedCheck bool
-	// TabTest: nur Test – Hintergrund-Tabs, Wechsel und Neuladen viel häufiger (F-N4).
+	// TabTest: test only – background tabs, switching and reloading much more often (F-N4).
 	TabTest bool
-	// MapsTest: nur Test – gleich zu Beginn und danach oft ein Maps-Ausflug.
+	// MapsTest: test only – a Maps trip right at the start and often afterwards.
 	MapsTest bool
-	// OnCaptcha: nach jeder erkannten Captcha- oder Sperrseite (Zählung, Abnahme 10.7).
+	// OnCaptcha: after every detected captcha or block page (count, acceptance 10.7).
 	OnCaptcha func()
-	// Avoid: Hosts, die vorerst gemieden werden (Captcha/Sperrseite in früheren Sitzungen).
+	// Avoid: hosts avoided for now (captcha/block page in earlier sessions).
 	Avoid map[string]time.Time
-	// OnAvoid: ein Host zeigte Captcha oder Sperrseite – über Sitzungen hinweg meiden.
+	// OnAvoid: a host showed a captcha or block page – avoid it across sessions.
 	OnAvoid func(host string)
-	// Discovery: Gedächtnis der Entdeckung (F-D1–F-D7); nil = nur Startseiten (Standard).
-	// Der Aufrufer lädt und speichert es.
+	// Discovery: discovery memory (F-D1–F-D7); nil = start pages only (default).
+	// The caller loads and saves it.
 	Discovery *discover.Store
-	// Queries: Gedächtnis nur für gelernte Suchbegriffe (F-D2, F-P4), auch ohne Entdeckung. Neue
-	// Domains kommen dabei nie hinzu. Bei aktiver Entdeckung gilt deren Gedächtnis.
+	// Queries: memory only for learned search terms (F-D2, F-P4), also without discovery. New
+	// domains are never added that way. With active discovery its memory applies.
 	Queries *discover.Store
 }
 
-// Mix: Anteile der Aktionen nach dem Lesen einer Seite; der Rest folgt einem Link.
+// Mix: shares of the actions after reading a page; the rest follows a link.
 type Mix struct {
-	Search float64 // neue Suche (getippt)
-	Entry  float64 // neuer Einstieg über eine Startseite (getippt/Lesezeichen)
-	Back   float64 // zurück
-	// StartSearch: Anteil der Sitzungen, die mit einer Suche statt einer Startseite beginnen.
+	Search float64 // new search (typed)
+	Entry  float64 // new entry via a start page (typed/bookmark)
+	Back   float64 // back
+	// StartSearch: share of sessions that start with a search instead of a start page.
 	StartSearch float64
-	// Omnibox: Anteil der Suchen über die Adressleiste (Ergebnisseite direkt, ohne Tippen im
-	// Suchfeld der Seite und damit ohne Vorschlags-Anfragen); der Rest tippt im Seitenformular.
+	// Omnibox: share of searches via the address bar (results page directly, without typing in
+	// the page's search field and thus without suggestion requests); the rest types in the page
+	// form.
 	Omnibox float64
-	// Neue Tabs: Anteil der Links auf derselben Seite (NeuerTabGleich) und auf eine andere
-	// Seite (NeuerTabFremd), die in einem neuen Tab geöffnet werden, sowie der Einstiege und
-	// Suchen, sobald schon eine Seite offen ist (NeuerTabEinstieg).
+	// New tabs: share of links to the same site (NeuerTabGleich) and to another site
+	// (NeuerTabFremd) opened in a new tab, and of entries and searches once a page is already
+	// open (NeuerTabEinstieg).
 	NeuerTabGleich   float64
 	NeuerTabFremd    float64
 	NeuerTabEinstieg float64
-	// Karte: Anteil der Sitzungen mit einem Maps-Ausflug; KarteAnsichten: Median der
-	// Kartenansichten je Ausflug (nur Personas mit Orten).
+	// Karte: share of sessions with a Maps trip; KarteAnsichten: median of the map views per trip
+	// (only personas with places).
 	Karte          float64
 	KarteAnsichten float64
-	// Lesezeit je Seitentyp (calibrate.TypSeite, TypSuche, TypStart); Median 0 = Vorgabe.
+	// reading time per page type (calibrate.TypSeite, TypSuche, TypStart); median 0 = default.
 	Lesezeit [3]Lesezeit
-	// Ansicht: Zeit auf einer neuen Ansicht innerhalb derselben Seite (Web-Apps, Adresse ändert
-	// sich ohne neues Laden); Median 0 = wie eine Seite.
+	// Ansicht: time on a new view within the same page (web apps, the address changes without a
+	// new load); median 0 = like a page.
 	Ansicht Lesezeit
-	// Pause: Anteil der Seiten, nach denen die Persona minutenlang nichts tut, und Median der
-	// Pause in Sekunden (nur aus der Kalibrierung; zusammen mit der kurzen Lesezeit).
+	// Pause: share of pages after which the persona does nothing for minutes, and median of the
+	// pause in seconds (only from the calibration; together with the short reading time).
 	Pause    float64
 	PauseSek float64
-	// Nach einer Suche: Treffer öffnen; sonst mit Erneut gleich noch einmal suchen, sonst etwas
-	// anderes. Treffer 0 = ohne Kalibrierung, es gelten die Anteile oben.
+	// After a search: open a result; otherwise search again right away with Erneut, otherwise
+	// something else. Treffer 0 = without calibration, the shares above apply.
 	Treffer float64
 	Erneut  float64
 }
 
-// Lesezeit: Log-Normal-Verteilung der Zeit auf einer Seite, Scrollen eingeschlossen.
+// Lesezeit: log-normal distribution of the time on a page, scrolling included.
 type Lesezeit struct{ Median, Sigma float64 }
 
-// DefaultMix gilt ohne Kalibrierung.
+// DefaultMix applies without calibration.
 var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5,
 	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25,
 	Karte: 0.15, KarteAnsichten: 15}
 
-// MixFromStats übernimmt aus der Kalibrierung nur die Verhältnisse der Übergangsarten
-// (Formular/Suche, getippt/Lesezeichen), begrenzt auf plausible Bereiche.
+// MixFromStats takes from the calibration only the ratios of the transition kinds
+// (form/search, typed/bookmark), limited to plausible ranges.
 func MixFromStats(st calibrate.Stats) Mix {
 	m := DefaultMix
 	if st.Besuche == 0 {
@@ -138,8 +139,8 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, vorgaben.OmniboxMin, vorgaben.OmniboxMax)
 	}
-	// Neue Tabs (12.12.2026, dein Verlauf): Links auf derselben Seite 43 % im neuen Tab, auf
-	// eine andere Seite 64 %.
+	// New tabs (12.12.2026, your history): links to the same site 43 % in a new tab, to another
+	// site 64 %.
 	if st.LinksGleich >= vorgaben.MinLinksTab {
 		m.NeuerTabGleich = clamp(st.NeuerTabGleich, vorgaben.NeuerTabGleichMin, vorgaben.NeuerTabMax)
 	}
@@ -149,14 +150,14 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if st.LinksOhneHerkunft >= vorgaben.MinLinksTab {
 		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, vorgaben.NeuerTabMin, vorgaben.NeuerTabMax)
 	}
-	// Lesezeit aus der Vordergrundzeit. Startseiten bleiben bei dir oft einfach offen (90 %:
-	// 396 s) – Median und Streuung sind deshalb begrenzt.
+	// Reading time from the foreground time. Start pages often simply stay open for you (90 %:
+	// 396 s) – median and spread are therefore limited.
 	for typ, q := range map[int]calibrate.Quantile{calibrate.TypSeite: st.LesezeitSeite, calibrate.TypSuche: st.LesezeitSuche, calibrate.TypStart: st.LesezeitStart} {
 		if st.LesezeitN[typ] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, vorgaben.LesezeitMedianMin, vorgaben.LesezeitMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.LesezeitSigmaMin, vorgaben.LesezeitSigmaMax)}
 		}
 	}
-	// Ansichten innerhalb einer Seite (13.12.2026, dein Verlauf: Median 4 s, 90 % unter 2 min).
+	// views within a page (13.12.2026, your history: median 4 s, 90 % below 2 min).
 	if q := st.Ansicht; st.AnsichtN >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 		m.Ansicht = Lesezeit{Median: clamp(q.P50, vorgaben.AnsichtMedianMin, vorgaben.AnsichtMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.AnsichtSigmaMin, vorgaben.AnsichtSigmaMax)}
 	}
@@ -164,14 +165,14 @@ func MixFromStats(st calibrate.Stats) Mix {
 		m.Pause = clamp(vorgaben.PauseAnteil*st.PausenAnteil, 0, vorgaben.PauseMax)
 		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), vorgaben.PauseMedianMax)
 	}
-	// Suchen (12.12.2026, dein Verlauf): Search gilt für Seiten, die keine Ergebnisseite sind; die
-	// Folgesuchen kommen über Erneut hinzu und sind hier herausgerechnet.
+	// Searches (12.12.2026, your history): Search applies to pages that are not results pages;
+	// follow-up searches come in via Erneut and are taken out here.
 	if st.SuchenN >= vorgaben.MinLinksTab && st.SuchenAnteil < 1 {
 		m.Treffer, m.Erneut = clamp(st.SucheTreffer, vorgaben.TrefferMin, vorgaben.TrefferMax), clamp(st.SucheErneut, 0, vorgaben.ErneutMax)
 		folge := (1 - m.Treffer) * m.Erneut
 		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), vorgaben.SuchenMin, vorgaben.SuchenMax)
 	}
-	// Maps (11.12.2026, dein Verlauf): 26 % der Sitzungen, Median 21 Ansichten je Ausflug.
+	// Maps (11.12.2026, your history): 26 % of sessions, median 21 views per trip.
 	if st.Sitzungen >= vorgaben.MinSitzungenKarte {
 		m.Karte = clamp(st.KartenSitzungen, 0, vorgaben.KarteMax)
 		if st.KartenAnsichten.P50 > 0 {
@@ -190,54 +191,54 @@ type session struct {
 	f            *safety.Filter
 	rng          *rand.Rand
 	tab          any
-	arrived      time.Time // seit wann die aktuelle Seite zu sehen ist (ungefähr); leer = unbekannt
-	started      bool      // im Tab ist schon eine Seite geladen (danach neue Tabs möglich)
+	arrived      time.Time // since when the current page is visible (roughly); empty = unknown
+	started      bool      // a page is already loaded in the tab (new tabs possible afterwards)
 	depth        int
-	tabRoot      int             // Tiefe der ersten Seite im aktuellen Tab: davor gibt es kein „zurück“
-	badMach      map[string]bool // Suchmaschinen (Schlüssel aus der Persona), die in dieser Sitzung scheiterten
+	tabRoot      int             // depth of the first page in the current tab: there is no "back" before it
+	badMach      map[string]bool // search engines (key from the persona) that failed in this session
 	searches     int
 	pages        int
 	blocked      int
-	topic        int                // Index des Hauptbereichs dieser Sitzung (Themen-Cluster, Pflichtenheft 6)
-	paging       int                // verbleibende Seiten des laufenden Blätter-Laufs
-	pageRun      bool               // ein Blätter-Lauf läuft oder ist gerade zu Ende gegangen
-	usedQ        map[string]bool    // Suchbegriffe dieser Sitzung
-	paged        int                // geblätterte Seiten (Zusammenfassung)
-	videos       int                // angesehene Videos
-	siteSearches int                // Suchen innerhalb von Seiten
-	seenVideo    map[string]bool    // Seiten, deren Video schon lief
-	consented    map[string]bool    // Hosts, auf denen der Cookie-Banner schon geprüft wurde
-	start        time.Time          // Beginn der Sitzung
-	qArea        int                // Bereich der letzten Suche (gelernte Begriffe F-D2, Nachsuchen F-P9)
-	qLang        string             // Sprache der letzten Suche (F-P9)
-	qFixed       int                // Bereich für die nächste Suche festgelegt (Seitensuche); -1 = frei
-	captchas     int                // Captchas in dieser Sitzung
-	now          time.Time          // Sitzungsbeginn (Drift, F-P3)
-	areaW        []float64          // Gewichte der Bereiche mit Drift
-	wall         bool               // letzte Einwilligung war „Zustimmen oder Abo“
-	walls        int                // deshalb verlassene Seiten
-	maps         int                // Maps-Ausflüge
-	mapsPlan     int                // 0 = noch nicht entschieden, 1 = Ausflug geplant, -1 = keiner
-	played       map[string]bool    // Websites, auf denen schon gespielt wurde
-	games        int                // Spielseiten, auf denen die Persona verweilte (F-N7)
-	avoid        map[string]bool    // Hosts mit Captcha: in dieser Sitzung nicht mehr aufrufen
-	bg           []bgTab            // Hintergrund-Tabs (F-N4), ältester zuerst
-	cur          string             // Adresse der zuletzt gelesenen Seite
-	swallow      map[string]bool    // Websites, die Klicks verschlucken (Spiele, Web-Apps)
-	docs         map[string]float64 // Tab → Dokument (performance.timeOrigin) der zuletzt gelesenen Seite
-	onResults    bool               // die zuletzt gelesene Seite ist eine Ergebnisseite
-	readEnd      time.Time          // Ende des Lesens der vorigen Seite (Zeit.Weg)
-	moved        bool               // aktiver Tab verschwunden, in einen anderen gewechselt (tabEvents)
-	skipCount    bool               // nächste gelesene Seite schon beim Öffnen gezählt
+	topic        int                // index of this session's main area (topic cluster, spec 6)
+	paging       int                // remaining pages of the current paging run
+	pageRun      bool               // a paging run is going on or just ended
+	usedQ        map[string]bool    // search terms of this session
+	paged        int                // paged pages (summary)
+	videos       int                // watched videos
+	siteSearches int                // searches within pages
+	seenVideo    map[string]bool    // pages whose video already ran
+	consented    map[string]bool    // hosts on which the cookie banner was already checked
+	start        time.Time          // start of the session
+	qArea        int                // area of the last search (learned terms F-D2, follow-up searches F-P9)
+	qLang        string             // language of the last search (F-P9)
+	qFixed       int                // area fixed for the next search (site search); -1 = free
+	captchas     int                // captchas in this session
+	now          time.Time          // session start (drift, F-P3)
+	areaW        []float64          // weights of the areas with drift
+	wall         bool               // last consent was "accept or subscribe"
+	walls        int                // pages left because of it
+	maps         int                // Maps trips
+	mapsPlan     int                // 0 = not decided yet, 1 = trip planned, -1 = none
+	played       map[string]bool    // sites on which a game was already played
+	games        int                // game pages the persona lingered on (F-N7)
+	avoid        map[string]bool    // hosts with a captcha: do not visit again in this session
+	bg           []bgTab            // background tabs (F-N4), oldest first
+	cur          string             // address of the page read last
+	swallow      map[string]bool    // sites that swallow clicks (games, web apps)
+	docs         map[string]float64 // tab → document (performance.timeOrigin) of the page read last
+	onResults    bool               // the page read last is a results page
+	readEnd      time.Time          // end of reading the previous page (Zeit.Weg)
+	moved        bool               // active tab vanished, switched to another one (tabEvents)
+	skipCount    bool               // next page read already counted when it was opened
 	bgOpened     int
 	bgSwitched   int
-	newTabs      int // Links, Einstiege und Suchen in einem neuen Tab
+	newTabs      int // links, entries and searches in a new tab
 	reloads      int
 	aborted      int
 }
 
-// Run führt eine Sitzung aus. Sie endet nach Steps/Duration, bei ctx-Abbruch, Kill-Switch oder
-// Pause sofort; in jedem Fall werden die Fenster der Erweiterung geschlossen.
+// Run runs a session. It ends after Steps/Duration, and at once on ctx abort, kill switch or
+// pause; in every case the extension's windows are closed.
 func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if o.Log == nil {
 		o.Log = func(string, ...any) {}
@@ -275,9 +276,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if !wm.RuleInstalled(o.I3Config, bridge.ParkTitle) {
 		return fmt.Errorf("i3-Regel fehlt in %s (siehe README: Rausch-Fenster)", o.I3Config)
 	}
-	// Läuft Brave nicht, würde der Aufruf unten Brave selbst starten – mit der Park-Seite in der
-	// Kommandozeile des Hauptprozesses, sichtbar für jeden, der die Prozessliste liest, und in
-	// der cgroup von sias (sias kill würde dein Brave mitbeenden).
+	// If Brave is not running, the call below would start Brave itself – with the park page on the
+	// main process's command line, visible to anyone reading the process list, and in sias's
+	// cgroup (sias kill would take your Brave down too).
 	if len(o.BraveArgs) == 0 && !BraveRunning() {
 		return ErrNoBrave
 	}
@@ -289,7 +290,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	if err != nil {
 		return err
 	}
-	launched := time.Now().UnixMilli() // Kennung der Startfenster dieser Sitzung (park.html?t=…)
+	launched := time.Now().UnixMilli() // token of this session's start windows (park.html?t=…)
 	defer func() {
 		_, _ = srv.Call("closeOthers", map[string]any{"since": launched}, 5*time.Second)
 		_, _ = srv.Call("closeAll", nil, 5*time.Second)
@@ -301,17 +302,17 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		return fmt.Errorf("i3: %w", err)
 	}
 	focus := wm.Focused()
-	// Was auch passiert: Startfenster mit Park-Seite, die diese Sitzung geöffnet hat, nicht
-	// versteckt zurücklassen.
+	// Whatever happens: do not leave start windows with a park page opened by this session hidden
+	// behind.
 	defer func() {
 		if n := wm.KillNewParks(before, "Brave-browser", bridge.ParkTitle); n > 0 {
 			logf("%d zurückgebliebene(s) Startfenster geschlossen", n)
 		}
 	}()
-	// Profil öffnen: läuft Brave bereits, öffnet dies nur ein Fenster des Profils im bestehenden
-	// Prozess (--new-window: sonst landet die Park-Seite als Tab in einem offenen Fenster des
-	// Profils, das Brave dabei nach vorn holt); die Erweiterung wacht dabei auf und verbindet
-	// sich. Die Park-Seite (fester Titel) lässt i3 das Fenster sofort verstecken.
+	// Open the profile: if Brave is already running, this only opens a window of the profile in
+	// the existing process (--new-window: otherwise the park page lands as a tab in an open window
+	// of the profile, which Brave brings to the front); the extension wakes up and connects. The
+	// park page (fixed title) makes i3 hide the window at once.
 	launch := func() error {
 		park := fmt.Sprintf("chrome-extension://%s/park.html?t=%d", bridge.ExtensionID, launched)
 		args := []string{"--profile-directory=" + o.ProfileDir}
@@ -322,15 +323,15 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		if err := cmd.Start(); err != nil {
 			return err
 		}
-		go func() { _ = cmd.Wait() }() // startet es die Test-Instanz, läuft sie weiter
+		go func() { _ = cmd.Wait() }() // if it starts the test instance, the instance keeps running
 		return nil
 	}
 	if err := launch(); err != nil {
 		return err
 	}
-	// Angenommen wird nur die Erweiterung, in deren Profil die Park-Seite dieser Sitzung offen ist
-	// – andere Rausch-Profile mit derselben Erweiterung können sich ebenfalls melden. Ältere Builds
-	// (ohne Profil-Kennung) nur, um sie neu zu laden.
+	// Only the extension in whose profile this session's park page is open is accepted – other
+	// noise profiles with the same extension may sign on as well. Older builds (without profile
+	// token) only in order to reload them.
 	ours := func(h bridge.Hello) bool { return h.HasPark(launched) }
 	h, err := srv.WaitHello(30*time.Second, func(h bridge.Hello) bool {
 		return ours(h) || (h.Token == "" && h.Build != bridge.ExtensionBuild)
@@ -340,13 +341,13 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	if h.Build != bridge.ExtensionBuild {
 		logf("Erweiterung veraltet (Build %d, erwartet %d) — lade neu", h.Build, bridge.ExtensionBuild)
-		// Vorher das Startfenster schließen: nach dem Neuladen kennt die Erweiterung es nicht mehr,
-		// es bliebe als verwaistes Fenster stehen.
+		// Close the start window first: after the reload the extension no longer knows it, and it
+		// would stay behind as an orphaned window.
 		if closeLaunch(srv, launched) == 0 {
 			logf("Startfenster vor dem Neuladen nicht gefunden")
 		}
 		_, _ = srv.Call("reload", nil, 5*time.Second)
-		// Profil erneut öffnen: die neue Park-Seite ordnet die Anmeldung eindeutig diesem Profil zu.
+		// Open the profile again: the new park page ties the sign-on unambiguously to this profile.
 		time.Sleep(1500 * time.Millisecond)
 		launched = time.Now().UnixMilli()
 		if err := launch(); err != nil {
@@ -378,7 +379,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 			if s.rng.Float64() < o.Mix.Omnibox {
 				if q := s.pickQuery(); q != "" {
 					first = OmniboxURL(m, q)
-					startSearch = false // Ergebnisseite direkt, nichts zu tippen
+					startSearch = false // results page directly, nothing to type
 					s.searches++
 				}
 			}
@@ -392,7 +393,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	_ = f.Take(first, time.Now())
 	r, err := srv.Call("open", map[string]any{"url": first, "allow": f.AllowedHosts()}, 45*time.Second)
 	if err != nil {
-		// Kurz nach dem Neuladen der Erweiterung schlägt das gelegentlich fehl („No tab with id“).
+		// Shortly after the extension reloaded this occasionally fails ("No tab with id").
 		time.Sleep(1500 * time.Millisecond)
 		if r, err = srv.Call("open", map[string]any{"url": first, "allow": f.AllowedHosts()}, 45*time.Second); err != nil {
 			return err
@@ -402,13 +403,13 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	s.started = true
 	win := r["windowId"]
 	o.Trace("Startfenster geschlossen: %v", closeLaunch(srv, launched))
-	// Reste früherer Sitzungen (leere Fenster, z. B. nach hartem Abbruch) aufräumen.
+	// Clean up leftovers of earlier sessions (empty windows, e.g. after a hard abort).
 	if c, err := srv.Call("closeOthers", map[string]any{"since": launched, "orphans": true}, 10*time.Second); err == nil {
 		if n, _ := c["closed"].(float64); n > 0 {
 			logf("%v verwaiste(s) Fenster geschlossen", n)
 		}
 	}
-	var hidden []int64 // X-Fenster dieser Sitzung (für den Notfall: dem Nutzer zeigen)
+	var hidden []int64 // X windows of this session (for emergencies: show them to the user)
 	if now, err := wm.Windows(); err == nil {
 		hidden = wm.NewIDs(before, now, "Brave-browser")
 	}
@@ -445,9 +446,9 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	return nil
 }
 
-// tabEvents verarbeitet die Meldungen der Erweiterung. true: Sitzung beenden (letzter Tab weg oder
-// fremder Tab im Rausch-Fenster; show macht es dann sichtbar). s.moved: Der aktive Tab ist
-// verschwunden, sias ist jetzt in einem anderen.
+// tabEvents processes the extension's messages. true: end the session (last tab gone or
+// foreign tab in the noise window; show then makes it visible). s.moved: the active tab
+// vanished, sias is now in another one.
 func (s *session) tabEvents(show func() int) bool {
 	o, srv, logf := s.o, s.srv, s.o.Log
 	s.moved = false
@@ -455,16 +456,16 @@ func (s *session) tabEvents(show func() int) bool {
 		select {
 		case ev := <-srv.Events():
 			if e := ev["event"]; e == "tabGone" || e == "tabReplaced" {
-				// Selbst geschlossene Tabs melden sich auch; interessant ist nur der aktive.
+				// Tabs closed by sias itself report too; only the active one matters.
 				if e == "tabReplaced" || ev["tabId"] == s.tab {
 					o.Trace("    Erweiterung: %v", ev)
 				}
 				if e == "tabReplaced" && ev["removed"] == s.tab {
 					s.tab = ev["added"]
 				}
-				// Aktiver Tab weg (von Brave oder der Seite geschlossen): zu einem offenen
-				// Hintergrund-Tab wechseln, sonst Sitzung beenden – jeder weitere Befehl ginge
-				// sonst ins Leere (11.12.2026: 20 Einstiege auf einen toten Tab).
+				// Active tab gone (closed by Brave or the page): switch to an open background tab, otherwise
+				// end the session – every further command would go nowhere (11.12.2026: 20 entries onto a
+				// dead tab).
 				if e == "tabGone" && ev["tabId"] == s.tab {
 					if len(s.bg) == 0 {
 						logf("Tab der Sitzung geschlossen – Sitzung beendet")
@@ -472,7 +473,7 @@ func (s *session) tabEvents(show func() int) bool {
 					}
 					s.tab, s.bg = s.bg[0].id, s.bg[1:]
 					s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
-					s.skipCount, s.moved = true, true // beim Öffnen schon gezählt
+					s.skipCount, s.moved = true, true // already counted when opened
 					_, _ = srv.Call("switchTab", map[string]any{"tabId": s.tab}, 25*time.Second)
 				}
 				continue
@@ -488,8 +489,8 @@ func (s *session) tabEvents(show func() int) bool {
 	}
 }
 
-// loop: lesen, entscheiden, weiter – bis Steps/Duration erreicht sind (done), die Sitzung gestoppt
-// wird (err) oder foreign ihr Ende meldet.
+// loop: read, decide, go on – until Steps/Duration are reached (done), the session is stopped
+// (err) or foreign reports its end.
 func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err error) {
 	o, p, f, srv, logf := s.o, s.p, s.f, s.srv, s.o.Log
 	start := time.Now()
@@ -524,7 +525,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			return false, err
 		}
 		if err != nil {
-			// Seite nicht lesbar (Ladefehler, von der Positivliste blockiert): neu einsteigen.
+			// page not readable (load error, blocked by the allow list): new entry.
 			o.Trace("[%d] Seite nicht lesbar: %v", step, err)
 			if err := s.recover(ctx); err != nil {
 				s.summary(start)
@@ -534,8 +535,8 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		kind := s.captchaOf(page)
 		if kind == "Cloudflare" || kind == "Titel" {
-			// Wartesperren („Just a moment …“) lässt ein echter Browser nach Sekunden von selbst
-			// durch: warten wie ein Mensch, nichts anklicken (7.4).
+			// A real browser gets through waiting walls ("Just a moment …") by itself after seconds: wait
+			// like a human, click nothing (7.4).
 			if p2, ok := s.waitChallenge(ctx); ok {
 				o.Trace("    Prüfseite von selbst durchgelassen")
 				page, kind = p2, ""
@@ -585,14 +586,14 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		o.Trace("[%d] %s — %q (Sichtbarkeit %v%s)", step, shortURL(page.URL), page.Title, page.Visibility, game)
 
-		// Cookie-Banner einmal je Host beantworten (7.4); danach die Seite neu lesen.
+		// Answer the cookie banner once per host (7.4); then read the page again.
 		mark := time.Now()
 		if s.consent(page.URL) {
 			continue
 		}
 		z.Banner = time.Since(mark)
-		// „Zustimmen oder Abo“ bei einer Persona, die ablehnt: Seite verlassen, Host für diese
-		// Sitzung meiden (Entscheidung 07.12.2026).
+		// "Accept or subscribe" for a persona that declines: leave the page, avoid the host for this
+		// session (decision 07.12.2026).
 		if s.wall {
 			s.leaveWall(page.URL)
 			o.Trace("    Zustimmen oder Abo – Persona lehnt ab, verlässt die Seite")
@@ -602,12 +603,12 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			}
 			continue
 		}
-		// Video ansehen oder lesen (scrollen und verweilen)
-		t0 := s.readingSince(time.Now()) // Laden, Einlesen und Videoprüfung zählen zur Lesezeit
+		// watch a video or read (scroll and dwell)
+		t0 := s.readingSince(time.Now()) // loading, reading in and the video check count towards the reading time
 		view := s.view(page)
 		mark = time.Now()
-		// Endet die Sitzung mitten auf der Seite, zählt das Angefangene mit (13.12.2026: eine Seite
-		// blieb 325 s vorn, ohne Messwert).
+		// If the session ends in the middle of the page, the started part counts (13.12.2026: a page
+		// stayed in front for 325 s without a measurement).
 		abbruch := func(err error) {
 			z.Gesamt, z.Abbruch = time.Since(t0), err.Error()
 			s.zeit(z)
@@ -628,33 +629,34 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			}
 		} else if watched {
 			z.Art = "video"
-			// danach kurz unter das Video scrollen (Kommentare, Empfehlungen)
+			// afterwards scroll briefly below the video (comments, recommendations)
 			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": vorgaben.ScrollVideoMin + s.rng.IntN(vorgaben.ScrollVideoSpanne), "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
 		} else {
-			// Scrollen gehört zur Lesezeit: kurze Blicke scrollen kaum, lange bis zu siebenmal.
+			// Scrolling is part of the reading time: short glances barely scroll, long ones up to seven
+			// times.
 			d := s.readTime(page, view)
 			z.Art, z.Plan = "lesen", d
 			if view {
 				z.Art = "ansicht"
 			}
-			// Ist die Zeit schon fast um, scrollt die Persona gar nicht (schneller Weiterklick).
+			// If the time is almost up, the persona does not scroll at all (quick click onwards).
 			if rest := d - time.Since(t0) - time.Second; rest > vorgaben.ScrollAb {
 				steps := min(max(int(rest.Seconds()/vorgaben.ScrollAlleSek), 1), vorgaben.ScrollMaxMin+s.rng.IntN(vorgaben.ScrollMaxSpanne))
 				mark = time.Now()
 				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
 				z.Scrollen = time.Since(mark)
 			}
-			// Bis zum nächsten Klick vergeht noch gut eine Sekunde (pageClick, neuer Tab).
+			// A good second still passes until the next click (pageClick, new tab).
 			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
 			if p := s.pause(); p > 0 {
 				o.Trace("    Pause: %s", p.Round(time.Second))
-				// Der kalibrierte Wert ist der ganze Abstand zur nächsten Seite, samt Lesen
-				// (12.12.2026: 5 min Lesen + 5 min Pause).
+				// The calibrated value is the whole gap to the next page, including reading
+				// (12.12.2026: 5 min reading + 5 min pause).
 				d = max(d, p)
 				z.Pause = p
 			}
 			if o.Duration > 0 {
-				// nicht über das Sitzungsende hinaus verweilen
+				// do not linger beyond the end of the session
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
 			}
 			if err := sleep(ctx, d, s.checkStop); err != nil {
@@ -670,14 +672,14 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 
 		if s.moved {
-			continue // die Links von page gehören zum verschwundenen Tab
+			continue // page's links belong to the vanished tab
 		}
 		s.onResults, s.cur = s.resultPage(page.URL), page.URL
 
 		if next := s.wantPage(page); next != "" && s.turnPage(ctx, next) {
 			continue
 		}
-		// Suche innerhalb der Seite (YouTube-Startseite meist, sonst gelegentlich).
+		// search within the page (mostly the YouTube start page, otherwise occasionally).
 		if pu, err := url.Parse(page.URL); err == nil {
 			if y := s.rng.Float64(); (searchFirst(pu) && y < vorgaben.SiteSearchStart) || y < vorgaben.SiteSearchRate {
 				if s.siteSearch(ctx, page) {
@@ -685,7 +687,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				}
 			}
 		}
-		// Tabs (F-N4): zu einem Hintergrund-Tab wechseln oder selten neu laden.
+		// Tabs (F-N4): switch to a background tab or rarely reload.
 		_, swRate, rlRate := s.tabRates()
 		if len(s.bg) > 0 && s.rng.Float64() < swRate && s.switchBackground() {
 			continue
@@ -725,7 +727,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 	return true, nil
 }
 
-// zeit meldet die Zeiten einer Seite.
+// zeit reports the times of a page.
 func (s *session) zeit(z Zeit) {
 	s.readEnd = time.Now()
 	s.trace("    Zeit: %s", z)
@@ -738,9 +740,9 @@ func (s *session) summary(start time.Time) {
 	s.o.Log("Sitzung beendet nach %s: %d Seiten (%d geblättert), %d Videos, %d Suchen (%d auf Seiten), %d verlassen, %d Captchas, %d Spiele, %d Karten, %d „Zustimmen oder Abo“, Tabs: %d neu, %d im Hintergrund, %d gewechselt, %d neu geladen, %d abgebrochen", time.Since(start).Round(time.Second), s.pages, s.paged, s.videos, s.searches+s.siteSearches, s.siteSearches, s.blocked, s.captchas, s.games, s.maps, s.walls, s.newTabs, s.bgOpened, s.bgSwitched, s.reloads, s.aborted)
 }
 
-// closeLaunch schließt das Startfenster dieser Sitzung (Park-Seite seit launched). Es kann der
-// Erweiterung kurz nach dem Start noch unbekannt sein: bis zu 3 s nachfassen. Von außen per i3
-// lässt Brave sich das Fenster nicht schließen.
+// closeLaunch closes this session's start window (park page since launched). Shortly after
+// the start the extension may not know it yet: retry for up to 3 s. Brave does not let the
+// window be closed from outside via i3.
 func closeLaunch(srv *bridge.Server, launched int64) float64 {
 	closed := 0.0
 	for i := 0; i < 6 && closed == 0; i++ {
@@ -754,39 +756,39 @@ func closeLaunch(srv *bridge.Server, launched int64) float64 {
 	return closed
 }
 
-// Fehler, bei denen der Daemon die Sitzung einfach ausfallen lässt.
+// Errors on which the daemon simply skips the session.
 var (
 	ErrNoBrave = errors.New("Brave läuft nicht")
 	ErrNoVirt  = errors.New("virtueller Monitor fehlt")
 )
 
-// BraveRunning meldet, ob Brave läuft.
+// BraveRunning reports whether Brave is running.
 func BraveRunning() bool { return exec.Command("pgrep", "-x", "brave").Run() == nil }
 
 type pageInfo struct {
 	safety.Page
 	Visibility string
 	Links      []link
-	Next       string  // <link rel="next"> aus dem Seitenkopf (nur Hinweis)
-	Game       bool    // große Spielfläche (Canvas/iframe), F-N7
-	Challenge  bool    // Captcha im großen iframe (DataDome, hCaptcha …), 7.4
-	BlockPage  string  // Meldung einer Sperrseite („blocked by network security“), 7.4
-	Doc        float64 // performance.timeOrigin: gleich = dasselbe Dokument (Ansicht), 0 = unbekannt
+	Next       string  // <link rel="next"> from the page head (hint only)
+	Game       bool    // large play area (canvas/iframe), F-N7
+	Challenge  bool    // captcha in a large iframe (DataDome, hCaptcha …), 7.4
+	BlockPage  string  // message of a block page ("blocked by network security"), 7.4
+	Doc        float64 // performance.timeOrigin: equal = same document (view), 0 = unknown
 }
 
 type link struct {
 	Href, Text, Rel string
-	Ort             string // „fuss“ (Fußzeile), „nav“ (Kopf, Menü) oder leer (Inhalt)
+	Ort             string // "fuss" (footer), "nav" (header, menu) or empty (content)
 }
 
-// page liest die aktuelle Seite. Seiten wie YouTube laden ihre Inhalte nach: Gibt es kaum
-// Inhaltslinks, liest sias nach einer kurzen Pause noch einmal.
+// page reads the current page. Pages like YouTube load their content later: if there are
+// hardly any content links, sias reads again after a short pause.
 func (s *session) page() (pageInfo, error) {
 	pi, err := s.readPage()
 	if err != nil || contentLinks(pi) >= 5 {
 		return pi, err
 	}
-	// Spielflächen (F-N7) ändern beim Laden ihre Größe: einmal erkannt, gilt die Seite als Spiel.
+	// Play areas (F-N7) change their size while loading: once detected, the page counts as a game.
 	game := pi.Game
 	for i := 0; i < 2; i++ {
 		time.Sleep(time.Duration(vorgaben.SpielNachsehenMs+s.rng.IntN(vorgaben.SpielNachsehenSpanneMs)) * time.Millisecond)
@@ -796,7 +798,7 @@ func (s *session) page() (pageInfo, error) {
 		}
 		game = game || p2.Game
 		pi = p2
-		// Noch ganz leer (Spiele, Single-Page-Apps): ein drittes Mal lesen.
+		// Still completely empty (games, single-page apps): read a third time.
 		if len(p2.Links) > 0 || game {
 			break
 		}
@@ -805,7 +807,7 @@ func (s *session) page() (pageInfo, error) {
 	return pi, nil
 }
 
-// contentLinks zählt Links mit längerem Text (Artikel-, Thread-, Videotitel).
+// contentLinks counts links with longer text (article, thread, video titles).
 func contentLinks(pi pageInfo) int {
 	n := 0
 	for _, l := range pi.Links {
@@ -824,14 +826,14 @@ func (s *session) readPage() (pageInfo, error) {
 	return s.parsePage(lr), nil
 }
 
-// parsePage wertet die Antwort der Erweiterung auf „links“ aus.
+// parsePage evaluates the extension's answer to "links".
 func (s *session) parsePage(lr map[string]any) pageInfo {
 	str := func(k string) string { v, _ := lr[k].(string); return v }
 	pi := pageInfo{Page: safety.Page{URL: str("url"), Title: str("title"), H1: str("h1"), Rating: str("rating")}, Visibility: str("visibility"), Next: str("next")}
 	pi.Game, _ = lr["game"].(bool)
 	pi.Game = pi.Game && s.gameContext(pi)
-	// Ergebnisseiten von Suchmaschinen sind nie Spiele (Brave Search zeigte bei „io spiele“ eine
-	// große Fläche, 07.12.2026).
+	// Results pages of search engines are never games (Brave Search showed a large area for
+	// "io spiele", 07.12.2026).
 	if u, err := url.Parse(pi.URL); err == nil && s.f.IsSearchHost(u.Hostname()) {
 		pi.Game = false
 	}
@@ -847,15 +849,15 @@ func (s *session) parsePage(lr map[string]any) pageInfo {
 		o, _ := m["ort"].(string)
 		pi.Links = append(pi.Links, link{Href: h, Text: t, Rel: r, Ort: o})
 	}
-	// Sperrseiten sind karg; ein kurzer Beitrag über „Access denied“ hat Navigation und Links.
-	// Ausnahme: Bot-Prüfungen über dem Inhalt (YouTube) – die Seite darunter kann voller Links sein.
+	// Block pages are sparse; a short post about "Access denied" has navigation and links.
+	// Exception: bot checks above the content (YouTube) – the page underneath may be full of links.
 	if len(pi.Links) >= 10 && !botCheck(pi.BlockPage) {
 		pi.BlockPage = ""
 	}
 	return pi
 }
 
-// navigate prüft das Ziel und ruft es auf. false: gesperrt oder Rate-Limit.
+// navigate checks the target and visits it. false: blocked or rate limit.
 func (s *session) navigate(target string) bool {
 	if s.avoided(target) {
 		s.o.Trace("    gemieden (Captcha): %s", shortURL(target))
@@ -874,17 +876,17 @@ func (s *session) navigate(target string) bool {
 	return true
 }
 
-// navigateNew: wie navigate, aber ein Einstieg oder eine Suche öffnet manchmal einen neuen Tab,
-// sobald schon eine Seite offen ist. Im selben Tab steht der Besuch ohne Herkunft in der
-// History (fresh), im neuen Tab als Link von einer anderen Seite – NeuerTabEinstieg hält beide im
-// Verhältnis wie bei dir (getippte Aufrufe kann eine Erweiterung nicht erzeugen).
+// navigateNew: like navigate, but an entry or a search sometimes opens a new tab once a page
+// is already open. In the same tab the visit appears without origin in the history (fresh),
+// in a new tab as a link from another page – NeuerTabEinstieg keeps both in the same ratio as
+// yours (an extension cannot produce typed visits).
 func (s *session) navigateNew(target string) bool {
-	// Von einer Ergebnisseite aus nicht: Im neuen Tab stünde sie als Herkunft in der History, als
-	// wäre ein Treffer geöffnet worden (Test 12.12.2026). Bei dir kommt nach einer Suche ohne
-	// Treffer ein getippter Aufruf, und der hat keine Herkunft.
+	// Not from a results page: in a new tab it would appear as origin in the history, as if a
+	// result had been opened (test 12.12.2026). For you, a search without a result is followed by
+	// a typed visit, and that has no origin.
 	newTab := s.started && !s.onResults && s.rng.Float64() < s.o.Mix.NeuerTabEinstieg
 	if s.avoided(target) || s.f.CheckURL(target) != nil {
-		return s.navigate(target) // meldet den Grund
+		return s.navigate(target) // reports the reason
 	}
 	if err := s.f.Take(target, time.Now()); err != nil {
 		s.o.Trace("    später (%v): %s", err, shortURL(target))
@@ -900,17 +902,17 @@ func (s *session) navigateNew(target string) bool {
 	return true
 }
 
-// load ruft target im aktuellen Tab auf. fresh: ohne die vorige Seite als Herkunft – Einstiege und
-// Suchen aus der Adressleiste. Bis 12.12.2026 standen sie als Link von der vorigen Seite in der
-// History: mindestens 11 der 22 „Links auf andere Websites“ waren solche Aufrufe, und ein Einstieg
-// nach einer Suche zählte als geöffneter Treffer.
+// load visits target in the current tab. fresh: without the previous page as origin – entries
+// and searches from the address bar. Until 12.12.2026 they appeared in the history as a link
+// from the previous page: at least 11 of the 22 "links to other sites" were such visits, and
+// an entry after a search counted as an opened result.
 func (s *session) load(target string, fresh bool) {
 	s.arrived = time.Now()
 	_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": target, "fresh": fresh}, 45*time.Second)
 }
 
-// recover: kurz innehalten (wie ein Mensch vor einer Fehlerseite), dann neu einsteigen. Die
-// Pause verhindert, dass wiederholte Fehler zu schnellen Folgeaufrufen führen.
+// recover: pause briefly (like a human in front of an error page), then a new entry. The pause
+// keeps repeated errors from causing rapid follow-up visits.
 func (s *session) recover(ctx context.Context) error {
 	if err := sleep(ctx, time.Duration(vorgaben.InnehaltenMs+s.rng.IntN(vorgaben.InnehaltenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
 		return err
@@ -919,7 +921,7 @@ func (s *session) recover(ctx context.Context) error {
 	return nil
 }
 
-// entry: neuer Einstieg über eine Startseite.
+// entry: new entry via a start page.
 func (s *session) entry() {
 	for i := 0; i < 5; i++ {
 		seed := "https://" + s.pickSeed()
@@ -932,14 +934,15 @@ func (s *session) entry() {
 	}
 }
 
-// resultPage: Ergebnisseite einer Suchmaschine (nicht deren Startseite).
+// resultPage: results page of a search engine (not its start page).
 func (s *session) resultPage(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && s.f.IsSearchHost(u.Hostname()) && u.Query().Get("q") != ""
 }
 
-// afterSearch: Wie bei dir führt nur ein Teil der Suchen zu einem Treffer; oft folgt gleich die
-// nächste Suche oder etwas ganz anderes (die Antwort stand schon auf der Ergebnisseite).
+// afterSearch: as for you, only part of the searches lead to a result; often the next search
+// follows directly or something entirely different (the answer was already on the results
+// page).
 func (s *session) afterSearch(ctx context.Context, pg pageInfo) {
 	switch {
 	case s.rng.Float64() < s.o.Mix.Treffer:
@@ -953,7 +956,7 @@ func (s *session) afterSearch(ctx context.Context, pg pageInfo) {
 	}
 }
 
-// follow folgt einem passenden Link der aktuellen Seite, sonst neuer Einstieg.
+// follow follows a suitable link of the current page, otherwise a new entry.
 func (s *session) follow(ctx context.Context, pg pageInfo) {
 	onSearch := false
 	if u, err := url.Parse(pg.URL); err == nil {
@@ -984,13 +987,13 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 		if ok {
 			s.trace("    in neuem Tab")
 		} else if loaded || !s.clickTo(next) {
-			return // abgebrochen, wieder auf der alten Seite
+			return // aborted, back on the old page
 		}
 		s.depth++
 		s.o.Trace("    → %s", shortURL(next))
 		return
 	}
-	// Keine passende Verknüpfung: auf der Seite suchen, sonst neu einsteigen.
+	// No suitable link: search on the site, otherwise a new entry.
 	allowed := 0
 	for _, l := range pg.Links {
 		if s.f.CheckLink(l.Href, l.Text, l.Rel) == nil {
@@ -1003,14 +1006,14 @@ func (s *session) follow(ctx context.Context, pg pageInfo) {
 	}
 }
 
-// take bucht einen Aufruf beim Host. Fehlt nur noch etwas Mindestabstand (schneller Weiterklick,
-// Hintergrund-Tab beim selben Host), liest die Persona genau so lange weiter.
+// take books a visit with the host. If only a little of the minimum gap is missing (quick
+// click onwards, background tab on the same host), the persona reads exactly that much longer.
 func (s *session) take(ctx context.Context, next string) bool {
 	return s.settle(ctx, next) && s.f.Take(next, time.Now()) == nil
 }
 
-// settle wartet einen kurzen Rest des Mindestabstands ab. false: zu lang, Zeitfenster voll oder
-// gestoppt.
+// settle waits out a short remainder of the minimum gap. false: too long, time window full or
+// stopped.
 func (s *session) settle(ctx context.Context, next string) bool {
 	d, ok := s.f.Wait(next, time.Now())
 	if !ok || d > vorgaben.MaxTakeWait {
@@ -1019,10 +1022,10 @@ func (s *session) settle(ctx context.Context, next string) bool {
 	return d <= 0 || sleep(ctx, d+time.Duration(vorgaben.ReaktionMs+s.rng.IntN(vorgaben.ReaktionSpanneMs))*time.Millisecond, s.checkStop) == nil
 }
 
-// readingSince: ab wann die Lesezeit der aktuellen Seite läuft. Dein Verlauf misst ab dem
-// Erscheinen der Seite, also samt Laden; sias zählte bis 12.12.2026 erst ab dem fertigen Einlesen
-// und war dadurch je Seite mehrere Sekunden zu langsam. Höchstens vorgaben.MaxLoadCredit wird angerechnet:
-// Auf eine sehr langsame Seite wartet auch ein Mensch, bevor er liest.
+// readingSince: from when the reading time of the current page runs. Your history measures
+// from the moment the page appears, i.e. including loading; until 12.12.2026 sias only counted
+// from the finished reading in and was thus several seconds too slow per page. At most
+// vorgaben.MaxLoadCredit is credited: a human also waits for a very slow page before reading.
 func (s *session) readingSince(now time.Time) time.Time {
 	t := s.arrived
 	s.arrived = time.Time{}
@@ -1035,12 +1038,12 @@ func (s *session) readingSince(now time.Time) time.Time {
 	return t
 }
 
-// clickTo folgt next per Klick auf den Link. Wechselt die Seite danach nicht (Klick von
-// Router oder Overlay geschluckt), ruft sias das Ziel direkt auf – sonst bliebe die Sitzung
-// auf derselben Seite hängen. false: Laden abgebrochen, wieder auf der alten Seite.
+// clickTo follows next by clicking the link. If the page does not change afterwards (click
+// swallowed by a router or overlay), sias visits the target directly – otherwise the session
+// would get stuck on the same page. false: loading aborted, back on the old page.
 func (s *session) clickTo(next string) bool {
 	if s.swallows(s.cur) {
-		// Kein Klick, der wieder ins Leere ginge; der Aufruf trägt die Seite als Herkunft wie ein Link.
+		// No click that would go nowhere again; the visit carries the page as origin like a link.
 		s.load(next, false)
 		return true
 	}
@@ -1048,7 +1051,7 @@ func (s *session) clickTo(next string) bool {
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
 		if cr["loaded"] == false {
-			// Lädt zu lange: zurück, wie ein ungeduldiger Mensch (F-N4, Abbruch während des Ladens).
+			// Loads too long: back, like an impatient human (F-N4, abort while loading).
 			s.aborted++
 			s.trace("    lädt zu lange – zurück")
 			_, _ = s.srv.Call("back", map[string]any{"tabId": s.tab}, 45*time.Second)
@@ -1064,11 +1067,11 @@ func (s *session) clickTo(next string) bool {
 	return true
 }
 
-// search sucht bei einer Suchmaschine der Persona: über die Adressleiste (Ergebnisseite direkt)
-// oder getippt im Suchfeld der Seite – im Verhältnis aus deiner Kalibrierung.
+// search searches with one of the persona's search engines: via the address bar (results page
+// directly) or typed into the page's search field – in the ratio from your calibration.
 func (s *session) search(ctx context.Context) {
 	m := s.pickEngine()
-	// Gleich die nächste Suche: den Mindestabstand abwarten, sonst würde daraus ein Einstieg.
+	// Directly the next search: wait out the minimum gap, otherwise it would become an entry.
 	if m != "" && !s.settle(ctx, "https://"+m+"/") && s.checkStop(ctx) != nil {
 		return
 	}
@@ -1087,9 +1090,8 @@ func (s *session) search(ctx context.Context) {
 	s.typeSearch(ctx, m)
 }
 
-// typeSearch tippt auf der geladenen Startseite der Suchmaschine engine (Schlüssel aus der
-// Persona) eine Anfrage und schickt sie ab. Scheitert das, wird engine für den Rest der
-// Sitzung gemieden.
+// typeSearch types a query on the loaded start page of search engine engine (key from the
+// persona) and submits it. If that fails, engine is avoided for the rest of the session.
 func (s *session) typeSearch(ctx context.Context, engine string) {
 	pg, err := s.page()
 	host := ""
@@ -1099,7 +1101,7 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 		}
 	}
 	if err != nil || !s.f.IsSearchHost(host) {
-		// z. B. Zustimmungsseite (consent.google.com), von der Positivliste blockiert
+		// e.g. consent page (consent.google.com), blocked by the allow list
 		s.badMach[engine] = true
 		s.o.Trace("    Suchmaschine %s nicht nutzbar (gelandet auf %q)", engine, host)
 		s.entry()
@@ -1112,8 +1114,8 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	}
 	keys := typing.Plan(s.rng, q, typing.Default)
 	tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true}, 120*time.Second)
-	// Die Ergebnisseite erscheint erst jetzt; die Uhr lief noch ab der Startseite der Suchmaschine,
-	// die Persona verließ die Ergebnisse nach 0 s (12.12.2026).
+	// The results page only appears now; the clock was still running from the search engine's
+	// start page, and the persona left the results after 0 s (12.12.2026).
 	s.arrived = time.Now()
 	if err != nil || tr["found"] != true {
 		s.o.Trace("    kein Suchfeld gefunden (%v)", err)
@@ -1126,7 +1128,7 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	s.o.Trace("    getippt: %q (%d Tasten, %v Vorschlags-Anfragen, abgeschickt %v)", q, len(keys), tr["suggest"], tr["submitted"])
 	stuck, sent := false, s.arrived
 	if tr["submitted"] == true {
-		// Abgeschickt, aber noch auf der Startseite (Google lud am 07.12.2026 einmal nicht weiter)?
+		// Submitted, but still on the start page (Google once did not load further on 07.12.2026)?
 		_ = sleep(ctx, 1500*time.Millisecond, s.checkStop)
 		if p2, err := s.readPage(); err == nil && searchHome(p2.URL) {
 			stuck = true
@@ -1134,12 +1136,12 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 		}
 	}
 	if tr["submitted"] == true && !stuck {
-		// Das Abschicken ist ein eigener Aufruf der Suchmaschine: Ohne ihn folgte die nächste Suche
-		// manchmal schon nach 2 s (F-X4).
+		// Submitting is a visit to the search engine of its own: without it the next search
+		// sometimes followed after just 2 s (F-X4).
 		s.f.Note("https://"+host+"/", sent)
 	}
 	if tr["submitted"] != true || stuck {
-		// Kein GET-Suchformular gefunden oder hängen geblieben: Ergebnisseite direkt aufrufen.
+		// No GET search form found or stuck: visit the results page directly.
 		path := "/search?q="
 		if strings.Contains(host, "duckduckgo") {
 			path = "/?q="
@@ -1148,9 +1150,9 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 	}
 }
 
-// OmniboxURL bildet die Adresse, die Brave bei einer Suche aus der Adressleiste aufruft
-// (Suchvorlagen aus Brave; Vorschläge in der Adressleiste sind wie in deinem Profil aus).
-// Google: q, oq, sourceid, ie in dieser Reihenfolge – so auch in deinem Verlauf.
+// OmniboxURL builds the address Brave visits for a search from the address bar (search
+// templates from Brave; suggestions in the address bar are off as in your profile).
+// Google: q, oq, sourceid, ie in this order – as in your history.
 func OmniboxURL(engine, q string) string {
 	e := url.QueryEscape(q)
 	switch engine {
@@ -1188,7 +1190,7 @@ func checkStop(ctx context.Context) error {
 	return nil
 }
 
-// ErrStopped: Kill-Switch oder Pause während der Sitzung.
+// ErrStopped: kill switch or pause during the session.
 var ErrStopped = errors.New("sias ist aus oder pausiert — Sitzung abgebrochen")
 
 func sleep(ctx context.Context, d time.Duration, check func(context.Context) error) error {
@@ -1210,13 +1212,13 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 	}
 }
 
-// readTime: Zeit auf einer Seite samt Scrollen, aus der Kalibrierung; ohne sie dwellTime.
-// Artikel, Threads und Buchseiten etwas länger als andere Seiten: Der gemessene Median umfasst
-// beide, bei dir sind tiefe Seiten 1,2-mal so lange vorn wie flache (12.12.2026).
+// readTime: time on a page including scrolling, from the calibration; without it dwellTime.
+// Articles, threads and book pages a little longer than other pages: the measured median
+// covers both, for you deep pages are in front 1.2 times as long as shallow ones (12.12.2026).
 //
-// Ansicht: Die Seite wechselte nur ihre Ansicht (dasselbe Dokument). Brave rechnet deren Zeit dem
-// ersten Besuch zu; eine volle Lesezeit je Ansicht machte daraus 30–60 s (13.12.2026: sias 58 s,
-// du 18 s je Seite mit Ansichten). Dann gilt die eigene, kurze Zeit je Ansicht.
+// View: the page only switched its view (same document). Brave attributes their time to the
+// first visit; a full reading time per view turned that into 30–60 s (13.12.2026: sias 58 s,
+// you 18 s per page with views). Then the own, short time per view applies.
 func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 	if a := s.o.Mix.Ansicht; view && a.Median > 0 {
 		scale := s.o.DwellScale
@@ -1248,8 +1250,8 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 	return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
 }
 
-// view: page zeigt dasselbe Dokument wie die zuletzt gelesene Seite in diesem Tab, also nur eine
-// neue Ansicht (Klick in einer Web-App, Adresse per Skript geändert). Merkt sich das Dokument.
+// view: page shows the same document as the page read last in this tab, i.e. only a new view
+// (click in a web app, address changed by script). Remembers the document.
 func (s *session) view(pg pageInfo) bool {
 	if s.docs == nil {
 		s.docs = map[string]float64{}
@@ -1265,7 +1267,7 @@ func (s *session) view(pg pageInfo) bool {
 	return same
 }
 
-// pause: meist 0, sonst eine Pause von Minuten (Log-Normal um den Median der Kalibrierung).
+// pause: mostly 0, otherwise a pause of minutes (log-normal around the calibration's median).
 func (s *session) pause() time.Duration {
 	if s.o.Mix.Pause <= 0 || s.rng.Float64() >= s.o.Mix.Pause {
 		return 0
@@ -1278,8 +1280,8 @@ func (s *session) pause() time.Duration {
 	return time.Duration(min(max(sec, calibrate.PauseAb.Seconds()), vorgaben.PauseLaengeMax) * scale * float64(time.Second))
 }
 
-// dwellTime: Log-Normal-Verteilung (vorgaben.Dwell*) – Vorgabe ohne Kalibrierung. Die Verweildauer der
-// Tabelle visits ist durch Tabs, Weiterleitungen und Reloads verzerrt und wird nicht übernommen.
+// dwellTime: log-normal distribution (vorgaben.Dwell*) – default without calibration. The dwell
+// time of the visits table is distorted by tabs, redirects and reloads and is not used.
 func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
@@ -1289,10 +1291,10 @@ func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	return time.Duration(sec * float64(time.Second))
 }
 
-// Seitentypen (F-N2): Ergebnisseiten werden überflogen, Start- und Übersichtsseiten kurz
-// gemustert, Artikel, Threads und Buchseiten gelesen (Faktoren: vorgaben.Dwell*).
+// Page types (F-N2): results pages are skimmed, start and overview pages glanced over,
+// articles, threads and book pages read (factors: vorgaben.Dwell*).
 
-// dwellFactor schätzt den Seitentyp aus Adresse und Titel.
+// dwellFactor estimates the page type from address and title.
 func (s *session) dwellFactor(pg pageInfo) float64 {
 	u, err := url.Parse(pg.URL)
 	if err != nil {
@@ -1305,22 +1307,22 @@ func (s *session) dwellFactor(pg pageInfo) float64 {
 	if path == "" || path == "index.html" || path == "index.php" {
 		return vorgaben.DwellHome
 	}
-	// Tiefe Pfade mit sprechendem Titel: Artikel, Thread, Buchseite.
+	// deep paths with a meaningful title: article, thread, book page.
 	if strings.Count(path, "/") >= 1 && len([]rune(pg.Title)) >= 30 {
 		return vorgaben.DwellArticle
 	}
 	return 1
 }
 
-// pickSeed wählt eine Startseite aus dem Bereich, in dem die Sitzung gerade ist (area), bei
-// aktiver Entdeckung manchmal eine zugelassene neue Domain.
+// pickSeed picks a start page from the area the session is currently in (area), with active
+// discovery sometimes an admitted new domain.
 func (s *session) pickSeed() string {
 	i := s.area(false)
 	if h := s.pickDiscovered(i); h != "" {
 		return h + "/"
 	}
 	b := s.p.Bereiche[i]
-	// Lieblingsseiten mit langsamer Drift (F-D4, F-P3) statt Gleichverteilung.
+	// favourite pages with slow drift (F-D4, F-P3) instead of a uniform distribution.
 	var total float64
 	ws := make([]float64, len(b.Seiten))
 	for j, x := range b.Seiten {
@@ -1330,7 +1332,7 @@ func (s *session) pickSeed() string {
 		total += ws[j]
 	}
 	if total == 0 {
-		return b.Seiten[s.rng.IntN(len(b.Seiten))] // alle gemieden: navigate lehnt ab, neuer Versuch
+		return b.Seiten[s.rng.IntN(len(b.Seiten))] // all avoided: navigate refuses, next attempt
 	}
 	r := s.rng.Float64() * total
 	for j, w := range ws {
@@ -1341,7 +1343,7 @@ func (s *session) pickSeed() string {
 	return b.Seiten[len(b.Seiten)-1]
 }
 
-// pickEngine wählt eine Suchmaschine nach Gewicht, ohne die in dieser Sitzung gescheiterten.
+// pickEngine picks a search engine by weight, without those that failed in this session.
 func (s *session) pickEngine() string {
 	var total float64
 	for m, w := range s.p.Persona.Suchmaschinen {
@@ -1367,10 +1369,10 @@ func (s *session) pickEngine() string {
 	return last
 }
 
-// pickQuery wählt einen Suchbegriff: Bereich wie bei area (nur Bereiche mit Suchen), Sprache
-// nach dem Sprachprofil der Persona (nur Sprachen, für die der Bereich Begriffe hat).
+// pickQuery picks a search term: area as in area (only areas with searches), language by the
+// persona's language profile (only languages for which the area has terms).
 func (s *session) pickQuery() string {
-	// Dieselbe Anfrage zweimal in einer Sitzung wirkt maschinell: bis zu 8 Versuche.
+	// The same query twice in one session looks mechanical: up to 8 attempts.
 	var q string
 	for i := 0; i < 8; i++ {
 		if q = s.pickQueryOnce(); q == "" || !s.usedQ[q] {
@@ -1411,8 +1413,8 @@ func (s *session) pickQueryOnce() string {
 			break
 		}
 	}
-	// Mehrsprachig nachsuchen (F-P9): Bleibt die Suche im selben Bereich, wechselt sie manchmal die
-	// Sprache – erst arabisch, dann dasselbe Thema auf Englisch –, wie mehrsprachige Menschen.
+	// Multilingual follow-up searches (F-P9): if the search stays in the same area, it sometimes
+	// switches language – first Arabic, then the same topic in English – like multilingual people.
 	if i == prevArea && lang == prevLang && s.rng.Float64() < vorgaben.CrossLang {
 		if l := s.otherLang(langs, lang); l != "" {
 			s.trace("    nachsuchen auf %s statt %s", l, lang)
@@ -1420,7 +1422,7 @@ func (s *session) pickQueryOnce() string {
 		}
 	}
 	s.qLang = lang
-	// Mit Begriffs-Gedächtnis: manchmal ein gelernter Begriff, manchmal abgewandelt (F-D2, F-P4).
+	// With a term memory: sometimes a learned term, sometimes varied (F-D2, F-P4).
 	if d := s.queryStore(); d != nil {
 		now := time.Now()
 		if s.rng.Float64() < vorgaben.LearnedQueryShare {
@@ -1440,8 +1442,8 @@ func (s *session) pickQueryOnce() string {
 	return qs[s.rng.IntN(len(qs))]
 }
 
-// otherLang wählt eine andere Sprache des Bereichs nach dem Sprachprofil der Persona; nur Sprachen
-// mit mindestens 10 % Anteil, sonst "".
+// otherLang picks another language of the area by the persona's language profile; only
+// languages with at least 10 % share, otherwise "".
 func (s *session) otherLang(langs []string, cur string) string {
 	var cands []string
 	var total float64
@@ -1477,12 +1479,12 @@ func sortedKeys[V any](m map[string]V) []string {
 	return ks
 }
 
-// chooseLink wählt einen sichtbaren Link, den der Safety-Filter erlaubt, und bevorzugt Links,
-// deren Text oder URL zu den Themen der Persona passt, vor allem zu denen des Sitzungsbereichs
-// topic (Index in p.Bereiche; -1 = keiner). Auf Ergebnisseiten einer Suchmaschine
-// nur Treffer außerhalb der Suchmaschine.
+// chooseLink picks a visible link the safety filter allows and prefers links whose text or
+// URL fits the persona's topics, above all those of the session area topic (index in
+// p.Bereiche; -1 = none). On a search engine's results page only results outside the search
+// engine.
 func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter, pg pageInfo, onSearch bool) string {
-	// Themen des Sitzungsbereichs zählen stark, die übrigen Bereiche der Persona schwach.
+	// Topics of the session area count strongly, the persona's other areas weakly.
 	type thema struct {
 		wort string
 		w    float64
@@ -1508,7 +1510,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	cur := strings.SplitN(pg.URL, "#", 2)[0]
 	for _, l := range pg.Links {
 		h := strings.SplitN(l.Href, "#", 2)[0]
-		// „…#“ ist eine Schaltfläche, kein Ziel (music.youtube.com, 12.12.2026).
+		// "…#" is a button, not a target (music.youtube.com, 12.12.2026).
 		if h == cur || variantOf(h, cur) || strings.HasSuffix(l.Href, "#") {
 			continue
 		}
@@ -1523,7 +1525,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
 		if len(l.Text) > vorgaben.LinkTitelAb {
-			w += vorgaben.LinkTitel // Artikel-/Thread-Titel eher als Icons
+			w += vorgaben.LinkTitel // article/thread titles rather than icons
 		}
 		for _, t := range themen {
 			if themeHit(lower, t.wort) {
@@ -1532,7 +1534,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		w *= navWeight(l.Href, pg.URL) * placeWeight(l)
 		if !readable(l.Text, p.Persona.Sprachen) {
-			w *= vorgaben.LinkUnlesbar // „Українська“ für eine deutsch-englische Persona (07.12.2026)
+			w *= vorgaben.LinkUnlesbar // "Українська" for a German-English persona (07.12.2026)
 		}
 		cs = append(cs, cand{l.Href, w})
 		total += w
@@ -1557,7 +1559,7 @@ func shortURL(s string) string {
 	return s
 }
 
-// ProfileDirFor sucht den Brave-Profilordner zum Anzeigenamen.
+// ProfileDirFor finds the Brave profile folder for the display name.
 func ProfileDirFor(profiles map[string]string, name string) (string, error) {
 	for dir, n := range profiles {
 		if n == name {
@@ -1567,7 +1569,7 @@ func ProfileDirFor(profiles map[string]string, name string) (string, error) {
 	return "", fmt.Errorf("Brave-Profil %q nicht gefunden (sias profile create …)", name)
 }
 
-// searchHome: Startseite einer Suchmaschine ohne Suchanfrage in der Adresse.
+// searchHome: start page of a search engine without a query in the address.
 func searchHome(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {

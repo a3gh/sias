@@ -15,7 +15,7 @@ func langPersona(de, en, ar float64) *persona.Persona {
 	}
 }
 
-// Folgesuchen im selben Bereich wechseln öfter die Sprache, als unabhängige Ziehungen es täten.
+// Follow-up searches in the same area switch language more often than independent draws would.
 func TestCrossLanguageFollowUp(t *testing.T) {
 	p := langPersona(0.9, 0.1, 0)
 	switches, pairs := 0, 0
@@ -29,14 +29,14 @@ func TestCrossLanguageFollowUp(t *testing.T) {
 			switches++
 		}
 	}
-	// Unabhängig: 2·0,9·0,1 = 0,18 (Sprachen ohne Anteil bekommen nur 0,01).
+	// Independent: 2·0.9·0.1 = 0.18 (languages without a share only get 0.01).
 	if r := float64(switches) / float64(pairs); r < 0.35 {
 		t.Errorf("Sprachwechsel in %.2f der Folgesuchen, erwartet deutlich über 0,18", r)
 	}
 }
 
 func TestOtherLang(t *testing.T) {
-	// Rana-artig: Englisch 5 % ist zu wenig für ein Nachsuchen.
+	// Rana-like: 5 % English is too little for a follow-up search.
 	p := langPersona(0.3, 0.05, 0.65)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, nil, nil)
 	for range 200 {

@@ -1,9 +1,9 @@
-// Package bridge verbindet den sias-Daemon mit der Erweiterung im Rausch-Profil.
+// Package bridge connects the sias daemon to the extension in the noise profile.
 //
-//	Erweiterung ⇄ (Native Messaging, stdin/stdout) ⇄ Host-Prozess ⇄ (Unix-Socket) ⇄ Daemon
+//	extension ⇄ (native messaging, stdin/stdout) ⇄ host process ⇄ (Unix socket) ⇄ daemon
 //
-// Den Host-Prozess startet Brave selbst; er reicht Nachrichten nur durch. Läuft kein Daemon,
-// beendet sich der Host sofort, und die Erweiterung bleibt untätig.
+// Brave starts the host process itself; it only passes messages through. If no daemon is
+// running, the host exits at once and the extension stays idle.
 package bridge
 
 import (
@@ -22,32 +22,32 @@ import (
 	"time"
 )
 
-// HostName muss mit HOST in extension/background.js übereinstimmen.
+// HostName must match HOST in extension/background.js.
 const HostName = "local.reading.helper"
 
-// ExtensionBuild muss mit BUILD in extension/background.js übereinstimmen. Meldet sich eine
-// ältere Erweiterung, lädt sias sie neu.
-const ExtensionBuild = 39
+// ExtensionBuild must match BUILD in extension/background.js. If an older extension
+// connects, sias reloads it.
+const ExtensionBuild = 40
 
-// ParkTitle ist der Fenstertitel der Startseite der Erweiterung (park.html); die i3-Regel
-// legt Fenster mit diesem Titel sofort ins Scratchpad.
+// ParkTitle is the window title of the extension's start page (park.html); the i3 rule moves
+// windows with this title to the scratchpad at once.
 const ParkTitle = "Reading Helper"
 
-// ExtensionID ergibt sich aus dem öffentlichen Schlüssel in extension/manifest.json.
+// ExtensionID follows from the public key in extension/manifest.json.
 const ExtensionID = "encejepfeoefekmmfcnpcaejjlhemdnb"
 
-// SocketPath liegt im flüchtigen Laufzeitverzeichnis des Nutzers.
+// SocketPath lives in the user's volatile runtime directory.
 func SocketPath() (string, error) {
-	d, err := state.RuntimeDir() // Daemon und Native-Messaging-Host ermitteln denselben Namen
+	d, err := state.RuntimeDir() // daemon and native messaging host determine the same name
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(d, "bridge.sock"), nil
 }
 
-// ---------- Host-Prozess (von Brave gestartet) ----------
+// ---------- host process (started by Brave) ----------
 
-// RunHost reicht Nachrichten zwischen Native Messaging (stdin/stdout) und dem Daemon-Socket durch.
+// RunHost passes messages between native messaging (stdin/stdout) and the daemon socket.
 func RunHost(stdin io.Reader, stdout io.Writer) error {
 	sp, err := SocketPath()
 	if err != nil {
@@ -55,12 +55,12 @@ func RunHost(stdin io.Reader, stdout io.Writer) error {
 	}
 	conn, err := net.DialTimeout("unix", sp, 2*time.Second)
 	if err != nil {
-		return nil // kein Daemon: still beenden
+		return nil // no daemon: exit quietly
 	}
 	defer conn.Close()
 
 	errc := make(chan error, 2)
-	go func() { // Erweiterung → Daemon
+	go func() { // extension → daemon
 		for {
 			msg, err := readNative(stdin)
 			if err != nil {
@@ -73,7 +73,7 @@ func RunHost(stdin io.Reader, stdout io.Writer) error {
 			}
 		}
 	}()
-	go func() { // Daemon → Erweiterung
+	go func() { // daemon → extension
 		sc := bufio.NewScanner(conn)
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {
@@ -109,7 +109,7 @@ func writeNative(w io.Writer, msg []byte) error {
 	return err
 }
 
-// Install schreibt das Native-Messaging-Manifest für Brave.
+// Install writes the native messaging manifest for Brave.
 func Install(braveDataDir, exe string) (string, error) {
 	d := filepath.Join(braveDataDir, "NativeMessagingHosts")
 	if err := os.MkdirAll(d, 0o755); err != nil {
@@ -124,7 +124,7 @@ func Install(braveDataDir, exe string) (string, error) {
 	}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	p := filepath.Join(d, HostName+".json")
-	// Atomar: Brave liest die Datei bei jedem Start des Hosts.
+	// Atomic: Brave reads the file at every start of the host.
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return p, err
@@ -132,20 +132,20 @@ func Install(braveDataDir, exe string) (string, error) {
 	return p, os.Rename(tmp, p)
 }
 
-// ---------- Daemon-Seite ----------
+// ---------- daemon side ----------
 
-// Server nimmt die Verbindung des Host-Prozesses an und schickt Befehle an die Erweiterung.
+// Server accepts the connection of the host process and sends commands to the extension.
 //
-// Mehrere Rausch-Profile haben dieselbe Erweiterung, und jede kann sich verbinden (z. B. wenn
-// der Nutzer ein anderes Profil öffnet). Befehle gehen nur an die eine Verbindung, die
-// WaitHello angenommen hat; Meldungen anderer Verbindungen werden verworfen.
+// Several noise profiles have the same extension, and each can connect (e.g. when the user
+// opens another profile). Commands only go to the one connection WaitHello accepted; messages
+// of other connections are dropped.
 type Server struct {
 	ln     net.Listener
 	mu     sync.Mutex
-	conn   net.Conn   // angenommene Verbindung
-	lost   bool       // angenommene Verbindung abgerissen (Brave beendet oder abgestürzt)
-	all    []net.Conn // alle, zum Schließen
-	token  string     // Profil-Kennung der angenommenen Erweiterung
+	conn   net.Conn   // accepted connection
+	lost   bool       // accepted connection lost (Brave exited or crashed)
+	all    []net.Conn // all, for closing
+	token  string     // profile token of the accepted extension
 	seq    atomic.Int64
 	wait   map[int64]chan map[string]any
 	hello  chan Hello
@@ -153,8 +153,8 @@ type Server struct {
 	closed chan struct{}
 }
 
-// Hello ist die Anmeldung einer Erweiterung: Build, Profil-Kennung (zufällig, je Profil fest)
-// und die Startzeitpunkte der Park-Seiten, die in ihrem Profil offen sind.
+// Hello is the sign-on of an extension: build, profile token (random, fixed per profile) and
+// the start times of the park pages open in its profile.
 type Hello struct {
 	Build int
 	Token string
@@ -162,7 +162,7 @@ type Hello struct {
 	conn  net.Conn
 }
 
-// HasPark meldet, ob im Profil dieser Erweiterung die Park-Seite mit Startzeitpunkt t offen ist.
+// HasPark reports whether the park page with start time t is open in this extension's profile.
 func (h Hello) HasPark(t int64) bool {
 	for _, p := range h.Parks {
 		if p == t {
@@ -172,7 +172,7 @@ func (h Hello) HasPark(t int64) bool {
 	return false
 }
 
-// Listen öffnet den Socket.
+// Listen opens the socket.
 func Listen() (*Server, error) {
 	sp, err := SocketPath()
 	if err != nil {
@@ -202,7 +202,7 @@ func (s *Server) accept() {
 	}
 }
 
-// ErrLost: Die Verbindung zur Erweiterung ist abgerissen; weitere Befehle sind zwecklos.
+// ErrLost: the connection to the extension is lost; further commands are pointless.
 var ErrLost = errors.New("Verbindung zur Erweiterung abgerissen (Brave beendet?)")
 
 func (s *Server) read(c net.Conn) {
@@ -235,7 +235,7 @@ func (s *Server) read(c net.Conn) {
 		active := c == s.conn
 		s.mu.Unlock()
 		if !active {
-			continue // andere Erweiterung (anderes Profil)
+			continue // other extension (other profile)
 		}
 		if ev, ok := m["event"].(string); ok && ev != "" {
 			select {
@@ -255,7 +255,7 @@ func (s *Server) read(c net.Conn) {
 	}
 }
 
-// dropped: Endet die angenommene Verbindung, bekommen alle wartenden Befehle sofort ErrLost.
+// dropped: when the accepted connection ends, all waiting commands get ErrLost at once.
 func (s *Server) dropped(c net.Conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -269,12 +269,12 @@ func (s *Server) dropped(c net.Conn) {
 	}
 }
 
-// Events liefert Meldungen der Erweiterung, z. B. {"event":"foreign"}.
+// Events returns messages of the extension, e.g. {"event":"foreign"}.
 func (s *Server) Events() <-chan map[string]any { return s.events }
 
-// WaitHello wartet auf die Anmeldung einer Erweiterung, die accept annimmt (nil: jede), und
-// macht deren Verbindung zur aktiven. Andere Anmeldungen werden übergangen; ihre Verbindung
-// bleibt bis Close offen, ohne Befehle zu bekommen.
+// WaitHello waits for the sign-on of an extension that accept accepts (nil: any) and makes its
+// connection the active one. Other sign-ons are skipped; their connection stays open until
+// Close without getting commands.
 func (s *Server) WaitHello(timeout time.Duration, accept func(Hello) bool) (Hello, error) {
 	deadline := time.After(timeout)
 	for {
@@ -293,14 +293,14 @@ func (s *Server) WaitHello(timeout time.Duration, accept func(Hello) bool) (Hell
 	}
 }
 
-// Token: Profil-Kennung der angenommenen Erweiterung.
+// Token: profile token of the accepted extension.
 func (s *Server) Token() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.token
 }
 
-// Call schickt einen Befehl und wartet auf die Antwort.
+// Call sends a command and waits for the answer.
 func (s *Server) Call(cmd string, args map[string]any, timeout time.Duration) (map[string]any, error) {
 	id := s.seq.Add(1)
 	msg := map[string]any{"id": id, "cmd": cmd}
@@ -342,7 +342,7 @@ func (s *Server) Call(cmd string, args map[string]any, timeout time.Duration) (m
 	}
 }
 
-// Close beendet die Verbindung. Die Erweiterung schließt daraufhin alle ihre Fenster.
+// Close ends the connection. The extension then closes all its windows.
 func (s *Server) Close() {
 	s.ln.Close()
 	s.mu.Lock()

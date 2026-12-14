@@ -1,5 +1,5 @@
-// Package extension bettet die Brave-Erweiterung ins Programm ein: Nach dem Umzug (P3) liegt sie
-// unter einem neutralen Namen und muss bei jedem Build zum Programm passen.
+// Package extension embeds the Brave extension into the program: after the move (P3) it lives
+// under a neutral name and must match the program in every build.
 package extension
 
 import (
@@ -12,7 +12,7 @@ import (
 //go:embed manifest.json background.js park.html park.js
 var files embed.FS
 
-// Files liefert Dateiname → Inhalt, in fester Reihenfolge lesbar über Names.
+// Files returns file name → content, readable in fixed order via Names.
 func Files() (map[string][]byte, []string, error) {
 	es, err := fs.ReadDir(files, ".")
 	if err != nil {
@@ -31,7 +31,7 @@ func Files() (map[string][]byte, []string, error) {
 	return out, names, nil
 }
 
-// Write schreibt die Erweiterung nach dir (atomar je Datei).
+// Write writes the extension to dir (atomically per file).
 func Write(dir string) error {
 	fs, names, err := Files()
 	if err != nil {
@@ -52,7 +52,7 @@ func Write(dir string) error {
 	return nil
 }
 
-// Matches meldet, ob dir genau die eingebettete Erweiterung enthält.
+// Matches reports whether dir contains exactly the embedded extension.
 func Matches(dir string) bool {
 	fs, names, err := Files()
 	if err != nil {

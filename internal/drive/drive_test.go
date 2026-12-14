@@ -137,7 +137,7 @@ func TestDwellFactor(t *testing.T) {
 	}
 }
 
-// Seitensuche (F-N8): Der Begriff kommt aus dem Bereich, zu dem die Seite gehört.
+// Site search (F-N8): the term comes from the area the page belongs to.
 func TestAreaOfPage(t *testing.T) {
 	p, f, _ := setup(t)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
@@ -162,7 +162,7 @@ func TestAreaOfPage(t *testing.T) {
 			t.Errorf("areaOfPage(%s) = %s, erwartet %s", raw, name(got), name(want))
 		}
 	}
-	// Seitensuche im Subreddit: nur Begriffe aus dessen Bereich.
+	// Site search in the subreddit: only terms from its area.
 	for range 200 {
 		s.qFixed = games
 		q := s.pickQuery()
@@ -243,11 +243,11 @@ func TestCanBack(t *testing.T) {
 	if s.canBack() {
 		t.Fatal("Einstieg: kein zurück")
 	}
-	s.depth = 1 // Link im selben Tab
+	s.depth = 1 // link in the same tab
 	if !s.canBack() {
 		t.Fatal("nach einem Link geht zurück")
 	}
-	s.tabRoot, s.depth = s.depth+1, s.depth+1 // Link im neuen Tab
+	s.tabRoot, s.depth = s.depth+1, s.depth+1 // link in a new tab
 	if s.canBack() {
 		t.Fatal("frischer Tab: kein zurück")
 	}
@@ -257,7 +257,7 @@ func TestCanBack(t *testing.T) {
 	}
 }
 
-// Die Links müssen vor der Sperrseiten-Regel eingelesen sein (bis 12.12.2026 griff sie nie).
+// The links must be read in before the block page rule (until 12.12.2026 it never applied).
 func TestParsePageBlockPage(t *testing.T) {
 	p, f, _ := setup(t)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)

@@ -19,7 +19,7 @@ func TestFixProfileState(t *testing.T) {
 		t.Fatal("zweiter Lauf ändert noch etwas")
 	}
 
-	// Nur Rausch-Profil aktiv, Nutzerprofil heißt nicht Default
+	// only the noise profile active, user profile is not called Default
 	p = map[string]any{"last_used": "Profile 4", "last_active_profiles": []any{"Profile 4"},
 		"info_cache": map[string]any{"Profile 2": map[string]any{}, "Profile 4": map[string]any{}}}
 	fixProfileState(p, noise)
@@ -27,7 +27,7 @@ func TestFixProfileState(t *testing.T) {
 		t.Fatalf("falsch: %v", p)
 	}
 
-	// Nutzer zuletzt im eigenen Profil, aber Rausch-Profil noch aktiv
+	// user last in their own profile, but noise profile still active
 	p = map[string]any{"last_used": "Default", "last_active_profiles": []any{"Profile 1", "Default"}}
 	if !fixProfileState(p, noise) || !reflect.DeepEqual(p["last_active_profiles"], []any{"Default"}) {
 		t.Fatalf("falsch: %v", p)

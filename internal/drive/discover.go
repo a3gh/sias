@@ -11,17 +11,17 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Entdeckung neuer Domains (Pflichtenheft 5.8). Nur aktiv, wenn Options.Discovery gesetzt ist:
-// Die Sitzung sammelt Hosts von Links auf fremde Domains als Kandidaten, ruft sie aber nie auf.
-// Aufgerufen werden nur Domains, die zwischen den Sitzungen geprüft und zugelassen wurden (sie
-// stehen von Anfang an in der Positivliste der Sitzung).
+// Discovery of new domains (spec 5.8). Only active if Options.Discovery is set: the session
+// collects hosts of links to foreign domains as candidates but never visits them. Only domains
+// checked and admitted between sessions are visited (they are on the session's allow list
+// from the start).
 
-// notePage merkt Kandidaten der Seite und zählt den Aufruf einer neu entdeckten Domain.
+// notePage remembers the page's candidates and counts the visit of a newly discovered domain.
 func (s *session) notePage(pg pageInfo) {
 	now := time.Now()
 	d := s.o.Discovery
 	if d == nil {
-		// Ohne Entdeckung nur Suchbegriffe lernen (F-P4), keine Kandidaten.
+		// Without discovery only learn search terms (F-P4), no candidates.
 		if s.queryStore() != nil {
 			s.noteQueries(pg, now)
 		}
@@ -52,8 +52,8 @@ func (s *session) notePage(pg pageInfo) {
 	}
 }
 
-// relevance (F-D3): Treffer der Themen des Sitzungsbereichs im Linktext und in der Adresse,
-// Themen der übrigen Bereiche zählen ein Viertel.
+// relevance (F-D3): hits of the session area's topics in the link text and in the address;
+// topics of the other areas count a quarter.
 func (s *session) relevance(l link) float64 {
 	lower := strings.ToLower(l.Href + " " + l.Text)
 	var r float64
@@ -71,8 +71,8 @@ func (s *session) relevance(l link) float64 {
 	return r
 }
 
-// blockDiscovered sperrt eine neu entdeckte Domain dauerhaft, wenn ihre Seite wegen des Inhalts
-// durchfiel (F-D7 Schritt 4). true, wenn gesperrt wurde.
+// blockDiscovered blocks a newly discovered domain permanently if its page failed because of
+// its content (F-D7 step 4). true if it was blocked.
 func (s *session) blockDiscovered(pg pageInfo, err error) bool {
 	d := s.o.Discovery
 	if d == nil || !errors.Is(err, safety.ErrContent) {
@@ -93,8 +93,8 @@ func (s *session) blockDiscovered(pg pageInfo, err error) bool {
 	return true
 }
 
-// pickDiscovered: Einstieg über eine zugelassene neue Domain – mit Wahrscheinlichkeit
-// abdriften aus beliebigem Bereich, mit neu_im_thema aus dem Bereich area (F-D4, F-D6).
+// pickDiscovered: entry via an admitted new domain – with probability abdriften from any
+// area, with neu_im_thema from area area (F-D4, F-D6).
 func (s *session) pickDiscovered(area int) string {
 	d := s.o.Discovery
 	if d == nil {
@@ -111,9 +111,9 @@ func (s *session) pickDiscovered(area int) string {
 	return ""
 }
 
-// noteQueries lernt Suchbegriffe (F-D2): auf Ergebnisseiten die „Ähnlichen Suchanfragen“ (Links
-// derselben Suchmaschine mit anderem q), auf anderen Seiten die Überschrift, wenn sie zu den
-// Themen des Sitzungsbereichs passt.
+// noteQueries learns search terms (F-D2): on results pages the "related searches" (links of
+// the same search engine with a different q), on other pages the heading if it fits the
+// topics of the session area.
 func (s *session) noteQueries(pg pageInfo, now time.Time) {
 	d := s.queryStore()
 	u, err := url.Parse(pg.URL)
@@ -157,7 +157,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 	}
 }
 
-// queryStore: Gedächtnis für gelernte Suchbegriffe – das der Entdeckung, sonst Options.Queries.
+// queryStore: memory for learned search terms – discovery's, otherwise Options.Queries.
 func (s *session) queryStore() *discover.Store {
 	if s.o.Discovery != nil {
 		return s.o.Discovery
@@ -165,8 +165,8 @@ func (s *session) queryStore() *discover.Store {
 	return s.o.Queries
 }
 
-// homePage: Startseite eines Hosts. Ihre Überschrift ist meist ein Werbespruch („Die
-// Hardware-Community für PC-Spieler“), kein Suchbegriff.
+// homePage: start page of a host. Its heading is mostly a slogan ("Die Hardware-Community
+// für PC-Spieler"), not a search term.
 func homePage(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {

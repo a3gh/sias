@@ -1,222 +1,224 @@
-// Package vorgaben sammelt die Werte, die bestimmen, wie sias surft und plant (OPEN-SOURCE.md 9.1):
-// Wahrscheinlichkeiten, Grenzen von Lese-, Video- und Sitzungszeiten, Schwellen für deine
-// Anwesenheit. Hier steht jeder Wert genau einmal; die Pakete lesen ihn von hier. Später sollen
-// sie sich je Installation einstellen lassen – dafür ist dies die eine Stelle.
+// Package vorgaben collects the values that determine how sias browses and plans
+// (OPEN-SOURCE.md 9.1): probabilities, limits of reading, video and session times, thresholds
+// for your presence. Every value is here exactly once; the packages read it from here. Later
+// they are to be adjustable per installation – this is the one place for that.
 //
-// Was hierher gehört: Werte mit Wirkung auf das Verhalten, die man anders wählen könnte, ohne
-// dass sich am Programm etwas anderes ändert. Was nicht hierher gehört:
-//   - Werte aus der Kalibrierung (drive.Mix, calibrate.Stats) – die sind schon je Installation;
-//     drive.DefaultMix bleibt als Vorgabe ohne Kalibrierung bei seinem Typ.
-//   - Formatwissen (Übergangscodes der History, Protokoll der Erweiterung, Build-Nummern).
-//   - Zeitlimits für Befehle an die Erweiterung und Volumen-Schätzungen (budget.PageBytes, Video*,
-//     drive.GameBytes) sowie Messwerte über fremde Seiten (Maps: 1,2 Ansichten je Bewegung).
-//   - Werte nur für Testsitzungen (Options.TabTest, Options.MapsTest).
-//   - Rechenverfahren wie die Glättung über Nachbarstunden in schedule.
-//   - Feste Wartezeiten auf Programme (Brave schreibt Dateien, Fenster erscheinen, eine Seite lädt
-//     nach dem Abschicken langsam, Abfrage-Schleifen). Zufällige Wartezeiten, die wie ein Mensch
-//     wirken sollen, stehen dagegen hier.
+// What belongs here: values that affect the behaviour and could be chosen differently without
+// anything else in the program changing. What does not belong here:
+//   - Values from the calibration (drive.Mix, calibrate.Stats) – they are per installation
+//     already; drive.DefaultMix stays with its type as default without calibration.
+//   - Format knowledge (transition codes of the history, the extension's protocol, build
+//     numbers).
+//   - Timeouts for commands to the extension and volume estimates (budget.PageBytes, Video*,
+//     drive.GameBytes) as well as measurements about foreign sites (Maps: 1.2 views per move).
+//   - Values only for test sessions (Options.TabTest, Options.MapsTest).
+//   - Computation methods like the smoothing over neighbouring hours in schedule.
+//   - Fixed waits for programs (Brave writes files, windows appear, a page loads slowly after
+//     submitting, polling loops). Random waits meant to look human, on the other hand, are
+//     here.
 //
-// Messwerte in Kommentaren stammen vom Rechner des Entwicklers (Datum dabei); sie begründen die
-// Vorgabe, gelten aber nicht allgemein.
+// Measurements in comments come from the developer's computer (with date); they justify the
+// default but do not hold in general.
 package vorgaben
 
 import "time"
 
-// Anwesenheit (activity, daemon).
+// Presence (activity, daemon).
 const (
-	// IdleLimit: Wer länger keine Eingabe gemacht hat, gilt als abwesend; neue Sitzungen beginnen
-	// nur davor.
+	// IdleLimit: whoever has made no input for longer counts as absent; new sessions only start
+	// before that.
 	IdleLimit = 5 * time.Minute
-	// NachIdle: so lange darf eine laufende Sitzung ohne deine Eingabe weiterlaufen (Lesen und
-	// Videos ohne Tastendruck). Eine Bildschirmsperre beendet sie sofort.
+	// NachIdle: how long a running session may continue without your input (reading and videos
+	// without a key press). A screen lock ends it at once.
 	NachIdle = 15 * time.Minute
 )
 
-// Planung der Sitzungen (schedule).
+// Session planning (schedule).
 const (
-	// Grenzen der Sitzungsdauer.
+	// Limits of the session duration.
 	MinSession = 3 * time.Minute
 	MaxSession = 150 * time.Minute
-	// MinLaufzeit: Unter so vielen Stunden Laufzeit plant sias nach dem Wochenprofil statt je
-	// Betriebsstunde.
+	// MinLaufzeit: below this many hours of uptime sias plans by the weekly profile instead of per
+	// operating hour.
 	MinLaufzeit = 20.0
-	// Glaett: Stunden Laufzeit, mit denen jede Stunde zur Gesamtrate hin gezogen wird (wenige
-	// Beobachtungen einer Stunde schwanken stark).
+	// Glaett: hours of uptime with which every hour is pulled towards the total rate (few
+	// observations of an hour fluctuate a lot).
 	Glaett = 3.0
-	// AktivMin, AktivMax: Grenzen für den Anteil der Laufzeit, in der du surfst (Ausgleich im Modus
-	// parallel ist 1/Aktiv).
+	// AktivMin, AktivMax: limits for the share of the uptime in which you browse (the compensation
+	// in mode parallel is 1/Aktiv).
 	AktivMin = 0.2
 	AktivMax = 1.0
-	// Boost: Faktor bei Aktivität ohne Laufzeitdaten (Wochenprofil); zugleich Untergrenze des
-	// Faktors mit Laufzeit.
+	// Boost: factor during activity without uptime data (weekly profile); also the lower limit of
+	// the factor with uptime.
 	Boost = 1.5
-	// WeckMin, WeckSpanne: frühestes Wiederaufwachen nach einer Entscheidung (WeckMin bis
-	// WeckMin+WeckSpanne, gleichverteilt).
+	// WeckMin, WeckSpanne: earliest wake-up after a decision (WeckMin to WeckMin+WeckSpanne,
+	// uniform).
 	WeckMin    = 20 * time.Second
 	WeckSpanne = 10 * time.Second
-	// WeckRauschen, DauerRauschen: zufälliger Zuschlag auf Weckzeit und Sitzungsdauer
-	// (gleichverteilt bis zu diesem Wert), damit nichts auf glatten Zeiten liegt.
+	// WeckRauschen, DauerRauschen: random addition to wake-up time and session duration (uniform up
+	// to this value), so that nothing lies on round times.
 	WeckRauschen  = time.Second
 	DauerRauschen = 30 * time.Second
 )
 
-// Dienst (daemon).
+// Service (daemon).
 const (
-	// RecalibrateAfter: Alter der Kalibrierung, ab dem der Daemon neu kalibriert.
+	// RecalibrateAfter: age of the calibration from which the daemon recalibrates.
 	RecalibrateAfter = 7 * 24 * time.Hour
-	// CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
+	// CaptchaPause: how long sias rests after a search engine demanded a captcha.
 	CaptchaPause = 6 * time.Hour
-	// AdultMax: Personas mit höherem Erwachsenen-Anteil bleiben aus der Mischung, solange der
-	// Safety-Filter v1 Erwachseneninhalte für alle sperrt (Positivliste F-X1a fehlt).
+	// AdultMax: personas with a higher adult share stay out of the mix as long as safety filter v1
+	// blocks adult content for everyone (allow list F-X1a missing).
 	AdultMax = 0.1
-	// Nach FehlerFolge gescheiterten Sitzungen in Folge ruht der Dienst FehlerPauseMin bis
-	// FehlerPauseMin+FehlerPauseSpanne Minuten (7.4: Fehler führen zu Pause, nie zu Dauerschleifen).
+	// After FehlerFolge failed sessions in a row the service rests FehlerPauseMin to
+	// FehlerPauseMin+FehlerPauseSpanne minutes (7.4: errors lead to a pause, never to endless
+	// loops).
 	FehlerFolge       = 3
 	FehlerPauseMin    = 20
 	FehlerPauseSpanne = 40
-	// Netzwächter: Abstand der Latenzmessungen in ms (NetzPruefMs bis …+NetzPruefSpanneMs).
+	// Network watch: interval of the latency measurements in ms (NetzPruefMs to …+NetzPruefSpanneMs).
 	NetzPruefMs       = 20000
 	NetzPruefSpanneMs = 20000
 )
 
-// Datenvolumen (budget): Standardgrenzen (Vorschlag aus 7.1), in MB.
+// Data volume (budget): default limits (proposal from 7.1), in MB.
 const (
 	DefaultDayMB   = 10 * 1024
 	DefaultMonthMB = 200 * 1024
 )
 
-// Auswertung deines Verlaufs (calibrate): Was als Sitzung, Pause und Ansicht zählt.
+// Evaluation of your history (calibrate): what counts as session, pause and view.
 const (
-	// SessionGap trennt Sitzungen.
+	// SessionGap separates sessions.
 	SessionGap = 30 * time.Minute
-	// PauseAb: ab diesem Abstand gilt die Zeit vor einer neuen Seite als Pause.
+	// PauseAb: from this gap on the time before a new page counts as a pause.
 	PauseAb = 2 * time.Minute
-	// AnsichtAb: Kürzere Abstände zwischen Ansichten sind Adressänderungen per Skript, keine
-	// Ansicht, die jemand liest (Entwickler: 62 % unter 3 s, die Hälfte unter 1 s; 13.12.2026).
+	// AnsichtAb: shorter gaps between views are address changes by script, not a view someone
+	// reads (developer: 62 % below 3 s, half below 1 s; 13.12.2026).
 	AnsichtAb = time.Second
-	// Prüfseiten (sias captchas): Einträge desselben Hosts mit kürzerem Abstand als PruefGruppe
-	// sind ein Ereignis; durchgelassen, wenn der Host binnen PruefDurch ohne Prüfmerkmal folgt.
+	// Check pages (sias captchas): entries of the same host closer together than PruefGruppe are
+	// one event; let through if the host follows within PruefDurch without a check mark.
 	PruefGruppe = time.Minute
 	PruefDurch  = 20 * time.Second
 )
 
-// Lesezeiten (drive).
+// Reading times (drive).
 const (
-	// Seitentypen (F-N2), Faktor auf die Verweildauer (Median 25 s) ohne Kalibrierung.
-	DwellSearch  = 0.35 // Median ≈ 9 s
-	DwellHome    = 0.6  // Median ≈ 15 s
-	DwellArticle = 1.4  // Median ≈ 35 s
-	// LeseMin, LeseMax: Grenzen einer Lesezeit in Sekunden. Länger als 5 min liest niemand am
-	// Stück, das deckt die Pause ab (Startseite 10 min beim Entwickler, 12.12.2026).
+	// Page types (F-N2), factor on the dwell time (median 25 s) without calibration.
+	DwellSearch  = 0.35 // median ≈ 9 s
+	DwellHome    = 0.6  // median ≈ 15 s
+	DwellArticle = 1.4  // median ≈ 35 s
+	// LeseMin, LeseMax: limits of a reading time in seconds. Nobody reads longer than 5 min in one
+	// go; the pause covers that (start page 10 min for the developer, 12.12.2026).
 	LeseMin = 1.5
 	LeseMax = 300.0
-	// Ansichten in Web-Apps: Grenzen für Median (s) und Streuung aus der Kalibrierung.
+	// Views in web apps: limits for median (s) and spread from the calibration.
 	AnsichtMedianMin = 1.5
 	AnsichtMedianMax = 30.0
 	AnsichtSigmaMin  = 0.6
 	AnsichtSigmaMax  = 1.4
-	// Lesezeit ohne Kalibrierung: Log-Normal mit Median DwellMedian (s), Streuung DwellSigma,
-	// begrenzt auf DwellMin bis DwellMax (s); die Faktoren Dwell* je Seitentyp darauf.
+	// Reading time without calibration: log-normal with median DwellMedian (s), spread DwellSigma,
+	// limited to DwellMin to DwellMax (s); the factors Dwell* per page type on top.
 	DwellMedian = 25.0
 	DwellSigma  = 0.9
 	DwellMin    = 4.0
 	DwellMax    = 600.0
-	// Mit Kalibrierung: Artikel, Threads und Buchseiten etwas länger als andere Seiten (der
-	// gemessene Median umfasst beide; Entwickler: tiefe Seiten 1,2-mal so lange vorn, 12.12.2026).
+	// With calibration: articles, threads and book pages a little longer than other pages (the
+	// measured median covers both; developer: deep pages in front 1.2 times as long, 12.12.2026).
 	LeseFaktorSeite   = 0.9
 	LeseFaktorArtikel = 1.1
-	// Pausen: Länge log-normal um den Median der Kalibrierung, höchstens PauseLaengeMax (s).
+	// Pauses: length log-normal around the calibration's median, at most PauseLaengeMax (s).
 	PauseSigma     = 0.6
 	PauseLaengeMax = 1200.0
-	// MinLinksTab: so viele Fälle braucht ein Anteil aus der Kalibrierung, sonst gilt der
-	// Vorgabewert.
+	// MinLinksTab: a share from the calibration needs this many cases, otherwise the default
+	// applies.
 	MinLinksTab = 50
 )
 
-// Plausible Bereiche für Werte aus der Kalibrierung (drive.MixFromStats). Liegt dein Verlauf
-// außerhalb, gilt die Grenze.
+// Plausible ranges for values from the calibration (drive.MixFromStats). If your history lies
+// outside, the limit applies.
 const (
-	SuchenMin         = 0.02 // Anteil der Suchen an den Aktionen
+	SuchenMin         = 0.02 // share of searches among the actions
 	SuchenMax         = 0.15
-	EinstiegMin       = 0.04 // getippt oder Lesezeichen
+	EinstiegMin       = 0.04 // typed or bookmark
 	EinstiegMax       = 0.2
-	OmniboxMin        = 0.1 // Anteil der Suchen über die Adressleiste
+	OmniboxMin        = 0.1 // share of searches via the address bar
 	OmniboxMax        = 0.9
-	NeuerTabGleichMin = 0.1 // Links auf derselben Website im neuen Tab
+	NeuerTabGleichMin = 0.1 // links to the same site in a new tab
 	NeuerTabMin       = 0.05
 	NeuerTabMax       = 0.9
-	LesezeitMedianMin = 4.0 // s; Startseiten bleiben oft einfach offen
+	LesezeitMedianMin = 4.0 // s; start pages often simply stay open
 	LesezeitMedianMax = 30.0
 	LesezeitSigmaMin  = 0.6
 	LesezeitSigmaMax  = 1.4
-	// PauseAnteil: Teil der Abstände über PauseAb, der als Pause gilt (etwa ein Viertel davon sind
-	// schon lange Lesezeiten); höchstens PauseMax je Seite, Median höchstens PauseMedianMax (s).
+	// PauseAnteil: part of the gaps above PauseAb that counts as a pause (about a quarter of them
+	// are long reading times already); at most PauseMax per page, median at most PauseMedianMax (s).
 	PauseAnteil    = 0.75
 	PauseMax       = 0.25
 	PauseMedianMax = 600.0
-	TrefferMin     = 0.1 // nach einer Suche einen Treffer öffnen
+	TrefferMin     = 0.1 // open a result after a search
 	TrefferMax     = 0.9
-	ErneutMax      = 0.6 // sonst erneut suchen
-	// Karten: erst ab MinSitzungenKarte Sitzungen im Verlauf; Anteil der Sitzungen mit Ausflug
-	// höchstens KarteMax, Median der Ansichten je Ausflug in KarteAnsichtenMin bis …Max.
+	ErneutMax      = 0.6 // otherwise search again
+	// Maps: only from MinSitzungenKarte sessions in the history on; share of sessions with a trip
+	// at most KarteMax, median of the views per trip in KarteAnsichtenMin to …Max.
 	MinSitzungenKarte = 30
 	KarteMax          = 0.5
 	KarteAnsichtenMin = 3.0
 	KarteAnsichtenMax = 60.0
 )
 
-// Laden und Klicken (drive).
+// Loading and clicking (drive).
 const (
-	ClickLag      = 1200 * time.Millisecond // vom Befehl bis zum Erscheinen der Seite (Hinscrollen, Klick)
+	ClickLag      = 1200 * time.Millisecond // from the command until the page appears (scrolling there, click)
 	MaxTakeWait   = 6 * time.Second
 	MaxLoadCredit = 8 * time.Second
-	// PatienceLo, PatienceHi: so lange wartet die Persona höchstens auf eine Seite, dann geht sie
-	// zurück (Abbruch während des Ladens).
+	// PatienceLo, PatienceHi: the persona waits at most this long for a page, then goes back
+	// (abort while loading).
 	PatienceLo = 15 * time.Second
 	PatienceHi = 35 * time.Second
 )
 
-// Handgriffe (drive): zufällige Wartezeiten in ms, jeweils Basis + gleichverteilt [0, Spanne).
+// Manual actions (drive): random waits in ms, each base + uniform [0, span).
 const (
-	// Scrollen: Abstand der Schritte (die Erweiterung zieht zwischen min und max); auf
-	// Spielseiten etwas ruhiger.
+	// Scrolling: interval of the steps (the extension draws between min and max); a little calmer
+	// on game pages.
 	ScrollMinDelayMs      = 600
 	ScrollMaxDelayMs      = 2500
 	ScrollSpielMinDelayMs = 800
-	// Lesen: ein Schritt je ScrollAlleSek Sekunden Restzeit, höchstens ScrollMaxMin+[0,
-	// ScrollMaxSpanne) Schritte; unter ScrollAb Restzeit gar nicht (schneller Weiterklick).
+	// Reading: one step per ScrollAlleSek seconds of remaining time, at most ScrollMaxMin+[0,
+	// ScrollMaxSpanne) steps; below ScrollAb remaining time none at all (quick click onwards).
 	ScrollAlleSek   = 3
 	ScrollMaxMin    = 2
 	ScrollMaxSpanne = 6
 	ScrollAb        = 800 * time.Millisecond
-	// Nach einem Video kurz darunter scrollen (Kommentare, Empfehlungen).
+	// After a video scroll briefly below it (comments, recommendations).
 	ScrollVideoMin    = 1
 	ScrollVideoSpanne = 3
-	// Reaktion, nachdem eine Seite erschienen ist.
+	// Reaction after a page has appeared.
 	ReaktionMs       = 50
 	ReaktionSpanneMs = 600
-	// Innehalten vor einer Fehlerseite, bevor die Persona neu einsteigt.
+	// Pausing in front of an error page before the persona makes a new entry.
 	InnehaltenMs       = 2000
 	InnehaltenSpanneMs = 4000
-	// Nachsehen, ob eine Seite ein Spiel ist (zweimal).
+	// Checking whether a page is a game (twice).
 	SpielNachsehenMs       = 2000
 	SpielNachsehenSpanneMs = 1500
-	// Warten, ob sich eine Captcha-Prüfung von selbst erledigt (bis zu dreimal).
+	// Waiting whether a captcha check resolves by itself (up to three times).
 	CaptchaWarteMs       = 3500
 	CaptchaWarteSpanneMs = 1000
-	// Google Maps laden lassen, bevor die Karte bewegt wird.
+	// Letting Google Maps load before the map is moved.
 	MapsLadenMs       = 2500
 	MapsLadenSpanneMs = 2500
-	// Startseiten-Prüfung (sias drive -startseiten -testinstanz): Seite laden lassen.
+	// Start page check (sias drive -startseiten -testinstanz): let the page load.
 	PruefLadenMs       = 2500
 	PruefLadenSpanneMs = 2000
 )
 
-// Tippen (typing): Abstände zwischen Tasten log-normal um TippMedianMs mit Streuung TippSigma,
-// begrenzt auf TippMinMs bis TippMaxMs; Faktoren für die erste Taste, den Wortanfang, nach einem
-// Fehler und beim Löschen.
+// Typing (typing): intervals between keys log-normal around TippMedianMs with spread TippSigma,
+// limited to TippMinMs to TippMaxMs; factors for the first key, the start of a word, after an
+// error and when deleting.
 const (
-	TippMedianMs   = 170.0 // geübter Zehn-Finger-Tipper
+	TippMedianMs   = 170.0 // practised touch typist
 	TippSigma      = 0.45
 	TippMinMs      = 35.0
 	TippMaxMs      = 4000.0
@@ -224,100 +226,100 @@ const (
 	TippWortanfang = 1.4
 	TippNachFehler = 1.2
 	TippLoeschen   = 0.7
-	// Denkpause an einer Wortgrenze: Anteil und Länge.
+	// thinking pause at a word boundary: share and length.
 	TippDenkpause    = 0.12
 	TippDenkMs       = 400
 	TippDenkSpanneMs = 1500
-	// Tippfehler je Buchstabe; danach bis zu TippWeiterMax weitere Zeichen, bis der Fehler
-	// auffällt, dann Bemerken und Löschen.
+	// Typos per letter; afterwards up to TippWeiterMax further characters until the error is
+	// noticed, then noticing and deleting.
 	TippFehler           = 0.035
 	TippWeiterMax        = 2
 	TippBemerkenMs       = 250
 	TippBemerkenSpanneMs = 500
 )
 
-// Tabs (drive). Höchstens MaxBgTabs zusätzliche Tabs (7.2: RAM).
+// Tabs (drive). At most MaxBgTabs extra tabs (7.2: RAM).
 const (
 	MaxBgTabs  = 2
-	BgOpenRate = 0.12 // beim Link-Folgen zusätzlich einen Link im Hintergrund öffnen
-	BgSwitch   = 0.35 // nach dem Lesen zu einem offenen Hintergrund-Tab wechseln
-	BgKeepOld  = 0.3  // den bisherigen Tab dabei offen lassen statt schließen
+	BgOpenRate = 0.12 // when following a link, additionally open a link in the background
+	BgSwitch   = 0.35 // after reading, switch to an open background tab
+	BgKeepOld  = 0.3  // keep the previous tab open instead of closing it
 	ReloadRate = 0.015
 )
 
-// Linkwahl (drive): Gewicht von Links in Fußzeile und Menüs sowie auf Seiten über die Website
-// selbst (Impressum, Hilfe, Jobs …) gegenüber Links im Inhalt (1).
+// Link choice (drive): weight of links in footer and menus as well as on pages about the site
+// itself (imprint, help, jobs …) compared to links in the content (1).
 const (
 	LinkFuss = 0.005
 	LinkNav  = 0.4
-	// Weitere Faktoren: Startseite derselben Website, übergeordnete Seite, Video auf YouTube,
-	// Linktext in einer Schrift, die die Persona nicht liest.
+	// Further factors: start page of the same site, parent page, video on YouTube, link text in a
+	// script the persona does not read.
 	LinkStartseite  = 0.15
 	LinkElternseite = 0.3
 	LinkVideo       = 3.0
 	LinkUnlesbar    = 0.03
-	// Linktexte länger als LinkTitelAb Zeichen (Artikel-, Thread-Titel) bekommen LinkTitel dazu.
+	// Link texts longer than LinkTitelAb characters (article, thread titles) get LinkTitel added.
 	LinkTitelAb = 15
 	LinkTitel   = 1.0
-	// SpracheMin: Sprachen mit kleinerem Anteil der Persona wählt sias für Folgesuchen nicht.
+	// SpracheMin: sias does not choose languages with a smaller share of the persona for
+	// follow-up searches.
 	SpracheMin = 0.1
-	// RelevanzAndere: Gewicht der Themen anderer Bereiche beim Entdecken (Sitzungsbereich: 1).
+	// RelevanzAndere: weight of other areas' topics when discovering (session area: 1).
 	RelevanzAndere = 0.25
 )
 
-// Themen und Suchen (drive).
+// Topics and searches (drive).
 const (
-	TopicStay   = 0.7  // Anteil der Einstiege/Suchen im aktuellen Bereich
-	TopicSwitch = 0.25 // Anteil der Ausflüge, nach denen das Thema der Sitzung wechselt
-	// CrossLang: Anteil der Folgesuchen im selben Bereich, die in eine andere Sprache wechseln (F-P9).
+	TopicStay   = 0.7  // share of entries/searches in the current area
+	TopicSwitch = 0.25 // share of digressions after which the session's topic changes
+	// CrossLang: share of follow-up searches in the same area that switch to another language (F-P9).
 	CrossLang = 0.3
-	// Linkwahl nach Thema: Gewicht der Themen eines Bereichs, des Sitzungsbereichs deutlich mehr.
+	// Link choice by topic: weight of an area's topics, the session area's clearly more.
 	ThemaGewicht        = 4.0
 	ThemaGewichtSitzung = 12.0
-	// Wachsende Suchbegriffe (F-D2).
-	LearnedQueryShare = 0.4  // Anteil der Suchen mit einem gelernten Begriff, wenn es welche gibt
-	VaryLearned       = 0.25 // gelernte Begriffe manchmal abwandeln
-	VaryFixed         = 0.15 // feste Begriffe seltener
-	// Art der Abwandlung (discover.Vary): Zusatzwort, sonst Jahreszahl, sonst letztes Wort weg.
+	// Growing search terms (F-D2).
+	LearnedQueryShare = 0.4  // share of searches with a learned term, if there are any
+	VaryLearned       = 0.25 // sometimes vary learned terms
+	VaryFixed         = 0.15 // fixed terms less often
+	// kind of variation (discover.Vary): extra word, otherwise a year, otherwise drop the last word.
 	VaryZusatz           = 0.55
 	VaryJahr             = 0.2
 	MaxRelatedPerPage    = 8
 	MaxCandidatesPerPage = 20
-	// Suche auf Websites.
-	SiteSearchRate  = 0.05 // Anteil der Aktionen nach dem Lesen einer Seite
-	SiteSearchType  = 0.75 // Anteil, der im Suchfeld tippt (statt Such-Adresse direkt)
-	SiteSearchStart = 0.6  // auf Startseiten mit Suchschwerpunkt (YouTube): Suche statt Klick
+	// Search on sites.
+	SiteSearchRate  = 0.05 // share of the actions after reading a page
+	SiteSearchType  = 0.75 // share that types into the search field (instead of the search address directly)
+	SiteSearchStart = 0.6  // on start pages focused on search (YouTube): search instead of click
 )
 
-// Langsame Verschiebung der Vorlieben (drive): Stärke des Rauschens über die Wochen.
+// Slow shift of preferences (drive): strength of the noise over the weeks.
 const (
-	AreaDriftAmp = 0.35 // Bereiche: Faktor etwa 0,7 bis 1,4
-	SeedDriftAmp = 0.9  // Startseiten: wenige Lieblingsseiten, die langsam wechseln
+	AreaDriftAmp = 0.35 // areas: factor about 0.7 to 1.4
+	SeedDriftAmp = 0.9  // start pages: a few favourite pages that change slowly
 )
 
-// Blättern (drive): Wahrscheinlichkeiten für den Beginn eines Laufs, wenn die Seite eine nächste
-// Seite hat.
+// Paging (drive): probabilities for starting a run if the page has a next page.
 const (
-	PageStart       = 0.35 // Inhaltsseiten (Thread, Buch, Liste)
-	PageStartSearch = 0.08 // Ergebnisseite einer Suchmaschine: selten Seite 2
-	PageMean        = 4.0  // mittlere Länge eines Laufs (Seiten)
-	PageMax         = 40   // Obergrenze eines Laufs
+	PageStart       = 0.35 // content pages (thread, book, list)
+	PageStartSearch = 0.08 // results page of a search engine: rarely page 2
+	PageMean        = 4.0  // mean length of a run (pages)
+	PageMax         = 40   // upper limit of a run
 )
 
 // Videos (drive).
 const (
-	VideoMinLen   = 20.0             // kürzere Clips (Vorschauen, Hintergrundvideos) zählen nicht (s)
-	VideoWatch    = 0.8              // Anteil der Videoseiten, auf denen geschaut wird
-	VideoBounce   = 0.3              // davon: Abbruch nach kurzer Zeit
-	VideoMax      = 25 * time.Minute // längstes Zuschauen am Stück
-	VideoCheckMin = 20 * time.Second // Abstand der Zustandsabfragen
+	VideoMinLen   = 20.0             // shorter clips (previews, background videos) do not count (s)
+	VideoWatch    = 0.8              // share of video pages on which the persona watches
+	VideoBounce   = 0.3              // of those: abort after a short time
+	VideoMax      = 25 * time.Minute // longest watching in one go
+	VideoCheckMin = 20 * time.Second // interval of the state queries
 	VideoCheckMax = 45 * time.Second
-	// Kurz reingeschaut (nach Abbruch und auf Startseiten): VideoKurzMin bis
-	// VideoKurzMin+VideoKurzSpanne Sekunden.
+	// Short look (after an abort and on start pages): VideoKurzMin to
+	// VideoKurzMin+VideoKurzSpanne seconds.
 	VideoKurzMin    = 8
 	VideoKurzSpanne = 50
-	// Sonst ein Anteil zwischen VideoTeilMin und VideoTeilMin+VideoTeilSpanne des Videos, in
-	// VideoGanz der Fälle bis zum Ende.
+	// Otherwise a share between VideoTeilMin and VideoTeilMin+VideoTeilSpanne of the video, in
+	// VideoGanz of the cases to the end.
 	VideoTeilMin    = 0.2
 	VideoTeilSpanne = 0.8
 	VideoGanz       = 0.25
@@ -325,27 +327,27 @@ const (
 
 // Google Maps (drive).
 const (
-	MapsAusflug = 0.2 // je Gelegenheit: Ausflug zur Karte, wenn für die Sitzung einer geplant ist
-	MapsZoom    = 0.3 // Anteil der Kartenbewegungen, die zoomen statt verschieben
-	// Blick nach einer Bewegung in ms: meist MapsBlickMs+[0, MapsBlickSpanneMs), in MapsGenau der
-	// Fälle MapsGenauMs+[0, MapsGenauSpanneMs).
+	MapsAusflug = 0.2 // per opportunity: trip to the map if one is planned for the session
+	MapsZoom    = 0.3 // share of map moves that zoom instead of pan
+	// Glance after a move in ms: mostly MapsBlickMs+[0, MapsBlickSpanneMs), in MapsGenau of the
+	// cases MapsGenauMs+[0, MapsGenauSpanneMs).
 	MapsBlickMs       = 100
 	MapsBlickSpanneMs = 900
 	MapsGenau         = 0.2
 	MapsGenauMs       = 2000
 	MapsGenauSpanneMs = 6000
-	// Zahl der Bewegungen je Ausflug: log-normal um den Median der Kalibrierung.
+	// Number of moves per trip: log-normal around the calibration's median.
 	MapsSigma    = 1.4
 	MapsMovesMin = 2
 	MapsMovesMax = 50
 )
 
-// Spieleseiten (drive): Verweilen log-normal, Median GameMedian (s), begrenzt auf GameMin bis
+// Game pages (drive): lingering log-normal, median GameMedian (s), limited to GameMin to
 // GameMax (s).
 const (
 	GameMedian = 150.0
 	GameSigma  = 0.6
 	GameMin    = 40.0
 	GameMax    = 720.0
-	GameScroll = 0.4 // Anteil der Spielseiten, auf denen einmal gescrollt wird
+	GameScroll = 0.4 // share of game pages on which the persona scrolls once
 )

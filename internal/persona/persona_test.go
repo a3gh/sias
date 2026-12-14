@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// Die Test-Personas unter testdata/personas sind selbst gültig und als Satz stimmig; die Tests
-// der anderen Pakete bauen auf ihnen auf statt auf personas/.
+// The test personas under testdata/personas are valid themselves and consistent as a set; the
+// tests of the other packages build on them instead of on personas/.
 func TestTestdataPersonasValid(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	ps, err := LoadDir(filepath.Join("..", "..", "testdata", "personas"))
@@ -29,7 +29,7 @@ func TestTestdataPersonasValid(t *testing.T) {
 }
 
 func TestRepoPersonasValid(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir()) // keine erzeugte Basis-Persona des Nutzers
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // no generated base persona of the user
 	ps, err := LoadDir(filepath.Join("..", "..", "personas"))
 	if err != nil {
 		t.Fatal(err)

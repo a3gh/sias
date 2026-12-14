@@ -16,7 +16,7 @@ abdriften = 0.1
 max_tiefe = 30
 blaettern = 12          # Bücher werden seitenweise durchgeblättert (mittlere Lauflänge)
 pdf = true              # Buch-PDFs
-# Kein Themen- oder Stichwortfilter innerhalb der Bibliotheken (Pflichtenheft F-X1d).
+# No topic or keyword filter within the libraries (spec F-X1d).
 themenfilter = false
 
 [[bereich]]
@@ -27,8 +27,8 @@ seiten = [
   "shamela.ws", "al-maktaba.org", "waqfeya.net", "archive.org", "ketabonline.com",
   "www.noor-book.com", "www.alukah.net", "www.islamweb.net/ar/library",
 ]
-# Verhalten: Werk aufrufen -> Inhaltsverzeichnis -> Kapitel -> mehrere Seiten blättern;
-# Volltextsuche innerhalb der Bibliothek mit wechselnden Themen.
+# Behaviour: open a work -> table of contents -> chapter -> page through several pages;
+# full-text search within the library with changing topics.
 suchen.ar = [
   "تفسير ابن كثير", "صحيح البخاري", "إحياء علوم الدين", "مقدمة ابن خلدون", "الرسالة للشافعي",
   "سير أعلام النبلاء", "فتح الباري", "المغني لابن قدامة", "لسان العرب", "تاريخ الطبري",

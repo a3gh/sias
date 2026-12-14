@@ -1,6 +1,6 @@
-// Package messung sammelt während des Betriebs Stichproben für Abnahme 10.5 (Bandbreite und
-// Arbeitsspeicher über 7 Betriebstage, Pflichtenheft 7.1/7.2) und wertet sie aus. Gemessen wird
-// nur lokal (/proc, Zähler des Daemons) – kein zusätzlicher Netzverkehr.
+// Package messung collects samples during operation for acceptance 10.5 (bandwidth and memory
+// over 7 operating days, spec 7.1/7.2) and evaluates them. Measurement is local only (/proc,
+// the daemon's counters) – no extra network traffic.
 package messung
 
 import (
@@ -18,29 +18,29 @@ import (
 	"sias/internal/budget"
 )
 
-// Takt der Stichproben und Aufbewahrung.
+// Sample interval and retention.
 const (
 	Takt         = time.Minute
 	Aufbewahrung = 30 * 24 * time.Hour
 )
 
-// Probe: eine Stichprobe.
+// Probe: one sample.
 type Probe struct {
 	T         time.Time `json:"t"`
 	Sitzung   bool      `json:"sitzung"`
-	DaemonKB  int64     `json:"daemon_kb"` // RSS des Daemons
+	DaemonKB  int64     `json:"daemon_kb"` // RSS of the daemon
 	BravePSS  int64     `json:"brave_pss_kb"`
 	BraveN    int       `json:"brave_n"`
 	Last1     float64   `json:"last1"`
-	TagBytes  int64     `json:"tag_bytes"`   // geschätztes Datenvolumen heute (budget)
-	MonatByte int64     `json:"monat_bytes"` // geschätztes Datenvolumen im Monat
+	TagBytes  int64     `json:"tag_bytes"`   // estimated data volume today (budget)
+	MonatByte int64     `json:"monat_bytes"` // estimated data volume this month
 }
 
-// Dir: Ablage unter dem Zustandsordner.
+// Dir: storage under the state folder.
 func Dir(stateDir string) string { return filepath.Join(stateDir, "messung") }
 
-// Sammeln schreibt bis ctx endet jede Minute eine Probe. sitzung meldet, ob gerade eine Sitzung
-// läuft.
+// Sammeln writes a sample every minute until ctx ends. sitzung reports whether a session is
+// running.
 func Sammeln(ctx context.Context, stateDir string, sitzung func() bool) {
 	d := Dir(stateDir)
 	_ = os.MkdirAll(d, 0o700)
@@ -81,10 +81,10 @@ func anhaengen(d string, t time.Time, p any) error {
 	return err
 }
 
-// SeitenzeitDir: Zeiten je Seite aus echten Sitzungen (drive.Zeit), nur Zahlen.
+// SeitenzeitDir: times per page from real sessions (drive.Zeit), numbers only.
 func SeitenzeitDir(stateDir string) string { return filepath.Join(stateDir, "seitenzeit") }
 
-// Seitenzeit hängt die Zeiten einer Seite an die Datei des Tages an.
+// Seitenzeit appends a page's times to the day's file.
 func Seitenzeit(stateDir string, now time.Time, z any) error {
 	d := SeitenzeitDir(stateDir)
 	if err := os.MkdirAll(d, 0o700); err != nil {
@@ -106,7 +106,7 @@ func aufraeumen(d string, now time.Time) {
 	}
 }
 
-// Lesen liest alle Proben ab since, zeitlich sortiert.
+// Lesen reads all samples since since, sorted by time.
 func Lesen(stateDir string, since time.Time) ([]Probe, error) {
 	es, err := os.ReadDir(Dir(stateDir))
 	if err != nil {
@@ -159,9 +159,9 @@ func kbField(b []byte, key string) int64 {
 	return 0
 }
 
-// bravePSS: Summe des proportionalen Speichers aller Brave-Prozesse deines echten Brave (ohne
-// Test-Instanz und S1-Browser von sias). PSS zählt geteilte Seiten anteilig, die Summe ist also
-// der wirkliche Verbrauch.
+// bravePSS: sum of the proportional memory of all Brave processes of your real Brave (without
+// the test instance and sias's S1 browser). PSS counts shared pages proportionally, so the sum
+// is the real usage.
 func bravePSS(stateDir string) (int64, int) {
 	eigene := [][]byte{[]byte(filepath.Join(stateDir, "test-brave")), []byte(filepath.Join(stateDir, "browser"))}
 	es, err := os.ReadDir("/proc")

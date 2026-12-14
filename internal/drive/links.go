@@ -9,12 +9,11 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Linkauswahl: Interessen der Persona vor Zufall (12.12.2026: „Freizeit“ klickte sich auf
-// kleinanzeigen.de zu Traktor-Ersatzteilen und bei Amazon durch Hilfeseiten).
+// Link choice: the persona's interests before chance (12.12.2026: "Freizeit" clicked its way to
+// tractor spare parts on kleinanzeigen.de and through help pages at Amazon).
 
-// themeHit: Thema t kommt in lower (klein geschrieben) vor. Kurze Themen nur als ganzes Wort –
-// „git“ steckt auch in „digital“, „api“ in „kapital“; längere auch in Zusammensetzungen
-// („browserspiele“).
+// themeHit: topic t occurs in lower (lower case). Short topics only as a whole word – "git"
+// is also in "digital", "api" in "kapital"; longer ones also in compounds ("browserspiele").
 func themeHit(lower, t string) bool {
 	if utf8.RuneCountInString(t) > 4 {
 		return strings.Contains(lower, t)
@@ -35,9 +34,9 @@ func themeHit(lower, t string) bool {
 	}
 }
 
-// Pfadteile von Seiten über die Website selbst: Hilfe, Stellen, Presse. Kaum jemand klickt dort
-// beim Stöbern hin. Nicht „security“ und „status“: heise.de/security ist eine Rubrik, /status/ ein
-// Beitrag in sozialen Netzen.
+// Path parts of pages about the site itself: help, jobs, press. Hardly anyone clicks there
+// while browsing. Not "security" and "status": heise.de/security is a section, /status/ a post
+// on social networks.
 var metaParts = map[string]bool{
 	"help": true, "hilfe": true, "support": true, "faq": true, "contact": true, "kontakt": true, "feedback": true,
 	"about": true, "about-us": true, "ueber-uns": true, "über-uns": true, "company": true, "unternehmen": true,
@@ -46,7 +45,7 @@ var metaParts = map[string]bool{
 	"barrierefreiheit": true, "accessibility": true, "affiliate": true, "partner": true,
 }
 
-// placeWeight dämpft Links in Fußzeile und Menüs sowie Seiten über die Website selbst.
+// placeWeight damps links in the footer and menus as well as pages about the site itself.
 func placeWeight(l link) float64 {
 	w := 1.0
 	switch l.Ort {

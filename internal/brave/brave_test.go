@@ -8,9 +8,9 @@ func TestParseCmdline(t *testing.T) {
 		dir       string
 		child, ok bool
 	}{
-		// Argumente NUL-getrennt
+		// arguments NUL-separated
 		{"/opt/brave.com/brave/brave\x00--profile-directory=Profile 9\x00--user-data-dir=/tmp/a b\x00about:blank\x00", "/tmp/a b", false, true},
-		// von Chromium umgeschriebener Prozesstitel (ein String)
+		// process title rewritten by Chromium (one string)
 		{"/opt/brave.com/brave/brave --profile-directory=Profile 9 --user-data-dir=/tmp/x/bravetest --flag\x00", "/tmp/x/bravetest", false, true},
 		{"/opt/brave.com/brave/brave --profile-directory=Profile 2 --user-data-dir=/tmp/x/brave test about:blank\x00", "/tmp/x/brave test", false, true},
 		{"/opt/brave.com/brave/brave --type=renderer --user-data-dir=/tmp/x\x00", "/tmp/x", true, true},

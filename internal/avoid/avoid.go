@@ -1,7 +1,7 @@
-// Package avoid merkt Hosts, die das Rauschen eine Weile meiden soll, über Sitzungen hinweg:
-// Seiten mit Captcha oder Sperrseite („blocked by network security“, Pflichtenheft 7.4). Ein
-// Mensch, der geblockt wurde, versucht es nicht alle paar Minuten wieder. Gespeichert werden
-// nur Hosts der Rausch-Personas, nie etwas aus deinem Verlauf.
+// Package avoid remembers hosts the noise should avoid for a while, across sessions: pages
+// with a captcha or block page ("blocked by network security", spec 7.4). A human who was
+// blocked does not try again every few minutes. Only hosts of the noise personas are stored,
+// never anything from your history.
 package avoid
 
 import (
@@ -13,12 +13,12 @@ import (
 	"time"
 )
 
-// For: so lange wird ein Host gemieden.
+// For: how long a host is avoided.
 const For = 24 * time.Hour
 
 func path(dir string) string { return filepath.Join(dir, "gemieden.json") }
 
-// Load liefert die Hosts, die zur Zeit now noch gemieden werden (Host → bis).
+// Load returns the hosts still avoided at time now (host → until).
 func Load(dir string, now time.Time) (map[string]time.Time, error) {
 	m := map[string]time.Time{}
 	b, err := os.ReadFile(path(dir))
@@ -39,7 +39,7 @@ func Load(dir string, now time.Time) (map[string]time.Time, error) {
 	return m, nil
 }
 
-// Add meidet host ab now für For.
+// Add avoids host from now for For.
 func Add(dir, host string, now time.Time) error {
 	m, err := Load(dir, now)
 	if err != nil {

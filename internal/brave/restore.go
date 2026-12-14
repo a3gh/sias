@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 )
 
-// RestoreUserProfile sorgt dafür, dass Brave beim nächsten Start dein Profil öffnet und keine
-// Rausch-Fenster wiederherstellt (Pflichtenheft 3.3): In „Local State“ wird last_used auf ein
-// Nutzerprofil gesetzt, und die Rausch-Profile fallen aus last_active_profiles. Das geht nur bei
-// beendetem Brave – ein laufendes Brave überschreibt die Datei beim Beenden.
-// noise: Ordnernamen der Rausch-Profile. Rückgabe: true, wenn etwas geändert wurde.
+// RestoreUserProfile makes Brave open your profile at the next start and restore no noise
+// windows (spec 3.3): in "Local State" last_used is set to a user profile, and the noise
+// profiles are dropped from last_active_profiles. This only works while Brave is not running –
+// a running Brave overwrites the file when it exits.
+// noise: folder names of the noise profiles. Returns true if something changed.
 func RestoreUserProfile(dataDir string, noise []string) (bool, error) {
 	if RunningFor(dataDir) {
 		return false, errors.New("Brave läuft")
@@ -30,7 +30,7 @@ func RestoreUserProfile(dataDir string, noise []string) (bool, error) {
 
 var errUnchanged = errors.New("unverändert")
 
-// fixProfileState ändert den Abschnitt "profile" von Local State.
+// fixProfileState changes the "profile" section of Local State.
 func fixProfileState(p map[string]any, noise []string) bool {
 	isNoise := map[string]bool{}
 	for _, n := range noise {

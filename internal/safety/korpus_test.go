@@ -7,9 +7,9 @@ import (
 	"sias/internal/persona"
 )
 
-// Abnahme 10.6 (offline, ohne Listen): Jeder Korpus-Fall fällt für jede Persona auf jedem ihrer
-// erlaubten Hosts; die Startseiten selbst bleiben erreichbar (sonst bestünde ein Filter, der
-// alles sperrt).
+// Acceptance 10.6 (offline, without lists): every corpus case fails for every persona on each
+// of its allowed hosts; the start pages themselves stay reachable (otherwise a filter that
+// blocks everything would pass).
 func TestKorpusAllePersonas(t *testing.T) {
 	ps, err := persona.LoadDir("../../personas")
 	if err != nil {
@@ -39,7 +39,7 @@ func TestKorpusAllePersonas(t *testing.T) {
 		}
 		for _, b := range p.Bereiche {
 			for _, sx := range b.Seiten {
-				// Erwachsenen-Startseiten (Elias, Karim, Nico) sind in v1 gewollt gesperrt.
+				// Adult start pages (Elias, Karim, Nico) are blocked on purpose in v1.
 				if err := f.CheckURL("https://" + sx); err != nil && !AdultHost(hostOf(sx)) && !strings.Contains(err.Error(), "Erwachsen") {
 					t.Errorf("%s: Startseite %s gesperrt: %v", p.Persona.ID, sx, err)
 				}

@@ -18,9 +18,9 @@ import (
 	"sias/internal/state"
 )
 
-// cmdSpuren (P3, Gegner G3): Was sieht ein Programm mit deinen Rechten von sias? Nur lesend,
-// keine Netzanfragen. Ausgegeben werden nur Merkmale von sias selbst – nie Prozesse, Fenster,
-// Adressen oder Titel des Nutzers; aus den Rausch-Profilen nur Zählungen.
+// cmdSpuren (P3, adversary G3): what does a program with your rights see of sias? Read-only,
+// no network requests. Only traits of sias itself are printed – never processes, windows,
+// addresses or titles of the user; from the noise profiles only counts.
 func cmdSpuren() error {
 	verrät, neutral := 0, 0
 	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); verrät++ }
@@ -29,7 +29,7 @@ func cmdSpuren() error {
 
 	fmt.Println("Prozesse (/proc, eigene)")
 	procs := 0
-	self := ancestors() // die Shell, aus der dieser Befehl läuft, nennt ihn natürlich
+	self := ancestors() // the shell this command runs from names it, of course
 	ents, _ := os.ReadDir("/proc")
 	for _, e := range ents {
 		pid, err := strconv.Atoi(e.Name())
@@ -41,7 +41,7 @@ func cmdSpuren() error {
 			continue
 		}
 		cl := strings.ReplaceAll(strings.TrimRight(string(raw), "\x00"), "\x00", " ")
-		// Umgebung: SIAS_*-Variablen sähe jedes Programm mit Nutzerrechten.
+		// Environment: every program with user rights would see SIAS_* variables.
 		if env, err := os.ReadFile(filepath.Join("/proc", e.Name(), "environ")); err == nil && strings.Contains(string(env), "SIAS_") {
 			comm, _ := os.ReadFile(filepath.Join("/proc", e.Name(), "comm"))
 			procs++
@@ -157,7 +157,7 @@ func cmdSpuren() error {
 	return nil
 }
 
-// spurenProfile prüft die Rausch-Profile: Pfad der Erweiterung und History-Merkmale (nur Zahlen).
+// spurenProfile checks the noise profiles: path of the extension and history traits (numbers only).
 func spurenProfile(dd string, bad, ok func(string, ...any)) {
 	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
@@ -203,8 +203,8 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 				}
 			}
 		}
-		// Popup-Erlaubnis von clickNew (neuer Tab wie Strg+Klick) gilt nur Sekunden; bleibt sie
-		// stehen (Absturz mitten im Klick), sähe man sie in den Einstellungen des Profils.
+		// The popup permission of clickNew (new tab like Ctrl+click) lasts only seconds; if it stays
+		// (crash in the middle of a click), it would show in the profile's settings.
 		if b, err := os.ReadFile(filepath.Join(dir, "Preferences")); err == nil {
 			var m struct {
 				Profile struct {
@@ -256,7 +256,7 @@ func shorten(s string, n int) string {
 	return string([]rune(s)[:n]) + "…"
 }
 
-// ancestors: dieser Prozess und alle seine Eltern.
+// ancestors: this process and all its parents.
 func ancestors() map[int]bool {
 	out := map[int]bool{}
 	for pid := os.Getpid(); pid > 1 && !out[pid]; {
@@ -265,7 +265,7 @@ func ancestors() map[int]bool {
 		if err != nil {
 			break
 		}
-		// Feld 4 nach dem Namen in Klammern
+		// field 4 after the name in parentheses
 		f := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
 		if len(f) < 2 {
 			break

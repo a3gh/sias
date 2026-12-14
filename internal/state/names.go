@@ -6,18 +6,18 @@ import (
 	"path/filepath"
 )
 
-// Namen auf dem Gerät (P3). Vor dem Umzug heißt alles „sias“, danach „reading-helper“: Zustand,
-// Laufzeitordner, Dienst, Programm, Daten. Entschieden wird über eine Markierung, die nur
-// `sias umzug` schreibt – nie darüber, ob ein Ordner existiert: Dir() legt Ordner an, und
-// mitten im Betrieb darf der Name nicht umschalten.
+// Names on the device (P3). Before the move everything is called "sias", afterwards
+// "reading-helper": state, runtime folder, service, program, data. The decision is made by a
+// marker that only `sias umzug` writes – never by whether a folder exists: Dir() creates
+// folders, and the name must not switch in the middle of operation.
 const (
 	OldName = "sias"
 	NewName = "reading-helper"
-	// Marker liegt im neuen Zustandsordner, sobald der Umzug fertig ist.
+	// Marker lies in the new state folder as soon as the move is finished.
 	Marker = ".installiert"
 )
 
-// StateBase: $XDG_STATE_HOME bzw. ~/.local/state.
+// StateBase: $XDG_STATE_HOME or ~/.local/state.
 func StateBase() (string, error) {
 	if b := os.Getenv("XDG_STATE_HOME"); b != "" {
 		return b, nil
@@ -29,7 +29,7 @@ func StateBase() (string, error) {
 	return filepath.Join(home, ".local", "state"), nil
 }
 
-// Name liefert den gültigen Namen: NewName, wenn der Umzug abgeschlossen ist, sonst OldName.
+// Name returns the valid name: NewName if the move is complete, otherwise OldName.
 func Name() string {
 	b, err := StateBase()
 	if err != nil {
@@ -45,13 +45,13 @@ func nameIn(base string) string {
 	return OldName
 }
 
-// Moved meldet, ob der Umzug abgeschlossen ist.
+// Moved reports whether the move is complete.
 func Moved() bool { return Name() == NewName }
 
-// ServiceUnit: Name des systemd-User-Dienstes.
+// ServiceUnit: name of the systemd user service.
 func ServiceUnit() string { return Name() + ".service" }
 
-// DataBase: $XDG_DATA_HOME bzw. ~/.local/share.
+// DataBase: $XDG_DATA_HOME or ~/.local/share.
 func DataBase() (string, error) {
 	if b := os.Getenv("XDG_DATA_HOME"); b != "" {
 		return b, nil
@@ -63,8 +63,8 @@ func DataBase() (string, error) {
 	return filepath.Join(home, ".local", "share"), nil
 }
 
-// DataDir: Erweiterung und Personas nach dem Umzug ($XDG_DATA_HOME/reading-helper). Vor dem
-// Umzug gibt es ihn nicht (Fehler).
+// DataDir: extension and personas after the move ($XDG_DATA_HOME/reading-helper). Before the
+// move it does not exist (error).
 func DataDir() (string, error) {
 	if !Moved() {
 		return "", errors.New("noch nicht umgezogen")
@@ -76,7 +76,7 @@ func DataDir() (string, error) {
 	return filepath.Join(b, NewName), nil
 }
 
-// ProgramPath: Ort des Programms nach dem Umzug (~/.local/lib/reading-helper/reading-helper).
+// ProgramPath: location of the program after the move (~/.local/lib/reading-helper/reading-helper).
 func ProgramPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {

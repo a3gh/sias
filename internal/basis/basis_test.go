@@ -21,7 +21,7 @@ func katalog(t *testing.T) *Katalog {
 	return k
 }
 
-// Jede Domain gehört zu genau einer Kategorie, sonst hinge die Einordnung von der Reihenfolge ab.
+// Every domain belongs to exactly one category, otherwise classification would depend on order.
 func TestKatalogEindeutig(t *testing.T) {
 	k := katalog(t)
 	if len(k.Kategorien) < 12 {
@@ -61,8 +61,8 @@ func TestKatalogEindeutig(t *testing.T) {
 	}
 }
 
-// Alle Katalogseiten müssen als Persona gültig sein und am Safety-Filter vorbeikommen; der
-// Katalog enthält keine Erwachsenen-Plattformen.
+// All catalogue pages must be valid as a persona and pass the safety filter; the catalogue
+// contains no adult platforms.
 func TestKatalogSicher(t *testing.T) {
 	k := katalog(t)
 	p := KatalogPersona(k)
@@ -114,12 +114,12 @@ func TestClassify(t *testing.T) {
 	}
 }
 
-// verlauf erzeugt einen synthetischen Verlauf mit eigenen, nicht im Katalog stehenden Domains.
+// verlauf creates a synthetic history with its own domains that are not in the catalogue.
 func verlauf(c *Counter) {
 	day := time.Date(2026, 11, 1, 10, 0, 0, 0, time.Local)
 	for d := range 40 {
 		t := day.AddDate(0, 0, d)
-		for r := range 5 { // Neuladen zählt nur einmal
+		for r := range 5 { // a reload counts only once
 			c.Add(t.Add(time.Duration(r)*time.Minute), "https://forum.meine-privatseite.example/thread/1", "Debian Kernel Update hängt")
 		}
 		c.Add(t, "https://www.kicker.de/bundesliga/tabelle", "Tabelle")
@@ -139,7 +139,7 @@ func TestReadInteressen(t *testing.T) {
 	c := NewCounter(k)
 	verlauf(c)
 	in := c.Result()
-	// 40 Tage × (privat-forum, kicker, brave-suche, geheim-hobby) + 20 × (chefkoch, google)
+	// 40 days × (privat-forum, kicker, brave-suche, geheim-hobby) + 20 × (chefkoch, google)
 	if in.Einheiten != 40*4+20*2 {
 		t.Errorf("Einheiten = %d", in.Einheiten)
 	}
@@ -184,7 +184,7 @@ func TestBuild(t *testing.T) {
 	if !reflect.DeepEqual(p.Persona.Suchmaschinen, map[string]float64{"search.brave.com": 0.67, "www.google.com": 0.33}) {
 		t.Errorf("Suchmaschinen %v", p.Persona.Suchmaschinen)
 	}
-	// Keine Domain aus dem Verlauf in den Seiten.
+	// No domain from the history in the pages.
 	for _, b := range p.Bereiche {
 		for _, s := range b.Seiten {
 			if strings.Contains(s, ".example") {
@@ -195,13 +195,13 @@ func TestBuild(t *testing.T) {
 	if last := p.Bereiche[len(p.Bereiche)-1]; last.Art != "abschweifung" {
 		t.Errorf("letzter Bereich %q", last.Name)
 	}
-	// Determinismus: gleiche Eingabe, gleiche Persona.
+	// Determinism: same input, same persona.
 	p2, _ := Build(k, in, "de-DE,de,en-US,en")
 	if !reflect.DeepEqual(p, p2) {
 		t.Error("Build nicht deterministisch")
 	}
 
-	// Schreiben und über den gemeinsamen Lader wieder lesen.
+	// Write and read back through the shared loader.
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
 	path, err := persona.GeneratedFile()

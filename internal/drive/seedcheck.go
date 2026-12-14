@@ -12,9 +12,9 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Startseiten-Prüfung (nur Test-Instanz): ruft jede Startseite der Persona einmal auf und meldet,
-// was dabei herauskommt – damit tote, gesperrte oder nur per HTTP erreichbare Seiten auffallen.
-// Kein Verweilen, keine Links, keine Zählung als Captcha und kein Meiden.
+// Start page check (test instance only): visits every start page of the persona once and
+// reports what comes out – so that dead, blocked or HTTP-only pages stand out.
+// No lingering, no links, no counting as captcha and no avoiding.
 
 type seedResult struct {
 	Seed, Status string
@@ -48,7 +48,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	if err := s.f.CheckURL(target); err != nil {
 		return "vom Filter gesperrt: " + err.Error()
 	}
-	// Rate-Limit je Host einhalten (F-X4): warten statt überspringen.
+	// Keep the rate limit per host (F-X4): wait instead of skipping.
 	for i := 0; s.f.Take(target, time.Now()) != nil; i++ {
 		if i >= 12 {
 			return "Rate-Limit – übersprungen"
@@ -70,7 +70,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	_ = sleep(ctx, time.Duration(vorgaben.PruefLadenMs+s.rng.IntN(vorgaben.PruefLadenSpanneMs))*time.Millisecond, s.checkStop)
 	pg, err := s.page()
 	consented := ""
-	// Einwilligungsseite wie im Betrieb beantworten (7.4), dann neu lesen.
+	// Answer the consent page as in operation (7.4), then read again.
 	if err == nil && s.consent(pg.URL) {
 		consented = ", nach Einwilligung"
 		_ = sleep(ctx, 2*time.Second, s.checkStop)

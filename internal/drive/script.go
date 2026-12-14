@@ -2,7 +2,7 @@ package drive
 
 import "unicode"
 
-// Schriften der Sprachen, die eine Persona lesen kann. Unbekannte Sprachen gelten als lateinisch.
+// Scripts of the languages a persona can read. Unknown languages count as Latin.
 var langScript = map[string]*unicode.RangeTable{
 	"ar": unicode.Arabic, "fa": unicode.Arabic, "ur": unicode.Arabic,
 	"ru": unicode.Cyrillic, "uk": unicode.Cyrillic, "bg": unicode.Cyrillic, "sr": unicode.Cyrillic,
@@ -13,8 +13,8 @@ var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Arabic, unicode.Cyril
 	unicode.Hebrew, unicode.Han, unicode.Hangul, unicode.Hiragana, unicode.Katakana, unicode.Thai,
 	unicode.Devanagari, unicode.Armenian, unicode.Georgian}
 
-// readable: Der Linktext steht überwiegend in einer Schrift, die eine der Sprachen langs nutzt.
-// Texte ohne Buchstaben (Symbole, Zahlen) gelten als lesbar.
+// readable: the link text is mostly in a script used by one of the languages langs.
+// Texts without letters (symbols, numbers) count as readable.
 func readable(text string, langs map[string]float64) bool {
 	count := map[*unicode.RangeTable]int{}
 	letters := 0

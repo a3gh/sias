@@ -22,12 +22,12 @@ func TestCaptchaKind(t *testing.T) {
 		{"https://search.example/captcha?x=1", "", "Adresse"},
 		{"https://news.example/artikel", "Bundestag beschließt Haushalt", ""},
 		{"https://www.google.com/search?q=sorry", "sorry - Google Suche", ""},
-		// Ergebnisseiten: der Titel enthält den Suchbegriff – nie ein Captcha.
+		// Results pages: the title contains the search term – never a captcha.
 		{"https://www.google.com/search?q=security+check+flughafen", "security check flughafen - Google Suche", ""},
 		{"https://search.brave.com/search?q=just+a+moment", "just a moment - Brave Search", ""},
 		{"https://duckduckgo.com/?q=captcha+geht+nicht", "captcha geht nicht at DuckDuckGo", ""},
 		{"https://www.google.com/search?q=recaptcha", "Just a moment lyrics - Google Suche", ""},
-		// Gewöhnliche Seiten: nur am Anfang des Titels, nicht das nackte Wort.
+		// Ordinary pages: only at the start of the title, not the bare word.
 		{"https://de.wikipedia.org/wiki/CAPTCHA", "CAPTCHA – Wikipedia", ""},
 		{"https://www.youtube.com/watch?v=x", "Song – Just a Moment (Live) - YouTube", ""},
 	}
@@ -67,7 +67,7 @@ func TestOnCaptcha(t *testing.T) {
 	}
 }
 
-// Über Sitzungen gemiedene Hosts (Captcha/Sperrseite): nie als Einstieg, nie aufgerufen.
+// Hosts avoided across sessions (captcha/block page): never as entry, never visited.
 func TestAvoidAcrossSessions(t *testing.T) {
 	p, f, _ := setup(t)
 	i := areaOf(p, "www.reddit.com/r/incremental_games")
@@ -92,7 +92,7 @@ func TestAvoidAcrossSessions(t *testing.T) {
 	}
 }
 
-// Ein Titel wie eine Prüfseite auf einer Seite voller Links ist kein Captcha.
+// A title like a check page on a page full of links is not a captcha.
 func TestCaptchaOfNeedsSparsePage(t *testing.T) {
 	p, f, _ := setup(t)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
@@ -132,7 +132,7 @@ func TestLeaveWallAvoidsHostForSession(t *testing.T) {
 	if s.avoided("https://www.heise.de/") {
 		t.Error("fremder Host gemieden")
 	}
-	// Nur für die Sitzung: nichts landet in der 24-h-Liste.
+	// Only for the session: nothing ends up in the 24 h list.
 	if len(s.o.Avoid) != 0 {
 		t.Error("Abo-Wand darf nicht in die 24-h-Liste")
 	}

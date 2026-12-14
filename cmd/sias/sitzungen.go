@@ -14,8 +14,8 @@ import (
 	"sias/internal/state"
 )
 
-// cmdSitzungen zeigt jede Rausch-Sitzung neben deinen Werten. Beide Seiten rechnet dieselbe
-// Auswertung (calibrate.Compute). Nur lesend, auf Kopien; ausgegeben werden nur Zahlen.
+// cmdSitzungen shows each noise session next to your values. Both sides are computed by the
+// same evaluation (calibrate.Compute). Read-only, on copies; only numbers are printed.
 func cmdSitzungen(args []string) error {
 	fs := flag.NewFlagSet("sitzungen", flag.ExitOnError)
 	seitS := fs.String("seit", letzteAenderung, "Rausch-Sitzungen ab diesem Zeitpunkt (JJJJ-MM-TT [HH:MM])")
@@ -91,7 +91,7 @@ Maps           Kartenansichten; bei „du“ Anteil der Sitzungen mit Maps
 	return nil
 }
 
-// karten zählt die Kartenansichten.
+// karten counts the map views.
 func karten(vs []calibrate.Visit) int {
 	n := 0
 	for _, v := range vs {
@@ -102,7 +102,7 @@ func karten(vs []calibrate.Visit) int {
 	return n
 }
 
-// sitzungsZeile: maps < 0 zeigt statt der Ansichten den Anteil der Sitzungen mit Maps.
+// sitzungsZeile: maps < 0 shows the share of sessions with Maps instead of the views.
 func sitzungsZeile(name string, st calibrate.Stats, maps int) {
 	pct := func(x float64, n int) string {
 		if n == 0 {
@@ -136,12 +136,12 @@ func sitzungsZeile(name string, st calibrate.Stats, maps int) {
 		pct(st.SuchenAnteil, st.NeueSeiten), pct(st.SucheTreffer, st.SuchenN), m)
 }
 
-// letzteAenderung: Installation der letzten Verhaltensänderung (Erweiterung Build 39: Ansichten in
-// Web-Apps kurz, keine Einstiege im neuen Tab nach einer Suche, verschluckte Klicks nicht
-// wiederholen). Ältere Sitzungen zeigen altes Verhalten; mit -seit trotzdem auswertbar.
+// letzteAenderung: installation of the last behaviour change (extension build 39: short views
+// in web apps, no entries in a new tab after a search, swallowed clicks not repeated). Older
+// sessions show old behaviour; they can still be evaluated with -seit.
 const letzteAenderung = "2026-12-14 16:55"
 
-// echtUndRausch: Brave-Ordner, dein Profil und die Rausch-Profile darin.
+// echtUndRausch: Brave folder, your profile and the noise profiles in it.
 func echtUndRausch() (dd, echt string, rausch []string, err error) {
 	if dd, err = brave.UserDataDir(); err != nil {
 		return
@@ -171,7 +171,7 @@ func parseSeit(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("-seit %q: Format JJJJ-MM-TT [HH:MM]", s)
 }
 
-// wunschProfil: eingestelltes echtes Profil (sias profiles echt), leer = automatisch.
+// wunschProfil: configured real profile (sias profiles echt), empty = automatic.
 func wunschProfil() string {
 	st, _ := state.Load()
 	return st.EchtesProfil

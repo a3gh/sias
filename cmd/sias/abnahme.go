@@ -10,7 +10,7 @@ import (
 	"sias/internal/state"
 )
 
-// ---------- Abnahme 10.5: Bandbreite und Arbeitsspeicher ----------
+// ---------- Acceptance 10.5: bandwidth and memory ----------
 
 func cmdMessung(args []string) error {
 	fs := flag.NewFlagSet("messung", flag.ExitOnError)

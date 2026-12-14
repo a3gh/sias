@@ -1,4 +1,4 @@
-// Package testutil enthält Hilfen für Tests: kleine Sperrlisten im Format der echten Listen.
+// Package testutil contains helpers for tests: small block lists in the format of the real lists.
 package testutil
 
 import (
@@ -11,9 +11,9 @@ import (
 	"sias/internal/safety"
 )
 
-// WriteLists legt in dir eine Malware-Liste (Name der ersten safety.Source) mit malware an und
-// ein UT1-Archiv mit allen safety.UT1Kategorien; ut1 füllt einzelne Kategorien (auch andere,
-// die nicht gesperrt sein dürfen). Die Malware-Liste wird auf die Mindestgröße aufgefüllt.
+// WriteLists creates in dir a malware list (name of the first safety.Source) with malware and
+// a UT1 archive with all safety.UT1Kategorien; ut1 fills individual categories (also others
+// that must not be blocked). The malware list is padded to the minimum size.
 func WriteLists(dir string, malware []string, ut1 map[string][]string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

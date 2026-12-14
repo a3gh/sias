@@ -1,17 +1,16 @@
-// Package schedule plant aus den Kalibrierungsdaten, wann und wie lange gesurft wird
-// (Pflichtenheft F-S1–F-S3).
+// Package schedule plans from the calibration data when and for how long to browse
+// (spec F-S1–F-S3).
 //
-// Modell: Sitzungsstarts sind ein inhomogener Poisson-Prozess. Die Rate je Wochentag und Stunde
-// ist (Sitzungen pro Woche) × (geglätteter Anteil dieser Stunde an deiner Aktivität). Gezogen
-// wird online per Ausdünnung (thinning): Der Daemon wacht nach exponentiell verteilten Pausen
-// auf und startet mit Wahrscheinlichkeit Rate(jetzt)/Höchstrate eine Sitzung. So entstehen keine
-// festen Takte und keine vollen Minuten (F-S2), und die aktuelle Nutzeraktivität kann beim
-// Aufwachen berücksichtigt werden (Modi).
+// Model: session starts are an inhomogeneous Poisson process. The rate per weekday and hour is
+// (sessions per week) × (smoothed share of this hour in your activity). Drawing happens online
+// by thinning: the daemon wakes up after exponentially distributed pauses and starts a session
+// with probability Rate(now)/max rate. This produces no fixed beats and no full minutes
+// (F-S2), and the current user activity can be taken into account on waking up (modes).
 //
-// Aus der Kalibrierung übernommen werden nur „wann“ (Wochenprofil, Sitzungen pro Tag) und „wie
-// lange“ (Sitzungsdauer). Verweildauer und Abstände innerhalb einer Sitzung sind im Verlauf durch
-// Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und würden roh übernommen zu
-// Bot-Tempo führen; sie kommen weiter aus dem Navigationsmodell.
+// Only "when" (weekly profile, sessions per day) and "how long" (session duration) are taken
+// from the calibration. Dwell time and gaps within a session are distorted in the history by
+// tabs, redirects and reloads (median 2–4 s) and taken raw would lead to bot speed; they keep
+// coming from the navigation model.
 package schedule
 
 import (
@@ -24,35 +23,36 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Grenzen der Sitzungsdauer.
+// Limits of the session duration.
 const (
 	MinSession = vorgaben.MinSession
 	MaxSession = vorgaben.MaxSession
 )
 
-// Model ist das Zeitmodell.
+// Model is the time model.
 type Model struct {
-	Rate      [7][24]float64 // Sitzungen pro Stunde, Mo=0
+	Rate      [7][24]float64 // sessions per hour, Mon=0
 	MaxRate   float64
 	MaxPerDay int
-	dur       []point // Stützstellen der Dauer-Verteilung (Quantil → Minuten)
-	// JeBetriebsstunde: Rate gilt je Stunde, in der der Rechner läuft (aus Bootliste und deinen
-	// Sitzungen); Aktiv: Anteil dieser Zeit, in der du surfst. Sonst Rate aus dem Wochenprofil.
+	dur       []point // support points of the duration distribution (quantile → minutes)
+	// JeBetriebsstunde: the rate applies per hour the computer runs (from the boot list and your
+	// sessions); Aktiv: share of that time in which you browse. Otherwise rate from the weekly
+	// profile.
 	JeBetriebsstunde bool
 	Aktiv            float64
-	// Boost: größter Faktor, den ModeFactor liefert (für die Ausdünnung in NextWake/Accept).
+	// Boost: largest factor ModeFactor returns (for the thinning in NextWake/Accept).
 	Boost float64
 }
 
-// MinLaufzeit: Unter so vielen Stunden Laufzeit plant sias nach dem Wochenprofil.
+// MinLaufzeit: below this many hours of uptime sias plans by the weekly profile.
 const MinLaufzeit = vorgaben.MinLaufzeit
 
-// glaett: siehe vorgaben.Glaett.
+// glaett: see vorgaben.Glaett.
 const glaett = vorgaben.Glaett
 
 type point struct{ p, v float64 }
 
-// FromStats baut das Modell aus der Kalibrierung.
+// FromStats builds the model from the calibration.
 func FromStats(st calibrate.Stats) (Model, error) {
 	var m Model
 	if st.Besuche == 0 || st.Sitzungen == 0 {
@@ -62,9 +62,9 @@ func FromStats(st calibrate.Stats) (Model, error) {
 	if perWeek <= 0 {
 		return m, errors.New("Kalibrierung ohne Sitzungen pro Tag")
 	}
-	// Glätten über benachbarte Stunden (auch über Mitternacht in den Nachbartag): 90 Tage sind
-	// zu wenig, um jede einzelne Stunde verlässlich zu schätzen. Stunden ohne jede Aktivität in
-	// der Nachbarschaft bleiben 0.
+	// Smoothing over neighbouring hours (also across midnight into the neighbouring day): 90 days
+	// are too few to estimate every single hour reliably. Hours without any activity in the
+	// neighbourhood stay 0.
 	var w [7][24]float64
 	at := func(d, h int) float64 {
 		i := ((d*24+h)%(7*24) + 7*24) % (7 * 24)
@@ -95,10 +95,11 @@ func FromStats(st calibrate.Stats) (Model, error) {
 	return m, nil
 }
 
-// jeBetriebsstunde: Startrate je Stunde Laufzeit (13.12.2026). Das Wochenprofil verteilt deine
-// Sitzungen über alle Stunden, in denen du in 90 Tagen je gesurft hast; dein Rechner läuft aber
-// nur einen Teil davon. So kam sias auf höchstens 0,45 Sitzungen je Betriebsstunde, du auf 0,73.
-// Je Stunde: (Starts + glaett × Gesamtrate) / (Laufzeit + glaett), über Nachbarstunden geglättet.
+// jeBetriebsstunde: start rate per hour of uptime (13.12.2026). The weekly profile spreads your
+// sessions over all hours in which you ever browsed within 90 days; but your computer only runs
+// for part of them. That way sias came to at most 0.45 sessions per operating hour, you to
+// 0.73. Per hour: (starts + glaett × total rate) / (uptime + glaett), smoothed over
+// neighbouring hours.
 func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
 	var lauf, starts float64
 	for d := 0; d < 7; d++ {
@@ -131,17 +132,17 @@ func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
 
 func clamp(x, lo, hi float64) float64 { return math.Min(math.Max(x, lo), hi) }
 
-// RateAt liefert die Sitzungsrate (pro Stunde) zum Zeitpunkt t (Ortszeit).
+// RateAt returns the session rate (per hour) at time t (local time).
 func (m Model) RateAt(t time.Time) float64 {
 	wd := (int(t.Weekday()) + 6) % 7
 	return m.Rate[wd][t.Hour()]
 }
 
-// NextWake liefert den nächsten Aufwachzeitpunkt. boost ist der größte Faktor, mit dem Accept
-// die Rate je multiplizieren kann (siehe ModeFactor). Die Pause ist exponentialverteilt und
-// endet nie auf einer vollen Sekunde.
+// NextWake returns the next wake-up time. boost is the largest factor by which Accept may ever
+// multiply the rate (see ModeFactor). The pause is exponentially distributed and never ends on
+// a full second.
 func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time {
-	lam := m.MaxRate * boost // pro Stunde
+	lam := m.MaxRate * boost // per hour
 	if lam <= 0 {
 		return now.Add(time.Hour)
 	}
@@ -154,7 +155,7 @@ func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time 
 	return now.Add(d)
 }
 
-// Accept entscheidet beim Aufwachen, ob jetzt eine Sitzung beginnt. factor kommt aus ModeFactor.
+// Accept decides on waking up whether a session starts now. factor comes from ModeFactor.
 func (m Model) Accept(rng *rand.Rand, t time.Time, factor, boost float64) bool {
 	if m.MaxRate <= 0 || factor <= 0 {
 		return false
@@ -162,8 +163,8 @@ func (m Model) Accept(rng *rand.Rand, t time.Time, factor, boost float64) bool {
 	return rng.Float64() < m.RateAt(t)*factor/(m.MaxRate*boost)
 }
 
-// Duration zieht eine Sitzungsdauer: Inverse-CDF stückweise linear durch die Quantile,
-// außerhalb von P10/P90 linear fortgesetzt, dann begrenzt.
+// Duration draws a session duration: inverse CDF piecewise linear through the quantiles,
+// continued linearly outside P10/P90, then limited.
 func (m Model) Duration(rng *rand.Rand) time.Duration {
 	if len(m.dur) == 0 {
 		return MinSession
@@ -199,29 +200,30 @@ func min2(a, b time.Duration) time.Duration {
 	return b
 }
 
-// Modi (F-S1).
+// Modes (F-S1).
 const (
-	Parallel = "parallel" // nur wenn du aktiv bist
-	Autonom  = "autonom"  // nach Tagesprofil, unabhängig von dir
-	Gemischt = "gemischt" // nach Tagesprofil, etwas häufiger, während du aktiv bist (Überlappung)
+	Parallel = "parallel" // only while you are active
+	Autonom  = "autonom"  // by daily profile, independent of you
+	Gemischt = "gemischt" // by daily profile, somewhat more often while you are active (overlap)
 )
 
-// Boost: Faktor bei Aktivität ohne Laufzeitdaten (Wochenprofil); mit Laufzeit siehe Model.Boost.
+// Boost: factor during activity without uptime data (weekly profile); with uptime see
+// Model.Boost.
 const Boost = vorgaben.Boost
 
-// ModeFactor gewichtet die Rate je nach Modus und Nutzeraktivität.
+// ModeFactor weights the rate depending on mode and user activity.
 func (m Model) ModeFactor(mode string, userActive bool) float64 {
 	switch mode {
 	case Parallel:
 		if !userActive {
 			return 0
 		}
-		// Nur während du aktiv bist: Mit der Rate je Betriebsstunde gleicht 1/Aktiv aus, dass
-		// sias in der übrigen Laufzeit nicht startet.
+		// Only while you are active: with the rate per operating hour, 1/Aktiv compensates for sias
+		// not starting in the rest of the uptime.
 		if m.JeBetriebsstunde {
 			return 1 / m.Aktiv
 		}
-		return Boost // die Sitzungen eines Tages fallen nur in aktive Zeiten
+		return Boost // the sessions of a day fall only into active times
 	case Autonom:
 		return 1
 	default: // gemischt
@@ -232,8 +234,8 @@ func (m Model) ModeFactor(mode string, userActive bool) float64 {
 	}
 }
 
-// Simulate plant Sitzungen in [from, to) – für Vorschau und Tests. active meldet die
-// angenommene Nutzeraktivität.
+// Simulate plans sessions in [from, to) – for preview and tests. active reports the assumed
+// user activity.
 func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active func(time.Time) bool) []Session {
 	var out []Session
 	perDay := map[string]int{}
@@ -257,7 +259,7 @@ func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active 
 	}
 }
 
-// Session ist eine geplante Sitzung.
+// Session is a planned session.
 type Session struct {
 	Start time.Time
 	Dauer time.Duration

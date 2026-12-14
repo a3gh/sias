@@ -1,4 +1,4 @@
-// sias – Browser-Traffic-Simulator. Siehe PFLICHTENHEFT.md.
+// sias – browser traffic simulator. See PFLICHTENHEFT.md.
 package main
 
 import (
@@ -110,14 +110,14 @@ Phase P0 (Testaufbau S1):
   sias probe compare <echt.json> <test.json>
 `
 
-// hostArg: Argument des Native-Messaging-Hosts nach dem Neustart (siehe main).
+// hostArg: argument of the native messaging host after the re-exec (see main).
 const hostArg = "stdio"
 
 func main() {
-	// Von Brave als Native-Messaging-Host gestartet: Argument ist die Herkunft der Erweiterung.
-	// Die Herkunft (ID der Erweiterung) stünde sonst die ganze Sitzung in /proc/<pid>/cmdline, die
-	// jedes Programm mit Nutzerrechten liest (P3): sofort mit neutralem Argument neu starten –
-	// gleiche PID, gleiche Pipes zu Brave. Schlägt das fehl, läuft der Host eben so.
+	// Started by Brave as native messaging host: the argument is the origin of the extension.
+	// The origin (extension ID) would otherwise sit in /proc/<pid>/cmdline for the whole session,
+	// readable by every program with user rights (P3): re-exec at once with a neutral argument –
+	// same PID, same pipes to Brave. If that fails, the host just runs as it is.
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "chrome-extension://") {
 		_ = syscall.Exec("/proc/self/exe", []string{os.Args[0], hostArg}, os.Environ())
 		_ = bridge.RunHost(os.Stdin, os.Stdout)
@@ -309,7 +309,7 @@ func cmdBlocklists(args []string) error {
 			return fmt.Errorf("Sperrlisten fehlen in %s – erst: sias blocklists update", dir)
 		}
 		if k, err := basis.LoadKatalog(); err == nil {
-			ps = append(ps, basis.KatalogPersona(k)) // ganzer Katalog, nicht nur die gewählten Kategorien
+			ps = append(ps, basis.KatalogPersona(k)) // whole catalogue, not only the selected categories
 		}
 		hits, hosts, entries, err := safety.CheckPersonas(ps, dir)
 		if err != nil {
@@ -333,8 +333,8 @@ func cmdBlocklists(args []string) error {
 	return fmt.Errorf("Aufruf: sias blocklists [update|check]")
 }
 
-// printUT1Info zeigt, welche Startseiten in einer UT1-Sperrkategorie stehen. Nur Hinweis: Die
-// Kategorien gelten ausschließlich für neu entdeckte Domains.
+// printUT1Info shows which start pages are in a UT1 block category. Only a hint: the
+// categories apply to newly discovered domains only.
 func printUT1Info(ps []*persona.Persona, dir string) {
 	var hosts []string
 	where := map[string]string{}
@@ -492,7 +492,7 @@ func cmdKill() error {
 			fmt.Println("Brave-Startprofil auf dein Profil zurückgesetzt.")
 		}
 	}
-	// Falls der Daemon hart beendet wurde und nicht mehr selbst aufräumen konnte.
+	// In case the daemon was killed hard and could not clean up by itself.
 	if removed, err := wm.TeardownVirt(); err != nil {
 		fmt.Fprintln(os.Stderr, "Warnung: virtueller Monitor:", err)
 	} else if removed {
@@ -559,7 +559,7 @@ func cmdMode(args []string) error {
 	return cmdStatus()
 }
 
-// modeUntil: „2h“ bzw. „bis 18:00“ (heute, sonst morgen) → Zeitpunkt.
+// modeUntil: "2h" or "bis 18:00" (today, otherwise tomorrow) → point in time.
 func modeUntil(args []string, now time.Time) (time.Time, error) {
 	if len(args) == 2 && args[0] == "bis" {
 		t, err := time.ParseInLocation("15:04", args[1], now.Location())
@@ -684,8 +684,8 @@ func cmdProfiles() error {
 	return nil
 }
 
-// printProfileDiffs vergleicht deine Datenschutz-Einstellungen mit den Rausch-Profilen (F-B5)
-// und gleicht sie bei beendetem Brave an. DNS (F-B7) gilt in Brave für alle Profile gemeinsam.
+// printProfileDiffs compares your privacy settings with the noise profiles (F-B5) and aligns
+// them while Brave is not running. DNS (F-B7) is shared by all profiles in Brave.
 func printProfileDiffs(verbose bool) {
 	dir, err := filepath.Abs(persona.DirFromEnv())
 	if err != nil {
@@ -1018,7 +1018,7 @@ func cmdDrive(args []string) error {
 	stepsSet := false
 	fs.Visit(func(f *flag.Flag) { stepsSet = stepsSet || f.Name == "steps" })
 	if *minutes > 0 && !stepsSet {
-		*steps = 0 // -minutes allein: die Dauer zählt, nicht die Standard-Seitenzahl
+		*steps = 0 // -minutes alone: the duration counts, not the default page count
 	}
 
 	ps, err := persona.LoadDir(persona.DirFromEnv())
@@ -1034,8 +1034,8 @@ func cmdDrive(args []string) error {
 	if p == nil {
 		return fmt.Errorf("Persona %q nicht gefunden", id)
 	}
-	// Dieselbe Grenze wie im Daemon (daemon.Eligible): Personas mit hohem Erwachsenen-Anteil
-	// surfen erst mit der Positivliste F-X1a – auch nicht in der Test-Instanz.
+	// Same limit as in the daemon (daemon.Eligible): personas with a high adult share only browse
+	// once the allow list F-X1a exists – not in the test instance either.
 	if p.Persona.Erwachsen > daemon.AdultMax {
 		return fmt.Errorf("Persona %s: Erwachsenen-Anteil %.0f %% – erst mit der Positivliste (F-X1a)", id, p.Persona.Erwachsen*100)
 	}
@@ -1061,9 +1061,9 @@ func cmdDrive(args []string) error {
 		if !testReady(testDD) {
 			return fmt.Errorf("Test-Instanz nicht bereit – erst: sias testinstanz einrichten")
 		}
-		// Erweiterung aus diesem Arbeitsstand in die Kopie der Test-Instanz und die Instanz frisch
-		// starten: eine per --load-extension geladene Erweiterung meldet sich nach
-		// runtime.reload() nicht wieder.
+		// Copy the extension from this working tree into the test instance's copy and start the
+		// instance fresh: an extension loaded via --load-extension does not reconnect after
+		// runtime.reload().
 		stopTestInstance(testDD)
 		if brave.RunningFor(testDD) {
 			return fmt.Errorf("Test-Instanz lässt sich nicht beenden")
@@ -1159,7 +1159,7 @@ func cmdDrive(args []string) error {
 		BraveBin:  bin, ProfileDir: dir, Steps: *steps, Duration: time.Duration(*minutes * float64(time.Minute)),
 		DwellScale: scale, Virt: *virt, I3Config: i3Config(), BlocklistDir: filepath.Join(sd, "blocklists"),
 		Mix: mix, Log: logf, Trace: logf,
-		// Testsitzungen sind echter Verkehr: ins Budget zählen.
+		// Test sessions are real traffic: count them in the budget.
 		OnPage:    func() { _ = budget.AddPages(sd, 1, time.Now()) },
 		OnVideo:   func(n int64) { _ = budget.AddBytes(sd, n, time.Now()) },
 		OnCaptcha: func() { _ = budget.AddCaptcha(sd, time.Now()) },
@@ -1255,7 +1255,7 @@ func cmdPersona(args []string) error {
 	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> …]")
 }
 
-// showPersonas zeigt aktive Persona bzw. Mischung und, welche Personas surfen könnten.
+// showPersonas shows the active persona or mix and which personas could browse.
 func showPersonas(st state.State) error {
 	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
@@ -1312,8 +1312,8 @@ func cmdInspect(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Erst pausieren: Eine laufende Sitzung bricht ab und schließt ihre Fenster, und deine
-	// Klicks im Profil vermischen sich nicht mit dem Rauschen.
+	// Pause first: a running session aborts and closes its windows, and your clicks in the
+	// profile do not mix with the noise.
 	st.PausedUntil = time.Now().Add(24 * time.Hour)
 	if err := state.Save(st); err != nil {
 		return err
@@ -1372,8 +1372,8 @@ func cmdService(args []string) error {
 		}
 		unitExe, unitDir, unitID := exe, dir, *id
 		if state.Moved() {
-			// Nach dem Umzug: installiertes Programm, Personas aus dem Datenordner, Persona aus
-			// dem Zustand (sias persona …) – nichts davon in Kommandozeile oder Umgebung.
+			// After the move: installed program, personas from the data folder, persona from the state
+			// (sias persona …) – none of it on the command line or in the environment.
 			if unitExe, err = state.ProgramPath(); err != nil {
 				return err
 			}
@@ -1441,7 +1441,7 @@ func cmdPlan(args []string) error {
 		st, _ := state.Load()
 		*mode = st.ModeAt(time.Now())
 	}
-	// Vorschau: Nutzeraktivität aus dem Profil geschätzt (aktiv, wo du sonst surfst).
+	// Preview: user activity estimated from the profile (active where you usually browse).
 	active := func(t time.Time) bool { return m.RateAt(t) > 0.3*m.MaxRate }
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	from := time.Now()
@@ -1466,7 +1466,7 @@ func i3Config() string {
 	return filepath.Join(cfg, "i3", "config")
 }
 
-// testArgs: Startparameter für die Test-Instanz, nil für dein Brave.
+// testArgs: start parameters for the test instance, nil for your Brave.
 func testArgs(dd string) []string {
 	if dd == "" {
 		return nil
@@ -1474,8 +1474,8 @@ func testArgs(dd string) []string {
 	return testBraveArgs(dd)
 }
 
-// cmdProfilEcht legt dein echtes Profil fest (state.EchtesProfil): Daraus kalibriert sias und
-// übernimmt die Einstellungen. auto = "Default".
+// cmdProfilEcht sets your real profile (state.EchtesProfil): sias calibrates from it and
+// copies its settings. auto = "Default".
 func cmdProfilEcht(args []string) error {
 	if len(args) != 1 {
 		return errors.New("Aufruf: sias profiles echt <Ordner|auto>, z. B. sias profiles echt \"Profile 3\"")

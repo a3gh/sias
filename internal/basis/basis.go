@@ -1,9 +1,9 @@
-// Package basis erzeugt die Basis-Persona (Pflichtenheft F-P5): Sie surft grob in denselben
-// Themengebieten wie du, damit „alles außerhalb deiner Themen ist Rauschen“ keine Trennregel ist.
+// Package basis builds the base persona (spec F-P5): it browses roughly the same topics as
+// you, so that "everything outside your topics is noise" is not a separating rule.
 //
-// Aus deinem Verlauf entstehen nur Anteile je Katalog-Kategorie und je Suchmaschine (F-K2).
-// Adressen, Domains und Titel verlassen Classify/Read nicht; die Seiten der Persona stammen
-// ausschließlich aus dem eingebetteten Katalog.
+// Your history only yields shares per catalogue category and per search engine (F-K2).
+// Addresses, domains and titles never leave Classify/Read; the persona's pages come
+// exclusively from the embedded catalogue.
 package basis
 
 import (
@@ -29,13 +29,13 @@ import (
 //go:embed katalog.toml
 var katalogTOML []byte
 
-// ID und Profilname der erzeugten Persona.
+// ID and profile name of the generated persona.
 const (
 	ID     = "basis"
 	Profil = "Alltag"
 )
 
-// Kategorie ist ein Eintrag des Themenkatalogs.
+// Kategorie is an entry of the topic catalogue.
 type Kategorie struct {
 	Name             string              `toml:"name"`
 	Art              string              `toml:"art"`
@@ -46,15 +46,15 @@ type Kategorie struct {
 	Themen           []string            `toml:"themen"`
 }
 
-// Katalog sind alle Kategorien und die neutralen Plattformen.
+// Katalog holds all categories and the neutral platforms.
 type Katalog struct {
 	Neutral    []string    `toml:"neutral"`
 	Kategorien []Kategorie `toml:"kategorie"`
 
-	hosts map[string]int // Domain → Index der Kategorie
+	hosts map[string]int // domain → index of the category
 }
 
-// LoadKatalog liest den eingebetteten Katalog.
+// LoadKatalog reads the embedded catalogue.
 func LoadKatalog() (*Katalog, error) {
 	var k Katalog
 	md, err := toml.NewDecoder(bytes.NewReader(katalogTOML)).Decode(&k)
@@ -76,20 +76,20 @@ func LoadKatalog() (*Katalog, error) {
 	return &k, nil
 }
 
-// bareHost: „www.bbc.com/news“ → „bbc.com“.
+// bareHost: "www.bbc.com/news" → "bbc.com".
 func bareHost(s string) string {
 	h, _, _ := strings.Cut(s, "/")
 	return strings.TrimPrefix(strings.ToLower(h), "www.")
 }
 
-// Einordnung eines Besuchs.
+// Classification of a visit.
 const (
-	ignorieren = -2 // keine Webseite (lokal, intern), zählt nicht
-	sonstige   = -1 // Webseite, aber keiner Kategorie zuzuordnen
+	ignorieren = -2 // no web page (local, internal), does not count
+	sonstige   = -1 // web page, but not assignable to a category
 )
 
-// Classify ordnet einen Besuch einer Kategorie zu (Index) oder liefert sonstige/ignorieren.
-// Erst über den Host, bei neutralen Plattformen und unbekannten Hosts über den Titel.
+// Classify assigns a visit to a category (index) or returns other/ignore. First by host, for
+// neutral platforms and unknown hosts by title.
 func (k *Katalog) Classify(host, title string) int {
 	host = strings.TrimPrefix(strings.ToLower(host), "www.")
 	if host == "" || host == "localhost" || net.ParseIP(strings.Trim(host, "[]")) != nil || !strings.Contains(host, ".") {
@@ -119,7 +119,7 @@ func (k *Katalog) isNeutral(host string) bool {
 	return false
 }
 
-// byTitle: Kategorie mit den meisten Treffern im Titel; bei Gleichstand die erste im Katalog.
+// byTitle: category with the most hits in the title; on a tie the first in the catalogue.
 func (k *Katalog) byTitle(title string) int {
 	words := normWords(title)
 	if len(words) == 0 {
@@ -161,22 +161,22 @@ func matchWord(words []string, joined, w string) bool {
 	return false
 }
 
-// normWords: Kleinbuchstaben; Trenner ist alles außer Buchstaben, Ziffern, „+“, „#“ und „-“.
+// normWords: lower case; separator is everything except letters, digits, "+", "#" and "-".
 func normWords(s string) []string {
 	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '+' && r != '#' && r != '-'
 	})
 }
 
-// Interessen sind die einzigen Ergebnisse aus deinem Verlauf: Anteile, keine Adressen.
+// Interessen are the only results from your history: shares, no addresses.
 type Interessen struct {
-	Anteile       map[string]float64 // Kategorie → Anteil an den erkannten Einheiten
-	Einheiten     int                // gezählte Einheiten (Host, Tag, Kategorie), inkl. sonstige
-	Erkannt       int                // davon einer Kategorie zugeordnet
-	Suchmaschinen map[string]int     // Suchmaschine der Personas → Zahl der Suchen
+	Anteile       map[string]float64 // category → share of the recognised units
+	Einheiten     int                // counted units (host, day, category), including other
+	Erkannt       int                // of which assigned to a category
+	Suchmaschinen map[string]int     // search engine of the personas → number of searches
 }
 
-// Abdeckung: Anteil der Einheiten, die einer Kategorie zugeordnet sind.
+// Abdeckung: share of the units assigned to a category.
 func (in Interessen) Abdeckung() float64 {
 	if in.Einheiten == 0 {
 		return 0
@@ -184,8 +184,8 @@ func (in Interessen) Abdeckung() float64 {
 	return float64(in.Erkannt) / float64(in.Einheiten)
 }
 
-// Counter zählt Besuche. Gezählt wird je (Host, Tag, Kategorie) einmal, damit ein Tab mit vielen
-// Neuladungen oder eine lange Sitzung auf einer Seite das Bild nicht bestimmt.
+// Counter counts visits. Each (host, day, category) counts once, so that a tab with many
+// reloads or a long session on one page does not dominate the picture.
 type Counter struct {
 	k       *Katalog
 	seen    map[string]bool
@@ -193,8 +193,8 @@ type Counter struct {
 	total   int
 	engines map[string]int
 
-	// Missed zählt nicht zugeordnete Hosts, nur wenn gesetzt (sias basis -unbekannte, zur Anzeige
-	// im eigenen Terminal; wird nie gespeichert).
+	// Missed counts unassigned hosts, only if set (sias basis -unbekannte, for display in your
+	// own terminal; never stored).
 	Missed map[string]int
 }
 
@@ -202,7 +202,7 @@ func NewCounter(k *Katalog) *Counter {
 	return &Counter{k: k, seen: map[string]bool{}, cats: map[int]int{}, engines: map[string]int{}}
 }
 
-// Add zählt einen Besuch. Nichts von rawURL oder title wird gespeichert.
+// Add counts one visit. Nothing of rawURL or title is stored.
 func (c *Counter) Add(t time.Time, rawURL, title string) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
@@ -229,7 +229,7 @@ func (c *Counter) Add(t time.Time, rawURL, title string) {
 	}
 }
 
-// Result liefert die Anteile.
+// Result returns the shares.
 func (c *Counter) Result() Interessen {
 	in := Interessen{Anteile: map[string]float64{}, Einheiten: c.total, Suchmaschinen: map[string]int{}}
 	for _, n := range c.cats {
@@ -244,7 +244,7 @@ func (c *Counter) Result() Interessen {
 	return in
 }
 
-// engineOf erkennt Suchen bei den Suchmaschinen, die die Personas nutzen.
+// engineOf detects searches on the search engines the personas use.
 func engineOf(host string, u *url.URL) string {
 	q := u.Query().Get("q")
 	if q == "" {
@@ -261,7 +261,7 @@ func engineOf(host string, u *url.URL) string {
 	return ""
 }
 
-// Read wertet den Verlauf eines Profils seit since aus.
+// Read evaluates a profile's history since since.
 func Read(k *Katalog, profileDir string, since time.Time) (Interessen, error) {
 	c := NewCounter(k)
 	if err := calibrate.ScanVisits(profileDir, since, c.Add); err != nil {
@@ -270,8 +270,8 @@ func Read(k *Katalog, profileDir string, since time.Time) (Interessen, error) {
 	return c.Result(), nil
 }
 
-// Unbekannte liefert die n häufigsten Hosts ohne Kategorie (Zahl der Tage), damit du sehen
-// kannst, welche deiner Themen der Katalog nicht kennt. Nur zur Anzeige, nichts wird gespeichert.
+// Unbekannte returns the n most frequent hosts without a category (number of days), so you
+// can see which of your topics the catalogue does not know. Display only, nothing is stored.
 func Unbekannte(k *Katalog, profileDir string, since time.Time, n int) ([]string, []int, error) {
 	c := NewCounter(k)
 	c.Missed = map[string]int{}
@@ -296,23 +296,23 @@ func Unbekannte(k *Katalog, profileDir string, since time.Time, n int) ([]string
 	return hosts, tage, nil
 }
 
-// Auswahl der Kategorien.
+// Selection of the categories.
 const (
-	minAnteil     = 0.04 // seltener als 4 % der erkannten Einheiten: nicht aufnehmen
+	minAnteil     = 0.04 // less than 4 % of the recognised units: do not include
 	maxBereiche   = 6
 	minGewicht    = 0.06
 	maxGewicht    = 0.35
 	abschweifung  = 0.08
-	MinEinheiten  = 30 // darunter ist der Verlauf zu dünn für eine Aussage
+	MinEinheiten  = 30 // below this the history is too thin to say anything
 	minSuchen     = 10
 	defaultSprach = "de-DE,de,en-US,en"
 )
 
 var defaultEngines = map[string]float64{"search.brave.com": 0.6, "www.google.com": 0.35, "duckduckgo.com": 0.05}
 
-// Build erzeugt die Basis-Persona aus deinen Interessen und deiner Spracheinstellung
-// (intl.accept_languages deines Profils, z. B. „de-DE,de,en-US,en“; leer = Standard).
-// Gleiche Kategorien ergeben dieselben Seitenlisten.
+// Build generates the base persona from your interests and your language setting
+// (intl.accept_languages of your profile, e.g. "de-DE,de,en-US,en"; empty = default).
+// The same categories yield the same page lists.
 func Build(k *Katalog, in Interessen, langs string) (*persona.Persona, error) {
 	if in.Erkannt < MinEinheiten {
 		return nil, fmt.Errorf("zu wenig erkannte Themen im Verlauf (%d von mindestens %d)", in.Erkannt, MinEinheiten)
@@ -386,8 +386,8 @@ func Build(k *Katalog, in Interessen, langs string) (*persona.Persona, error) {
 	return p, nil
 }
 
-// KatalogPersona fasst alle Kategorien zu einer Persona zusammen, damit 'sias blocklists check'
-// den ganzen Katalog prüft und nicht nur die gerade gewählten Kategorien.
+// KatalogPersona merges all categories into one persona, so that 'sias blocklists check'
+// checks the whole catalogue and not only the currently selected categories.
 func KatalogPersona(k *Katalog) *persona.Persona {
 	p := &persona.Persona{
 		Persona: persona.Meta{ID: "basis-katalog", Profil: "-", Sprachen: map[string]float64{"de": 0.5, "en": 0.5},
@@ -406,9 +406,9 @@ func KatalogPersona(k *Katalog) *persona.Persona {
 	return p
 }
 
-// weights verteilt total proportional zu raw, jedes Gewicht in [minGewicht, maxGewicht]
-// (die Obergrenze steigt, wenn wenige Bereiche sie sonst unerfüllbar machten), auf zwei Stellen
-// gerundet, Summe genau total.
+// weights distributes total proportionally to raw, each weight in [minGewicht, maxGewicht]
+// (the upper limit rises if few areas would otherwise make it unsatisfiable), rounded to two
+// places, sum exactly total.
 func weights(raw []float64, total float64) []float64 {
 	w := proportional(raw, total)
 	if len(w) > 1 {
@@ -427,7 +427,7 @@ func weights(raw []float64, total float64) []float64 {
 	return round2(w, total)
 }
 
-// weightsPlain verteilt total proportional zu raw, ohne Grenzen, gerundet wie weights.
+// weightsPlain distributes total proportionally to raw, without limits, rounded like weights.
 func weightsPlain(raw []float64, total float64) []float64 {
 	return round2(proportional(raw, total), total)
 }
@@ -444,7 +444,7 @@ func proportional(raw []float64, total float64) []float64 {
 	return w
 }
 
-// round2 rundet auf zwei Stellen und gibt den Rundungsrest dem größten Gewicht.
+// round2 rounds to two places and gives the rounding remainder to the largest weight.
 func round2(w []float64, total float64) []float64 {
 	cents := int(math.Round(total * 100))
 	sum, big := 0, 0
@@ -459,8 +459,8 @@ func round2(w []float64, total float64) []float64 {
 	return w
 }
 
-// languages: Sprachanteile (nur de/en/ar) und Accept-Language mit Gewichten aus der
-// Spracheinstellung deines Profils, damit der Header der Basis-Persona deinem gleicht.
+// languages: language shares (de/en/ar only) and Accept-Language with weights from your
+// profile's language setting, so that the base persona's header matches yours.
 func languages(langs string) (map[string]float64, string) {
 	if strings.TrimSpace(langs) == "" {
 		langs = defaultSprach
@@ -516,7 +516,7 @@ func isASCIIAlpha(s string) bool {
 	return true
 }
 
-// engines: Anteile deiner Suchmaschinen; zu wenige Suchen → Standardmischung.
+// engines: shares of your search engines; too few searches → default mix.
 func engines(n map[string]int) map[string]float64 {
 	total := 0
 	for _, x := range n {
@@ -545,7 +545,7 @@ func engines(n map[string]int) map[string]float64 {
 	return out
 }
 
-// Write speichert die Persona als TOML (nur für dich lesbar).
+// Write saves the persona as TOML (readable only by you).
 func Write(p *persona.Persona, path string, in Interessen) error {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "# Basis-Persona (F-P5), erzeugt von 'sias basis' am %s.\n", time.Now().Format("2006-01-02"))

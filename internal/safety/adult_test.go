@@ -7,8 +7,8 @@ import (
 	"sias/internal/persona"
 )
 
-// Am 07.12.2026 lud eine Startseiten-Prüfung diese Seiten trotz v1-Sperre: Die Wortliste allein
-// reicht nicht.
+// On 07.12.2026 a start page check loaded these pages despite the v1 block: the word list
+// alone is not enough.
 func TestAdultHostsBlocked(t *testing.T) {
 	ps, err := persona.LoadDir("../../personas")
 	if err != nil {
@@ -39,7 +39,7 @@ func TestAdultHostsBlocked(t *testing.T) {
 			}
 			adultAreas++
 			for _, s := range b.Seiten {
-				// Allgemeine Plattform (Nico: NSFW-Subreddits); dort sperrt die Wortliste den Pfad.
+				// general platform (Nico: NSFW subreddits); there the word list blocks the path.
 				if strings.HasPrefix(s, "www.reddit.com") {
 					continue
 				}

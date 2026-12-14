@@ -5,32 +5,32 @@ import (
 	"time"
 )
 
-// Grenzen aus Pflichtenheft 7.1/7.2 und Abnahme 10.5.
+// Limits from spec 7.1/7.2 and acceptance 10.5.
 const (
-	TagGrenze      = int64(10) << 30   // 10 GB/Tag
-	MonatGrenze    = int64(200) << 30  // 200 GB/Monat
-	RAMZielKB      = int64(1536) << 10 // 1,5 GB zusätzlich im Normalbetrieb
-	RAMHartKB      = int64(2560) << 10 // harte Grenze 2,5 GB
+	TagGrenze      = int64(10) << 30   // 10 GB/day
+	MonatGrenze    = int64(200) << 30  // 200 GB/month
+	RAMZielKB      = int64(1536) << 10 // 1.5 GB extra in normal operation
+	RAMHartKB      = int64(2560) << 10 // hard limit 2.5 GB
 	Betriebstage   = 7
 	MinSitzungen   = 10
-	vorlauf        = 3 * time.Minute // Ausgangswert höchstens so lange vor Sitzungsbeginn
-	sitzungsLuecke = 2 * Takt        // Proben-Lücke, die eine Sitzung trennt
+	vorlauf        = 3 * time.Minute // baseline at most this long before session start
+	sitzungsLuecke = 2 * Takt        // sample gap that separates a session
 )
 
-// SitzungRAM: Mehrspeicher einer Sitzung (Spitze minus Ausgangswert direkt davor).
+// SitzungRAM: extra memory of a session (peak minus the baseline right before).
 type SitzungRAM struct {
 	Start   time.Time
 	DeltaKB int64
 }
 
-// Tag: Datenvolumen eines Tages (höchster Zählerstand).
+// Tag: data volume of a day (highest counter reading).
 type Tag struct {
 	Datum     string
 	Bytes     int64
 	Sitzungen bool
 }
 
-// Bericht der Auswertung.
+// Report of the evaluation.
 type Bericht struct {
 	Proben       int
 	Von, Bis     time.Time
@@ -38,13 +38,13 @@ type Bericht struct {
 	Betriebstage int
 	MonatMax     int64
 	Sitzungen    []SitzungRAM
-	OhneBasis    int // Sitzungen ohne Ausgangswert davor (z. B. direkt nach dem Start)
+	OhneBasis    int // sessions without a baseline before (e.g. right after the start)
 	DaemonMaxKB  int64
 	RAMMedianKB  int64
 	RAMMaxKB     int64
 }
 
-// Auswerten fasst Proben (zeitlich sortiert) zusammen.
+// Auswerten summarises samples (sorted by time).
 func Auswerten(ps []Probe) Bericht {
 	var r Bericht
 	r.Proben = len(ps)
@@ -82,7 +82,7 @@ func Auswerten(ps []Probe) Bericht {
 		}
 	}
 
-	// Sitzungen: zusammenhängende Proben mit Sitzung=true.
+	// Sitzungen: contiguous samples with Sitzung=true.
 	for i := 0; i < len(ps); {
 		if !ps[i].Sitzung {
 			i++
@@ -123,7 +123,7 @@ func Auswerten(ps []Probe) Bericht {
 	return r
 }
 
-// Bandbreite: "erfüllt", "überschritten" oder "läuft" (zu wenige Betriebstage).
+// Bandbreite: "erfüllt", "überschritten" or "läuft" (too few operating days).
 func (r Bericht) Bandbreite() string {
 	for _, t := range r.Tage {
 		if t.Bytes > TagGrenze {
@@ -139,8 +139,8 @@ func (r Bericht) Bandbreite() string {
 	return "erfüllt"
 }
 
-// RAM: "erfüllt", "nicht entscheidbar" (die Obergrenze enthält auch deine eigenen Tabs) oder
-// "läuft" (zu wenige Betriebstage oder Sitzungen).
+// RAM: "erfüllt", "nicht entscheidbar" (the upper limit also contains your own tabs) or
+// "läuft" (too few operating days or sessions).
 func (r Bericht) RAM() string {
 	if len(r.Sitzungen) > 0 && r.RAMMedianKB+r.DaemonMaxKB <= RAMZielKB && r.RAMMaxKB+r.DaemonMaxKB <= RAMHartKB {
 		if r.Betriebstage < Betriebstage || len(r.Sitzungen) < MinSitzungen {

@@ -16,12 +16,12 @@ import (
 	"sias/internal/persona"
 )
 
-// Sperrlisten für Malware, Phishing und Betrug (F-D7 Schritt 1). Sie liegen im Hosts- bzw.
-// Domain-Format im Sperrlisten-Ordner und schlagen die Positivliste (New). URLhaus verlangt seit
-// Oktober 2026 einen API-Schlüssel und ist deshalb nicht dabei; eigene Listen (*.txt) können
-// jederzeit dazugelegt werden.
+// Block lists for malware, phishing and fraud (F-D7 step 1). They are in hosts or domain
+// format in the block list folder and beat the allow list (New). URLhaus has required an API
+// key since October 2026 and is therefore not included; own lists (*.txt) can be added at any
+// time.
 type Source struct {
-	Name string // Dateiname im Sperrlisten-Ordner
+	Name string // file name in the block list folder
 	URL  string
 	Info string
 }
@@ -31,11 +31,11 @@ var Sources = []Source{
 		"hagezi Threat Intelligence Feeds: Malware, Phishing, Betrug, C2"},
 }
 
-// UpdateAfter: Alter, ab dem der Daemon die Listen neu lädt.
+// UpdateAfter: age from which the daemon reloads the lists.
 const UpdateAfter = 7 * 24 * time.Hour
 
-// Update lädt alle Sources nach dir (atomar je Datei). Eine Datei unter minSize gilt als
-// fehlerhaft und ersetzt die alte nicht.
+// Update downloads all Sources to dir (atomically per file). A file below minSize counts as
+// faulty and does not replace the old one.
 func Update(ctx context.Context, dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -84,7 +84,7 @@ func fetch(ctx context.Context, url, dst string) error {
 	return os.Rename(tmp.Name(), dst)
 }
 
-// Age liefert das Alter der ältesten Liste aus Sources; ok=false, wenn eine fehlt.
+// Age returns the age of the oldest list from Sources; ok=false if one is missing.
 func Age(dir string) (age time.Duration, ok bool) {
 	for _, s := range Sources {
 		st, err := os.Stat(filepath.Join(dir, s.Name))
@@ -96,8 +96,8 @@ func Age(dir string) (age time.Duration, ok bool) {
 	return age, true
 }
 
-// Geladene Listen bleiben im Prozess, solange sich die Dateien nicht ändern: der Daemon baut den
-// Filter für jede Sitzung neu, die Listen umfassen Hunderttausende Einträge.
+// Loaded lists stay in the process as long as the files do not change: the daemon rebuilds
+// the filter for every session, and the lists hold hundreds of thousands of entries.
 var cache struct {
 	sync.Mutex
 	key     string
@@ -129,13 +129,13 @@ func loadCached(dir string) (map[string]bool, error) {
 	return m, nil
 }
 
-// Hit ist ein Treffer der Prüfung: Startseite oder Suchmaschine einer Persona auf einer Sperrliste.
+// Hit is a hit of the check: a persona's start page or search engine on a block list.
 type Hit struct {
 	Persona, Bereich, Seite, Eintrag string
 }
 
-// CheckPersonas gleicht alle Startseiten und Suchmaschinen gegen die Sperrlisten in dir ab.
-// Rein lokal, keine Netzanfragen. Liefert zusätzlich die Zahl der geprüften Hosts und Einträge.
+// CheckPersonas matches all start pages and search engines against the block lists in dir.
+// Purely local, no network requests. Also returns the number of checked hosts and entries.
 func CheckPersonas(ps []*persona.Persona, dir string) (hits []Hit, hosts, entries int, err error) {
 	blocked, err := loadCached(dir)
 	if err != nil {
@@ -165,7 +165,7 @@ func CheckPersonas(ps []*persona.Persona, dir string) (hits []Hit, hosts, entrie
 	return hits, hosts, len(blocked), nil
 }
 
-// blockedBy: der Eintrag, der h sperrt (h selbst oder eine übergeordnete Domain), sonst "".
+// blockedBy: the entry that blocks h (h itself or a parent domain), otherwise "".
 func blockedBy(blocked map[string]bool, h string) string {
 	for {
 		if blocked[h] {

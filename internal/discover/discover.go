@@ -1,15 +1,14 @@
-// Package discover verwaltet die Entdeckung neuer Domains je Persona (Pflichtenheft 5.8,
-// F-D1–F-D7): Kandidaten aus besuchten Seiten, Offline-Prüfung, zugelassene und dauerhaft
-// gesperrte Domains.
+// Package discover manages the discovery of new domains per persona (spec 5.8, F-D1–F-D7):
+// candidates from visited pages, offline check, admitted and permanently blocked domains.
 //
-// Ablauf: Eine Sitzung sammelt nur Hosts von Links auf fremde Domains (Note). Zwischen den
-// Sitzungen prüft Check sie gegen die Malware-Listen, die UT1-Kategorien und Sperrwörter im
-// Hostnamen; bestandene kommen in Zugelassen und erst ab der nächsten Sitzung in den Filter.
-// Fällt eine zugelassene Domain beim Aufruf durch die Inhaltsprüfung (Titel, Altersfreigabe),
-// wird sie dauerhaft gesperrt (Block). Gesperrt bleibt gesperrt.
+// Flow: a session only collects hosts of links to foreign domains (Note). Between sessions
+// Check tests them against the malware lists, the UT1 categories and block words in the host
+// name; those that pass go into Zugelassen and only into the filter from the next session on.
+// If an admitted domain fails the content check on a visit (title, age rating), it is blocked
+// permanently (Block). Blocked stays blocked.
 //
-// Gespeichert werden nur Hosts – keine Pfade, Linktexte oder Seitentitel. Die Datei gehört zum
-// Rauschen, nicht zu deinem Verlauf; sie liegt mit 0600 im Zustandsverzeichnis.
+// Only hosts are stored – no paths, link texts or page titles. The file belongs to the noise,
+// not to your history; it lives with 0600 in the state directory.
 package discover
 
 import (
@@ -28,31 +27,31 @@ import (
 	"sias/internal/state"
 )
 
-// Grenzen.
+// Limits.
 const (
-	MaxKandidaten    = 2000 // älteste fallen heraus
-	MaxZugelassen    = 150  // je Persona
-	NeuProTag        = 5    // höchstens so viele neue Domains je Persona und Tag
-	MinTreffer       = 2    // so oft gesehen, bevor geprüft wird …
-	MinRelevanz      = 1.0  // … oder mindestens so relevant für die Themen der Persona
+	MaxKandidaten    = 2000 // oldest drop out
+	MaxZugelassen    = 150  // per persona
+	NeuProTag        = 5    // at most this many new domains per persona and day
+	MinTreffer       = 2    // seen this often before being checked …
+	MinRelevanz      = 1.0  // … or at least this relevant for the persona's topics
 	Verblassen       = 60 * 24 * time.Hour
 	KandidatAblauf   = 30 * 24 * time.Hour
-	MaxErwachsen     = 0.1 // Personas darüber entdecken nicht (Positivliste F-X1a fehlt)
-	MaxArabisch      = 0.3 // ebenso ab diesem Arabisch-Anteil (Prüfschritt 3 fehlt)
+	MaxErwachsen     = 0.1 // personas above this do not discover (allow list F-X1a missing)
+	MaxArabisch      = 0.3 // likewise from this Arabic share on (check step 3 missing)
 	ohneThemenfilter = "ohne Themenfilter (F-X1d)"
 )
 
 type Kandidat struct {
-	Einstieg string    `json:"einstieg,omitempty"` // Host wie im Link, z. B. mit „www.“
+	Einstieg string    `json:"einstieg,omitempty"` // host as in the link, e.g. with "www."
 	Bereich  string    `json:"bereich"`
 	Treffer  int       `json:"treffer"`
-	Relevanz float64   `json:"relevanz"` // höchste beobachtete Relevanz (F-D3)
+	Relevanz float64   `json:"relevanz"` // highest observed relevance (F-D3)
 	Erstmals time.Time `json:"erstmals"`
 	Zuletzt  time.Time `json:"zuletzt"`
 }
 
 type Domain struct {
-	Einstieg string    `json:"einstieg,omitempty"` // Host für Einstiege (wie im Link gesehen)
+	Einstieg string    `json:"einstieg,omitempty"` // host for entries (as seen in the link)
 	Bereich  string    `json:"bereich"`
 	Seit     time.Time `json:"seit"`
 	Besuche  int       `json:"besuche"`
@@ -64,20 +63,20 @@ type Sperre struct {
 	Seit  time.Time `json:"seit"`
 }
 
-// Store ist das Entdeckungs-Gedächtnis einer Persona.
+// Store is a persona's discovery memory.
 type Store struct {
 	Persona    string               `json:"persona"`
 	Kandidaten map[string]*Kandidat `json:"kandidaten"`
 	Zugelassen map[string]*Domain   `json:"zugelassen"`
 	Gesperrt   map[string]Sperre    `json:"gesperrt"`
-	// Begriffe: gelernte Suchbegriffe je Bereich (F-D2), siehe queries.go.
+	// Begriffe: learned search terms per area (F-D2), see queries.go.
 	Begriffe map[string]map[string]*Begriff `json:"begriffe,omitempty"`
 
 	path    string
 	changed bool
 }
 
-// Eligible meldet, ob eine Persona neue Domains entdecken darf, sonst den Grund.
+// Eligible reports whether a persona may discover new domains, otherwise the reason.
 func Eligible(p *persona.Persona) (bool, string) {
 	if p.Persona.Erwachsen > MaxErwachsen {
 		return false, fmt.Sprintf("Erwachsenen-Anteil %.0f %%", 100*p.Persona.Erwachsen)
@@ -85,15 +84,15 @@ func Eligible(p *persona.Persona) (bool, string) {
 	if !p.ThemenfilterAktiv() {
 		return false, ohneThemenfilter
 	}
-	// Prüfschritt 3 (Listen terroristischer Organisationen) fehlt; UT1 ist französisch geprägt
-	// und kennt kaum arabischsprachige Seiten. Bis dahin entdecken arabischsprachige Personas nicht.
+	// Check step 3 (lists of terrorist organisations) is missing; UT1 has a French focus and
+	// hardly knows Arabic-language sites. Until then Arabic-speaking personas do not discover.
 	if p.Persona.Sprachen["ar"] >= MaxArabisch {
 		return false, fmt.Sprintf("arabischsprachig (%.0f %%), Prüfschritt 3 fehlt", 100*p.Persona.Sprachen["ar"])
 	}
 	return true, ""
 }
 
-// Path: <Zustandsverzeichnis>/entdeckung/<id>.json.
+// Path: <state directory>/entdeckung/<id>.json.
 func Path(id string) (string, error) {
 	d, err := state.Dir()
 	if err != nil {
@@ -102,7 +101,7 @@ func Path(id string) (string, error) {
 	return filepath.Join(d, "entdeckung", id+".json"), nil
 }
 
-// Load lädt das Gedächtnis einer Persona (leer, wenn es noch keins gibt).
+// Load loads a persona's memory (empty if there is none yet).
 func Load(id string) (*Store, error) {
 	path, err := Path(id)
 	if err != nil {
@@ -135,8 +134,8 @@ func LoadFile(path, id string) (*Store, error) {
 	if s.Begriffe == nil {
 		s.Begriffe = map[string]map[string]*Begriff{}
 	}
-	// Sprache neu bestimmen und Begriffe verwerfen, die die Eingangsprüfung inzwischen ablehnt
-	// (z. B. Bangs wie „!g“, 07.12.2026): Die Erkennung kann sich verbessert haben.
+	// Re-determine the language and drop terms the input check now rejects (e.g. bangs like "!g",
+	// 07.12.2026): the detection may have improved.
 	for _, m := range s.Begriffe {
 		for q, b := range m {
 			if CleanQuery(q) != q {
@@ -150,9 +149,8 @@ func LoadFile(path, id string) (*Store, error) {
 	return s, nil
 }
 
-// Save schreibt das Gedächtnis atomar, wenn sich etwas geändert hat. Sperren, die inzwischen
-// auf der Platte stehen (z. B. von einem parallelen 'sias entdeckung pruefen'), gehen dabei nie
-// verloren: Gesperrt bleibt gesperrt.
+// Save writes the memory atomically if something changed. Blocks that are on disk by now
+// (e.g. from a parallel 'sias entdeckung pruefen') are never lost: blocked stays blocked.
 func (s *Store) Save() error {
 	if !s.changed {
 		return nil
@@ -184,9 +182,9 @@ func (s *Store) Save() error {
 	return nil
 }
 
-// Note merkt einen Kandidaten (Host eines Links auf eine fremde Domain, ohne „www.“) mit dem
-// Host, wie er im Link stand (einstieg, für spätere Einstiege), dem Bereich der Sitzung und der
-// Relevanz des Links für die Themen der Persona.
+// Note remembers a candidate (host of a link to a foreign domain, without "www.") with the
+// host as it stood in the link (einstieg, for later entries), the session's area and the
+// link's relevance for the persona's topics.
 func (s *Store) Note(host, einstieg, bereich string, relevanz float64, now time.Time) {
 	if host == "" {
 		return
@@ -226,7 +224,7 @@ func (s *Store) evictOldest() {
 	delete(s.Kandidaten, oldest)
 }
 
-// Visit zählt einen Aufruf einer zugelassenen Domain.
+// Visit counts one visit of an admitted domain.
 func (s *Store) Visit(host string, now time.Time) {
 	if d := s.Zugelassen[host]; d != nil {
 		d.Besuche++
@@ -235,8 +233,8 @@ func (s *Store) Visit(host string, now time.Time) {
 	}
 }
 
-// Block sperrt eine Domain dauerhaft und speichert sofort: Auch ein harter Abbruch der Sitzung
-// darf die Sperre nicht verlieren.
+// Block blocks a domain permanently and saves at once: not even a hard abort of the session
+// may lose the block.
 func (s *Store) Block(host, grund string, now time.Time) error {
 	s.block(host, grund, now)
 	return s.Save()
@@ -249,7 +247,7 @@ func (s *Store) block(host, grund string, now time.Time) {
 	s.changed = true
 }
 
-// Hosts: alle zugelassenen Domains, sortiert (für den Filter der Sitzung).
+// Hosts: all admitted domains, sorted (for the session's filter).
 func (s *Store) Hosts() []string {
 	out := make([]string, 0, len(s.Zugelassen))
 	for h := range s.Zugelassen {
@@ -259,9 +257,9 @@ func (s *Store) Hosts() []string {
 	return out
 }
 
-// Pick wählt eine zugelassene Domain für einen Einstieg: aus bereich, oder aus allen, wenn
-// bereich leer ist. Seltener Besuchte etwas bevorzugt. Rückgabe ist der Einstiegs-Host (wie im
-// Link gesehen, sonst die Domain); "" wenn keine passt.
+// Pick chooses an admitted domain for an entry: from bereich, or from all if bereich is
+// empty. Less visited ones are slightly preferred. Returns the entry host (as seen in the
+// link, otherwise the domain); "" if none fits.
 func (s *Store) Pick(rng *rand.Rand, bereich string) string {
 	var hs []string
 	var ws []float64
@@ -296,17 +294,17 @@ func (s *Store) entryHost(h string) string {
 	return h
 }
 
-// Ergebnis einer Prüfung.
+// Result of a check.
 type Ergebnis struct {
 	Geprueft   int
 	Zugelassen []string
-	Gesperrt   map[string]string // Host → Grund
+	Gesperrt   map[string]string // host → reason
 	Verblasst  int
 }
 
-// Check prüft reife Kandidaten offline (F-D7 Schritte 1–2 und Hostname) und lässt bestandene zu,
-// höchstens NeuProTag je Tag und MaxZugelassen insgesamt. Lange ungenutzte Domains verblassen
-// (F-D5), alte Kandidaten verfallen. Fehlen Listen, wird nichts zugelassen.
+// Check tests ripe candidates offline (F-D7 steps 1–2 and host name) and admits those that
+// pass, at most NeuProTag per day and MaxZugelassen in total. Long unused domains fade (F-D5),
+// old candidates expire. If lists are missing, nothing is admitted.
 func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 	e := Ergebnis{Gesperrt: map[string]string{}}
 	for h, d := range s.Zugelassen {
@@ -333,7 +331,7 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 			reif = append(reif, h)
 		}
 	}
-	// Relevanteste zuerst, dann häufigste, dann alphabetisch (deterministisch).
+	// Most relevant first, then most frequent, then alphabetical (deterministic).
 	sort.Slice(reif, func(i, j int) bool {
 		a, b := s.Kandidaten[reif[i]], s.Kandidaten[reif[j]]
 		if a.Relevanz != b.Relevanz {
@@ -351,7 +349,7 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 	if quota <= 0 || len(reif) == 0 {
 		return e, nil
 	}
-	// Nur so viele prüfen, wie zugelassen werden könnten (plus Reserve für Treffer).
+	// Only check as many as could be admitted (plus a reserve for hits).
 	if n := 4 * quota; len(reif) > n {
 		reif = reif[:n]
 	}
@@ -367,7 +365,7 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 			continue
 		}
 		if len(e.Zugelassen) >= quota {
-			continue // bleibt Kandidat für den nächsten Tag
+			continue // stays a candidate for the next day
 		}
 		k := s.Kandidaten[h]
 		s.Zugelassen[h] = &Domain{Bereich: k.Bereich, Seit: now, Einstieg: k.Einstieg}
@@ -378,8 +376,8 @@ func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
 	return e, nil
 }
 
-// Pruefen ist die Offline-Prüfkette für neue Domains (F-D7 Schritte 1–2 und Hostname): Host →
-// Sperrgrund für jeden Treffer. Fehlen Listen, ist das ein Fehler (dann wird nichts zugelassen).
+// Pruefen is the offline check chain for new domains (F-D7 steps 1–2 and host name): host →
+// block reason for each hit. Missing lists are an error (then nothing is admitted).
 func Pruefen(blocklistDir string, hosts []string) (map[string]string, error) {
 	mal, err := safety.BlockedBy(blocklistDir, hosts)
 	if err != nil {

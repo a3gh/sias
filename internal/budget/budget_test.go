@@ -18,7 +18,7 @@ func TestRollAndExceeded(t *testing.T) {
 	if u.Exceeded(day, 300, 0) == "" || u.Exceeded(day, 0, 0) != "" {
 		t.Fatal("Tagesgrenze")
 	}
-	next := day.Add(2 * time.Hour) // neuer Tag, gleicher Monat
+	next := day.Add(2 * time.Hour) // new day, same month
 	if dm, mm := u.Today(next); dm != 0 || mm != 300 {
 		t.Fatal("Tageswechsel", dm, mm)
 	}

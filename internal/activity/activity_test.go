@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Läuft nur mit X-Display.
+// Runs only with an X display.
 func TestIdle(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" {
 		t.Skip("kein DISPLAY")
@@ -24,7 +24,7 @@ func TestIdle(t *testing.T) {
 	t.Logf("Leerlauf %v, gesperrt %v, aktiv %v", d, Locked(), m.UserActive())
 }
 
-// Eine laufende Sitzung übersteht Lesepausen bis NachIdle, die Sperre nie.
+// A running session survives reading pauses up to NachIdle, never the lock.
 func TestPresent(t *testing.T) {
 	for _, c := range []struct {
 		locked bool
@@ -34,10 +34,10 @@ func TestPresent(t *testing.T) {
 		want   bool
 	}{
 		{false, 2 * time.Minute, nil, IdleLimit, true},
-		{false, 8 * time.Minute, nil, IdleLimit, false}, // kein Start nach 8 min ohne Eingabe
-		{false, 8 * time.Minute, nil, NachIdle, true},   // laufende Sitzung geht weiter
+		{false, 8 * time.Minute, nil, IdleLimit, false}, // no start after 8 min without input
+		{false, 8 * time.Minute, nil, NachIdle, true},   // running session continues
 		{false, 16 * time.Minute, nil, NachIdle, false},
-		{true, 0, nil, NachIdle, false}, // gesperrt: sofort Schluss
+		{true, 0, nil, NachIdle, false}, // locked: stop at once
 		{false, 0, errors.New("X weg"), NachIdle, false},
 	} {
 		if got := Present(c.locked, c.idle, c.err, c.limit); got != c.want {

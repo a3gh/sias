@@ -1,4 +1,4 @@
-// Package wm versteckt Rausch-Fenster unter i3 (Scratchpad), ohne den Fokus zu stehlen.
+// Package wm hides noise windows under i3 (scratchpad) without stealing the focus.
 package wm
 
 import (
@@ -24,12 +24,12 @@ type node struct {
 	FloatingNodes []node `json:"floating_nodes"`
 }
 
-// Available meldet, ob i3 erreichbar ist.
+// Available reports whether i3 is reachable.
 func Available() bool {
 	return exec.Command("i3-msg", "-t", "get_version").Run() == nil
 }
 
-// Windows liefert alle X-Fenster-IDs mit ihrer Klasse.
+// Windows returns all X window IDs with their class.
 func Windows() (map[int64]string, error) {
 	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
 	if err != nil {
@@ -56,7 +56,7 @@ func Windows() (map[int64]string, error) {
 	return res, nil
 }
 
-// RuleInstalled prüft, ob die i3-Regel für Rausch-Fenster in der Konfiguration steht.
+// RuleInstalled checks whether the i3 rule for noise windows is in the configuration.
 func RuleInstalled(configPath, title string) bool {
 	b, err := os.ReadFile(configPath)
 	if err != nil {
@@ -66,7 +66,7 @@ func RuleInstalled(configPath, title string) bool {
 		strings.Contains(string(b), `no_focus [class="Brave-browser" title="^`+title+`"]`)
 }
 
-// NewIDs liefert die Fenster aus now, die in before fehlen und die Klasse haben.
+// NewIDs returns the windows from now that are missing in before and have the class.
 func NewIDs(before, now map[int64]string, class string) []int64 {
 	var ids []int64
 	for id, cl := range now {
@@ -77,7 +77,7 @@ func NewIDs(before, now map[int64]string, class string) []int64 {
 	return ids
 }
 
-// Show holt Fenster aus dem Scratchpad auf den aktuellen Workspace (gekachelt).
+// Show brings windows from the scratchpad onto the current workspace (tiled).
 func Show(ids []int64) int {
 	now, err := Windows()
 	if err != nil {
@@ -96,8 +96,8 @@ func Show(ids []int64) int {
 	return n
 }
 
-// KillNewParks schließt Fenster, die seit before neu sind und noch den Park-Titel tragen
-// (Startfenster, die eine abgebrochene Sitzung zurückgelassen hat).
+// KillNewParks closes windows that are new since before and still carry the park title
+// (start windows left behind by an aborted session).
 func KillNewParks(before map[int64]string, class, title string) int {
 	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
 	if err != nil {
@@ -128,7 +128,7 @@ func KillNewParks(before map[int64]string, class, title string) int {
 	return n
 }
 
-// FocusBack gibt den Fokus an das zuvor fokussierte Fenster zurück.
+// FocusBack returns the focus to the previously focused window.
 func FocusBack(id int64) {
 	if id == 0 {
 		return
@@ -136,7 +136,7 @@ func FocusBack(id int64) {
 	_ = exec.Command("i3-msg", "[id="+strconv.FormatInt(id, 10)+"]", "focus").Run()
 }
 
-// Focused liefert das aktuell fokussierte Fenster.
+// Focused returns the currently focused window.
 func Focused() int64 {
 	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
 	if err != nil {
@@ -163,16 +163,16 @@ func Focused() int64 {
 	return found
 }
 
-// VirtOutput ist der Name des virtuellen Monitors (xrandr --setmonitor) außerhalb des sichtbaren
-// Bereichs; VirtWorkspace der i3-Workspace darauf.
+// VirtOutput is the name of the virtual monitor (xrandr --setmonitor) outside the visible
+// area; VirtWorkspace the i3 workspace on it.
 const (
 	VirtOutput    = "rh-virt"
 	VirtWorkspace = "rh"
 )
 
-// VirtReady meldet, ob der Workspace VirtWorkspace auf VirtOutput liegt und dort sichtbar ist
-// (sonst wären die Fenster darauf verdeckt und gedrosselt). Nur dann
-// dürfen Rausch-Fenster dorthin – sonst würde i3 den Workspace auf deinem Bildschirm anlegen.
+// VirtReady reports whether workspace VirtWorkspace is on VirtOutput and visible there
+// (otherwise the windows on it would be covered and throttled). Only then may noise windows
+// go there – otherwise i3 would create the workspace on your screen.
 func VirtReady() bool {
 	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
 	if err != nil {
@@ -190,7 +190,7 @@ func VirtReady() bool {
 	return false
 }
 
-// MoveToVirt legt Fenster (aus dem Scratchpad) gekachelt auf den virtuellen Workspace.
+// MoveToVirt puts windows (from the scratchpad) tiled onto the virtual workspace.
 func MoveToVirt(ids []int64) int {
 	if !VirtReady() {
 		return 0
@@ -205,7 +205,7 @@ func MoveToVirt(ids []int64) int {
 	return n
 }
 
-// Größe des virtuellen Monitors.
+// Size of the virtual monitor.
 const virtW, virtH = 1366, 768
 
 type monitor struct {
@@ -213,7 +213,7 @@ type monitor struct {
 	x, y, w, h int
 }
 
-// monitors liest `xrandr --listmonitors`.
+// monitors reads `xrandr --listmonitors`.
 func monitors() ([]monitor, error) {
 	out, err := exec.Command("xrandr", "--listmonitors").Output()
 	if err != nil {
@@ -236,7 +236,7 @@ func monitors() ([]monitor, error) {
 	return ms, nil
 }
 
-// realExtent: rechte und untere Kante aller echten Monitore.
+// realExtent: right and bottom edge of all real monitors.
 func realExtent(ms []monitor) (right, bottom int) {
 	for _, m := range ms {
 		if m.name != VirtOutput {
@@ -254,7 +254,7 @@ type workspace struct {
 	Focused bool   `json:"focused"`
 }
 
-// wsEmpty meldet, ob der Workspace name keine Fenster hat.
+// wsEmpty reports whether workspace name has no windows.
 func wsEmpty(name string) bool {
 	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
 	if err != nil {
@@ -285,7 +285,7 @@ func wsEmpty(name string) bool {
 	return found && empty
 }
 
-// freeNumber: die kleinste Workspace-Nummer, die es noch nicht gibt (wie i3 sie selbst vergäbe).
+// freeNumber: the smallest workspace number that does not exist yet (as i3 itself would assign it).
 func freeNumber(ws []workspace) string {
 	used := map[string]bool{}
 	for _, w := range ws {
@@ -308,12 +308,12 @@ func workspaces() []workspace {
 	return ws
 }
 
-// SetupVirt legt den virtuellen Monitor rechts neben allen echten Monitoren an und den
-// Workspace VirtWorkspace darauf (Ergebnis P0: dort gilt das Fenster als sichtbar und wird nicht
-// gedrosselt; der Mauszeiger erreicht die Fläche nicht). Der Fokus bleibt, wo er ist: i3 legt
-// auf dem neuen Ausgang selbst einen Workspace an, der nur umbenannt wird.
-// Die i3-Bar muss auf die echten Ausgänge beschränkt sein (output/tray_output), sonst landet
-// z. B. das Tray auf dem virtuellen Monitor. Rückgabe: true, wenn etwas angelegt wurde.
+// SetupVirt creates the virtual monitor to the right of all real monitors and the workspace
+// VirtWorkspace on it (result P0: there the window counts as visible and is not throttled; the
+// mouse pointer does not reach the area). The focus stays where it is: i3 itself creates a
+// workspace on the new output, which is only renamed.
+// The i3 bar must be limited to the real outputs (output/tray_output), otherwise e.g. the tray
+// ends up on the virtual monitor. Returns true if something was created.
 func SetupVirt() (bool, error) {
 	if VirtReady() {
 		return false, nil
@@ -351,16 +351,16 @@ func SetupVirt() (bool, error) {
 		}
 		switch {
 		case onVirt == "" || onVirt == VirtWorkspace:
-			// i3 hat den Ausgang noch nicht übernommen bzw. gleich fertig
+			// i3 has not taken over the output yet or is about to finish
 		case exists && strayVisible(VirtWorkspace):
-			// „rh“ liegt leer und sichtbar auf einem echten Monitor (nach einem Abbau, 11.12.2026):
-			// dort verschwindet es nie von selbst. Es bekommt eine freie Nummer wie jeder neue
-			// Workspace, danach kann der auf dem virtuellen Monitor „rh“ heißen.
+			// "rh" is empty and visible on a real monitor (after a teardown, 11.12.2026): there it never
+			// disappears by itself. It gets a free number like any new workspace; afterwards the one on
+			// the virtual monitor can be called "rh".
 			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(VirtWorkspace)+" to "+strconv.Quote(freeNumber(workspaces()))).Run()
 		case exists:
-			// Workspace „sias“ gibt es schon (z. B. mit zurückgebliebenen Fenstern), aber nicht
-			// sichtbar auf dem virtuellen Monitor: Fenster auf den dort sichtbaren Workspace
-			// verschieben; der leere alte verschwindet, danach wird umbenannt.
+			// Workspace "sias" already exists (e.g. with leftover windows), but not visible on the virtual
+			// monitor: move the windows to the workspace visible there; the empty old one disappears,
+			// then rename.
 			_ = exec.Command("i3-msg", `[workspace="^`+VirtWorkspace+`$"]`, "move container to workspace "+strconv.Quote(onVirt)).Run()
 		default:
 			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(onVirt)+" to "+VirtWorkspace).Run()
@@ -373,9 +373,9 @@ func SetupVirt() (bool, error) {
 	return true, nil
 }
 
-// TeardownVirt entfernt den virtuellen Monitor und stellt die Bildschirmfläche der echten
-// Monitore wieder her. Fenster darauf wandern zu i3 auf einen echten Monitor (Workspace „sias“).
-// Rückgabe: true, wenn etwas entfernt wurde.
+// TeardownVirt removes the virtual monitor and restores the screen area of the real monitors.
+// Windows on it move with i3 to a real monitor (workspace "sias").
+// Returns true if something was removed.
 func TeardownVirt() (bool, error) {
 	ms, err := monitors()
 	if err != nil {
@@ -388,9 +388,9 @@ func TeardownVirt() (bool, error) {
 	if !have {
 		return false, nil
 	}
-	// Was auf den echten Monitoren zu sehen ist und wo der Fokus liegt, merken: Beim Entfernen des
-	// Ausgangs schiebt i3 dessen Workspace „rh“ auf einen echten Monitor, wo er sichtbar werden und
-	// den Fokus bekommen kann (11.12.2026: leeres „rh“ statt deines Workspaces).
+	// Remember what is visible on the real monitors and where the focus is: when the output is
+	// removed, i3 pushes its workspace "rh" onto a real monitor, where it may become visible and
+	// get the focus (11.12.2026: empty "rh" instead of your workspace).
 	var shown []string
 	focus := ""
 	for _, w := range workspaces() {
@@ -430,7 +430,7 @@ func TeardownVirt() (bool, error) {
 	return true, nil
 }
 
-// strayVisible: Workspace name ist leer und sichtbar auf einem echten Monitor.
+// strayVisible: workspace name is empty and visible on a real monitor.
 func strayVisible(name string) bool {
 	for _, w := range workspaces() {
 		if w.Name == name && w.Output != VirtOutput && w.Visible {

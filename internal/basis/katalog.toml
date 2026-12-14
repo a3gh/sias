@@ -1,16 +1,16 @@
-# Themenkatalog der Basis-Persona (F-P5).
+# Topic catalogue of the base persona (F-P5).
 #
-# Aus deinem Verlauf wird nur ermittelt, welche dieser Kategorien wie oft vorkommen. Die Seiten,
-# die die Basis-Persona besucht, stammen ausschließlich aus diesem Katalog, nie aus deinem Verlauf.
-# Nur unverfängliche Themen: nichts für Erwachsene, nichts in der Nähe von F-X1.
+# From your history only how often each of these categories occurs is determined. The pages
+# the base persona visits come exclusively from this catalogue, never from your history.
+# Only harmless topics: nothing for adults, nothing close to F-X1.
 #
-# erkennung_domains: Besuche auf diesen Hosts (und ihren Unterdomains) zählen zur Kategorie.
-#                    Die eigenen `seiten` zählen immer mit.
-# erkennung_woerter: Wörter im Seitentitel (klein geschrieben). „*“ am Ende = Wortanfang.
-#                    Gilt für alle Seiten, deren Host keiner Kategorie zugeordnet ist, und
-#                    für die neutralen Plattformen.
+# erkennung_domains: visits to these hosts (and their subdomains) count towards the category.
+#                    The category's own `seiten` always count too.
+# erkennung_woerter: words in the page title (lower case). "*" at the end = start of word.
+#                    Applies to all pages whose host is not assigned to any category, and
+#                    to the neutral platforms.
 
-# Plattformen, deren Domain nichts über das Thema sagt: nur über den Titel einordnen.
+# Platforms whose domain says nothing about the topic: classify by title only.
 neutral = [
   "youtube.com", "reddit.com", "google.com", "google.de", "search.brave.com", "duckduckgo.com",
   "bing.com", "ecosia.org", "startpage.com", "wikipedia.org", "wikimedia.org", "x.com",

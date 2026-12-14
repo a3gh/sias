@@ -42,7 +42,7 @@ func TestNotePageAndBlock(t *testing.T) {
 		t.Error("Besuch nicht gezählt")
 	}
 
-	// Inhaltsprüfung auf der neuen Domain: dauerhaft sperren und sofort aus dem Filter.
+	// Content check on the new domain: block permanently and remove from the filter at once.
 	pg.Title = "Hot porn"
 	err = f.CheckPage(pg.Page)
 	if !s.blockDiscovered(pg, err) {
@@ -57,13 +57,13 @@ func TestNotePageAndBlock(t *testing.T) {
 	if d, _ := discover.LoadFile(filepath.Join(dir, "d.json"), p.Persona.ID); d.Gesperrt["neu.example"].Grund == "" {
 		t.Error("Sperre nicht sofort gespeichert")
 	}
-	// Ladefehler oder Anmeldeseite sperren nicht.
+	// Load errors or login pages do not block.
 	if s.blockDiscovered(pg, errors.New("gesperrt: Anmeldeseite")) {
 		t.Error("Anmeldeseite sperrt Domain")
 	}
 }
 
-// Ohne Discovery kommen nur Startseiten der Persona heraus.
+// Without discovery only the persona's start pages come out.
 func TestPickSeedWithoutDiscovery(t *testing.T) {
 	p, f, _ := setup(t)
 	a := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
@@ -73,7 +73,7 @@ func TestPickSeedWithoutDiscovery(t *testing.T) {
 		}
 	}
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(3, 3))}, p, f, nil)
-	s.notePage(pageInfo{Links: []link{{Href: "https://fremd.example/", Text: "x"}}}) // ohne Discovery: nichts
+	s.notePage(pageInfo{Links: []link{{Href: "https://fremd.example/", Text: "x"}}}) // without discovery: nothing
 }
 
 func TestPickSeedDiscovered(t *testing.T) {
@@ -114,22 +114,22 @@ func TestLearnQueries(t *testing.T) {
 	related, _ := url.Parse(OmniboxURL(engine, "zweite ähnliche suche"))
 	other, _ := url.Parse(OmniboxURL(engine, "hot porn videos"))
 	s.notePage(pageInfo{Page: safety.Page{URL: cur}, Links: []link{
-		{Href: cur + "&tbm=isch", Text: "Bilder"}, // gleiche Suche
+		{Href: cur + "&tbm=isch", Text: "Bilder"}, // same search
 		{Href: related.String(), Text: "zweite ähnliche suche"},
-		{Href: other.String(), Text: "x"}, // gefiltert
+		{Href: other.String(), Text: "x"}, // filtered
 		{Href: "https://fremd.example/?q=nicht+von+der+suchmaschine"},
 	}})
 	if ds.Begriffe[area]["zweite ähnliche suche"] == nil || ds.AnzahlBegriffe() != 1 {
 		t.Errorf("Begriffe %v", ds.Begriffe)
 	}
-	// Überschrift einer themennahen Seite.
+	// heading of an on-topic page.
 	s.topic = 0
 	thema := p.Bereiche[0].Themen[0]
 	s.notePage(pageInfo{Page: safety.Page{URL: "https://" + p.Bereiche[0].Seiten[0] + "/x", H1: "Neues über " + thema + " heute – Seite"}})
 	if ds.Begriffe[area]["neues über "+strings.ToLower(thema)+" heute"] == nil {
 		t.Errorf("Überschrift nicht gelernt: %v", ds.Begriffe[area])
 	}
-	// Gelernte Begriffe werden gesucht.
+	// Learned terms are searched.
 	found := false
 	for range 300 {
 		q := s.pickQueryOnce()
@@ -140,7 +140,7 @@ func TestLearnQueries(t *testing.T) {
 	}
 }
 
-// Ohne Entdeckung (F-P4): Begriffe werden gelernt und gesucht, Kandidaten für neue Domains nie.
+// Without discovery (F-P4): terms are learned and searched, candidates for new domains never.
 func TestLearnQueriesWithoutDiscovery(t *testing.T) {
 	p, f, _ := setup(t)
 	qs, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)

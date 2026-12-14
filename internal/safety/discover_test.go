@@ -18,7 +18,7 @@ func lists(t *testing.T) string {
 	err := testutil.WriteLists(dir, []string{"mal.example"}, map[string][]string{
 		"adult":    {"adult-cat.example"},
 		"agressif": {"hate.example"},
-		"shopping": {"shop.example"}, // keine Sperrkategorie
+		"shopping": {"shop.example"}, // no block category
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestCategoryHits(t *testing.T) {
 			t.Errorf("%s: %q statt %q", h, hits[h], c)
 		}
 	}
-	// Fehlt das Archiv, gibt es kein Ergebnis (nichts wird zugelassen).
+	// If the archive is missing, there is no result (nothing is admitted).
 	if _, err := safety.CategoryHits(t.TempDir(), []string{"x.example"}); err == nil {
 		t.Error("fehlendes Archiv ohne Fehler")
 	}
@@ -52,7 +52,7 @@ func TestCategoryHitsMissingCategory(t *testing.T) {
 	if err := testutil.WriteLists(dir, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	// Archiv ohne eine der Kategorien: Fehler statt stiller Lücke.
+	// Archive without one of the categories: an error instead of a silent gap.
 	saved := safety.UT1Kategorien
 	safety.UT1Kategorien = append(append([]string(nil), saved...), "gibt-es-nicht")
 	defer func() { safety.UT1Kategorien = saved }()
@@ -78,21 +78,21 @@ func TestCandidate(t *testing.T) {
 	f := jonas(t, lists(t))
 	cases := []struct{ href, text, want string }{
 		{"https://www.neues-forum.example/thread/42", "Spannender Thread", "neues-forum.example"},
-		{"https://poki.com/de/g/x", "Spiel", ""},         // schon erlaubt
-		{"https://mal.example/", "Malware", ""},          // Sperrliste
-		{"https://hot-porn.example/", "Video", ""},       // Wort im Host
-		{"https://shop2.example/checkout", "Kasse", ""},  // Aktionslink
-		{"https://ok.example/", "kostenlos porn", ""},    // Linktext
+		{"https://poki.com/de/g/x", "Spiel", ""},         // already allowed
+		{"https://mal.example/", "Malware", ""},          // block list
+		{"https://hot-porn.example/", "Video", ""},       // word in the host
+		{"https://shop2.example/checkout", "Kasse", ""},  // action link
+		{"https://ok.example/", "kostenlos porn", ""},    // link text
 		{"https://192.168.0.1/", "Router", ""},           // IP
-		{"ftp://files.example/", "Datei", ""},            // Schema
-		{"https://dl.example/setup.exe", "Download", ""}, // Datei
+		{"ftp://files.example/", "Datei", ""},            // scheme
+		{"https://dl.example/setup.exe", "Download", ""}, // file
 	}
 	for _, c := range cases {
 		if got := f.Candidate(c.href, c.text, ""); got != c.want {
 			t.Errorf("Candidate(%q) = %q, erwartet %q", c.href, got, c.want)
 		}
 	}
-	// Kandidaten selbst sind nicht aufrufbar.
+	// Candidates themselves cannot be visited.
 	if err := f.CheckURL("https://www.neues-forum.example/thread/42"); err == nil {
 		t.Error("Kandidat ohne Prüfung aufrufbar")
 	}
@@ -110,7 +110,7 @@ func TestAddDiscovered(t *testing.T) {
 	if f.DiscoveredHost("blog.neu.example") != "neu.example" || f.DiscoveredHost("poki.com") != "" {
 		t.Error("DiscoveredHost")
 	}
-	// Strengeres Rate-Limit für neue Domains.
+	// Stricter rate limit for new domains.
 	now := time.Now()
 	if err := f.Take("https://neu.example/a", now); err != nil {
 		t.Fatal(err)

@@ -1,7 +1,7 @@
-// Package guard ist der Ressourcen-Wächter v1 (Pflichtenheft F-S4, 7.2): Er meldet, wann sias
-// keine Sitzung beginnen bzw. eine laufende beenden soll – Videocall (Mikrofon in Benutzung),
-// Vollbild (Video, Spiel, Präsentation), hohe Systemlast, Akku fast leer – und wann es seltener
-// surfen soll (Akkubetrieb).
+// Package guard is the resource guard v1 (spec F-S4, 7.2): it reports when sias should not
+// start a session or should end a running one – video call (microphone in use), fullscreen
+// (video, game, presentation), high system load, battery almost empty – and when it should
+// browse less often (on battery).
 package guard
 
 import (
@@ -16,25 +16,25 @@ import (
 	"time"
 )
 
-// Grenzen.
+// Limits.
 const (
-	MinBattery    = 30   // Prozent; darunter keine Sitzungen im Akkubetrieb
-	BatteryFactor = 0.5  // Rate im Akkubetrieb
-	LoadPerCPU    = 0.85 // 5-Minuten-Last je CPU, ab der pausiert wird
+	MinBattery    = 30   // percent; below this no sessions on battery
+	BatteryFactor = 0.5  // rate on battery
+	LoadPerCPU    = 0.85 // 5-minute load per CPU from which to pause
 	cacheFor      = 10 * time.Second
 )
 
-// Check liest die Umgebung. Der Pfad-Präfix ist für Tests austauschbar.
+// Check reads the environment. The path prefix can be swapped for tests.
 type Check struct {
-	Root string // "" = echtes System
+	Root string // "" = real system
 	mu   sync.Mutex
 	at   time.Time
 	why  string
 	fac  float64
 }
 
-// Blocked liefert einen Grund, warum jetzt nicht gesurft werden soll ("" = frei), und den
-// Faktor für die Sitzungsrate. Ergebnisse werden kurz zwischengespeichert.
+// Blocked returns a reason why no browsing should happen now ("" = free) and the factor for the
+// session rate. Results are cached briefly.
 func (c *Check) Blocked() (string, float64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -68,8 +68,8 @@ func (c *Check) evaluate() (string, float64) {
 
 func (c *Check) path(p string) string { return filepath.Join(c.Root, p) }
 
-// micInUse: ein ALSA-Aufnahmegerät läuft. PipeWire/PulseAudio geben ungenutzte Geräte nach
-// wenigen Sekunden frei, eine laufende Aufnahme heißt also: jemand nutzt das Mikrofon.
+// micInUse: an ALSA capture device is running. PipeWire/PulseAudio release unused devices
+// after a few seconds, so a running capture means: someone is using the microphone.
 func (c *Check) micInUse() bool {
 	files, _ := filepath.Glob(c.path("/proc/asound/card*/pcm*c/sub*/status"))
 	for _, f := range files {
@@ -94,7 +94,8 @@ func (c *Check) load5() float64 {
 	return v
 }
 
-// battery: Akkubetrieb (kein Netzteil online, Akku vorhanden) und Ladestand (-1 = unbekannt).
+// battery: on battery (no power supply online, battery present) and charge level
+// (-1 = unknown).
 func (c *Check) battery() (bool, int) {
 	dirs, _ := filepath.Glob(c.path("/sys/class/power_supply/*"))
 	mains, haveMains, haveBat, capa := false, false, false, -1
@@ -126,7 +127,7 @@ func readTrim(p string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// fullscreen: das fokussierte Fenster ist im Vollbild (i3).
+// fullscreen: the focused window is fullscreen (i3).
 func fullscreen() bool {
 	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
 	if err != nil {

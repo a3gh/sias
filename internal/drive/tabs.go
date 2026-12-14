@@ -8,14 +8,14 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Tabs (Pflichtenheft F-N4): Menschen öffnen Links im Hintergrund (Strg+Klick), lesen weiter
-// und wechseln später dorthin; sie laden manchmal neu und brechen ab, wenn eine Seite zu lange
-// lädt. Höchstens vorgaben.MaxBgTabs zusätzliche Tabs (7.2: RAM). Jeder Tab bekommt in der Erweiterung
-// vor dem ersten Laden seine eigene Positivlisten-Regel.
-// Anteile und Grenzen: vorgaben.MaxBgTabs, BgOpenRate, BgSwitch, BgKeepOld, ReloadRate, Patience*.
+// Tabs (spec F-N4): people open links in the background (Ctrl+click), read on and switch there
+// later; they sometimes reload and abort when a page takes too long to load. At most
+// vorgaben.MaxBgTabs extra tabs (7.2: RAM). Every tab gets its own allow list rule in the
+// extension before the first load.
+// Shares and limits: vorgaben.MaxBgTabs, BgOpenRate, BgSwitch, BgKeepOld, ReloadRate, Patience*.
 
-// tabRates: Wahrscheinlichkeiten für Hintergrund-Tab, Wechsel und Neuladen; Options.TabTest
-// erhöht sie für Testsitzungen.
+// tabRates: probabilities for background tab, switch and reload; Options.TabTest raises them
+// for test sessions.
 func (s *session) tabRates() (open, sw, reload float64) {
 	if s.o.TabTest {
 		return 0.6, 0.6, 0.15
@@ -28,8 +28,8 @@ type bgTab struct {
 	url string
 }
 
-// openBackground öffnet einen weiteren passenden Link der Seite im Hintergrund. Ruft nichts auf,
-// was der Filter nicht erlaubt; true bei Erfolg.
+// openBackground opens another suitable link of the page in the background. Visits nothing the
+// filter does not allow; true on success.
 func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
 	if len(s.bg) >= vorgaben.MaxBgTabs || s.srv == nil {
 		return false
@@ -41,8 +41,8 @@ func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
 	if err := s.f.Take(next, time.Now()); err != nil {
 		return false
 	}
-	// Strg+Klick auf den Link (wie openNewTab, aber ohne Wechsel): Der alte Weg (leerer Tab, dann
-	// tabs.update) trug in der History die Kennung „von einer Erweiterung“ und keinen Opener.
+	// Ctrl+click on the link (like openNewTab, but without switching): the old way (empty tab, then
+	// tabs.update) carried the mark "from an extension" in the history and no opener.
 	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": next, "create": s.swallows(pg.URL)}, 20*time.Second)
 	if err == nil && r["tabId"] == nil {
 		s.swallowed(pg.URL)
@@ -54,13 +54,13 @@ func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
 	s.bg = append(s.bg, bgTab{id: r["tabId"], url: next})
 	s.bgOpened++
 	if s.o.OnPage != nil {
-		s.o.OnPage() // die Seite lädt jetzt, gezählt wird beim Öffnen
+		s.o.OnPage() // the page loads now, it is counted when opened
 	}
 	s.trace("    im Hintergrund geöffnet: %s", shortURL(next))
 	return true
 }
 
-// switchBackground wechselt zum ältesten Hintergrund-Tab; der bisherige wird meist geschlossen.
+// switchBackground switches to the oldest background tab; the previous one is mostly closed.
 func (s *session) switchBackground() bool {
 	if len(s.bg) == 0 || s.srv == nil {
 		return false
@@ -87,7 +87,7 @@ func (s *session) switchBackground() bool {
 	return true
 }
 
-// reloadPage lädt die aktuelle Seite neu.
+// reloadPage reloads the current page.
 func (s *session) reloadPage() {
 	if s.srv == nil {
 		return
@@ -98,12 +98,12 @@ func (s *session) reloadPage() {
 	s.trace("    neu geladen")
 }
 
-// patience: wie lange die Persona auf das Laden einer angeklickten Seite wartet (ms).
+// patience: how long the persona waits for a clicked page to load (ms).
 func (s *session) patience() int {
 	return int((vorgaben.PatienceLo + time.Duration(s.rng.Int64N(int64(vorgaben.PatienceHi-vorgaben.PatienceLo)))).Milliseconds())
 }
 
-// inBackground: next ist schon in einem Hintergrund-Tab offen – nicht noch einmal anklicken.
+// inBackground: next is already open in a background tab – do not click it again.
 func (s *session) inBackground(next string) bool {
 	n := strings.SplitN(next, "#", 2)[0]
 	for _, b := range s.bg {
@@ -114,7 +114,7 @@ func (s *session) inBackground(next string) bool {
 	return false
 }
 
-// newTabRate: Wahrscheinlichkeit, den Link next von der Seite cur in einem neuen Tab zu öffnen.
+// newTabRate: probability of opening link next from page cur in a new tab.
 func (s *session) newTabRate(cur, next string) float64 {
 	if calibrate.Site(cur) != calibrate.Site(next) {
 		return s.o.Mix.NeuerTabFremd
@@ -122,20 +122,20 @@ func (s *session) newTabRate(cur, next string) float64 {
 	return s.o.Mix.NeuerTabGleich
 }
 
-// openNewTab öffnet target in einem neuen Tab und wechselt sofort dorthin, wie ein Klick auf
-// einen Link, der sich in einem neuen Tab öffnet. link=true: der Link steht auf der Seite und
-// wird angeklickt; sonst (Einstieg, Suche) legt die Erweiterung einen unsichtbaren Link an. Der
-// alte Tab bleibt manchmal offen (als Hintergrund-Tab), sonst wird er geschlossen. Filter und
-// Rate-Limit hat der Aufrufer geprüft. loaded: Das Ziel wurde aufgerufen, auch wenn der Wechsel
-// scheiterte (ok = false) – dann nicht gleich noch einmal aufrufen (F-X4).
+// openNewTab opens target in a new tab and switches there at once, like a click on a link that
+// opens in a new tab. link=true: the link is on the page and gets clicked; otherwise (entry,
+// search) the extension creates an invisible link. The old tab sometimes stays open (as
+// background tab), otherwise it is closed. The caller has checked filter and rate limit.
+// loaded: the target was visited even if the switch failed (ok = false) – then do not visit it
+// again right away (F-X4).
 func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	if s.srv == nil || !s.started {
 		return false, false
 	}
 	r, err := s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": !link || s.swallows(s.cur)}, 20*time.Second)
 	if err == nil && r["tabId"] == nil && link && !s.swallows(s.cur) {
-		// Die Seite hat den Klick verschluckt (Spiele, Web-Apps): mit einem unsichtbaren Link, den
-		// sie nicht sieht, noch einmal – der Opener bleibt.
+		// The page swallowed the click (games, web apps): once more with an invisible link it does not
+		// see – the opener stays.
 		s.swallowed(s.cur)
 		r, err = s.srv.Call("clickNew", map[string]any{"tabId": s.tab, "href": target, "create": true}, 20*time.Second)
 	}
@@ -152,7 +152,7 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	}
 	old := s.tab
 	s.tab = id
-	// follow erhöht die Tiefe erst danach; Einstieg und Suche setzen beide Werte auf 0.
+	// follow only increases the depth afterwards; entry and search set both values to 0.
 	s.tabRoot = s.depth + 1
 	if len(s.bg) < vorgaben.MaxBgTabs && s.rng.Float64() < vorgaben.BgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
@@ -163,11 +163,11 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	return true, true
 }
 
-// swallows: Auf dieser Website gingen in der Sitzung schon Klicks ins Leere.
+// swallows: on this site clicks already went nowhere in this session.
 func (s *session) swallows(page string) bool { return s.swallow[calibrate.Site(page)] }
 
-// swallowed merkt sich, dass die Website von page Klicks auf Links verschluckt. Jeder weitere Klick
-// kostete dort bis zu 10 s (Test 12.12.2026: drei Klicks auf einer Spielewebsite).
+// swallowed remembers that page's site swallows clicks on links. Every further click cost up
+// to 10 s there (test 12.12.2026: three clicks on a game site).
 func (s *session) swallowed(page string) {
 	if s.swallow == nil {
 		s.swallow = map[string]bool{}
@@ -178,6 +178,6 @@ func (s *session) swallowed(page string) {
 	}
 }
 
-// canBack: Im aktuellen Tab gibt es eine Seite, zu der „zurück“ führt. Ein frischer Tab hat keine –
-// dort blieb die Persona auf derselben Seite, die dann doppelt zählte (12.12.2026).
+// canBack: in the current tab there is a page "back" leads to. A fresh tab has none – there the
+// persona stayed on the same page, which then counted twice (12.12.2026).
 func (s *session) canBack() bool { return s.depth > s.tabRoot }

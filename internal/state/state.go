@@ -1,4 +1,4 @@
-// Package state verwaltet den Ein/Aus-Zustand (Kill-Switch) und die Ablageorte von sias.
+// Package state manages the on/off state (kill switch) and sias's storage locations.
 package state
 
 import (
@@ -11,29 +11,29 @@ import (
 	"time"
 )
 
-// State ist der persistente Betriebszustand.
+// State is the persistent operating state.
 type State struct {
 	Enabled     bool      `json:"enabled"`
 	PausedUntil time.Time `json:"paused_until,omitempty"`
 	Mode        string    `json:"mode"` // parallel | autonom | gemischt
-	// Zeitgesteuerter Modus (F-S1): bis TempModeUntil gilt TempMode statt Mode.
+	// Timed mode (F-S1): until TempModeUntil, TempMode applies instead of Mode.
 	TempMode      string    `json:"temp_mode,omitempty"`
 	TempModeUntil time.Time `json:"temp_mode_until,omitempty"`
-	Persona       string    `json:"persona,omitempty"` // aktive Persona; leer = Vorgabe des Dienstes
-	// Weights: Mischung mehrerer Personas (F-P2), Wahl pro Sitzung; leer = nur Persona.
+	Persona       string    `json:"persona,omitempty"` // active persona; empty = the service's default
+	// Weights: mix of several personas (F-P2), choice per session; empty = Persona only.
 	Weights map[string]float64 `json:"weights,omitempty"`
-	// Bandbreitenbudget in MB (0 = Standard 10 GB/Tag, 200 GB/Monat, Pflichtenheft 7.1).
+	// bandwidth budget in MB (0 = default 10 GB/day, 200 GB/month, spec 7.1).
 	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
-	// Entdeckung: neue Domains entdecken und nach Prüfung besuchen (F-D1–F-D7). Standard aus.
+	// Entdeckung: discover new domains and visit them after checking (F-D1–F-D7). Off by default.
 	Entdeckung bool `json:"entdeckung,omitempty"`
-	// EchtesProfil: Ordner deines eigenen Brave-Profils (Kalibrierung, Vorlage der Einstellungen,
-	// Vergleich); leer = "Default".
+	// EchtesProfil: folder of your own Brave profile (calibration, template for the settings,
+	// comparison); empty = "Default".
 	EchtesProfil string    `json:"echtes_profil,omitempty"`
 	ChangedAt    time.Time `json:"changed_at"`
 }
 
-// Dir liefert das Zustandsverzeichnis ($XDG_STATE_HOME/<Name()> bzw. ~/.local/state/<Name()>).
+// Dir returns the state directory ($XDG_STATE_HOME/<Name()> or ~/.local/state/<Name()>).
 func Dir() (string, error) {
 	base, err := StateBase()
 	if err != nil {
@@ -54,7 +54,7 @@ func file() (string, error) {
 	return filepath.Join(d, "state.json"), nil
 }
 
-// Load liest den Zustand. Fehlt die Datei, gilt sias als AUS (sicherer Standard).
+// Load reads the state. If the file is missing, sias counts as OFF (safe default).
 func Load() (State, error) {
 	f, err := file()
 	if err != nil {
@@ -77,7 +77,7 @@ func Load() (State, error) {
 	return s, nil
 }
 
-// Save schreibt den Zustand atomar.
+// Save writes the state atomically.
 func Save(s State) error {
 	f, err := file()
 	if err != nil {
@@ -95,12 +95,12 @@ func Save(s State) error {
 	return os.Rename(tmp, f)
 }
 
-// Active meldet, ob sias gerade Traffic erzeugen darf.
+// Active reports whether sias may generate traffic right now.
 func (s State) Active(now time.Time) bool {
 	return s.Enabled && !now.Before(s.PausedUntil)
 }
 
-// Describe liefert eine eindeutige Statuszeile: an / pausiert / aus.
+// Describe returns an unambiguous status line: on / paused / off.
 func (s State) Describe(now time.Time) string {
 	switch {
 	case !s.Enabled:
@@ -114,7 +114,7 @@ func (s State) Describe(now time.Time) string {
 	}
 }
 
-// ModeAt liefert den Modus, der zum Zeitpunkt now gilt (zeitgesteuert oder dauerhaft).
+// ModeAt returns the mode that applies at time now (timed or permanent).
 func (s State) ModeAt(now time.Time) string {
 	if s.TempMode != "" && now.Before(s.TempModeUntil) {
 		return s.TempMode
@@ -122,7 +122,7 @@ func (s State) ModeAt(now time.Time) string {
 	return s.Mode
 }
 
-// RuntimeDir liefert $XDG_RUNTIME_DIR/<Name()> (flüchtig, nur im RAM).
+// RuntimeDir returns $XDG_RUNTIME_DIR/<Name()> (volatile, RAM only).
 func RuntimeDir() (string, error) {
 	rt := os.Getenv("XDG_RUNTIME_DIR")
 	if rt == "" {
@@ -132,8 +132,8 @@ func RuntimeDir() (string, error) {
 	return d, os.MkdirAll(d, 0o700)
 }
 
-// LockSession sorgt dafür, dass immer nur eine Sitzung läuft (ein Rausch-Profil, ein
-// Bridge-Socket). Rückgabe: Freigabe-Funktion. Ist die Sperre belegt, kommt sofort ein Fehler.
+// LockSession makes sure that only one session runs at a time (one noise profile, one bridge
+// socket). Returns a release function. If the lock is taken, an error comes at once.
 func LockSession() (func(), error) {
 	d, err := RuntimeDir()
 	if err != nil {

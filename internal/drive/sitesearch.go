@@ -10,13 +10,13 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Suche innerhalb von Seiten (F-N8, F-D1): Auf YouTube, Wikipedia, Fandom, Reddit, in Foren und
-// Bibliotheken sucht die Persona mit ihren Suchbegriffen im Suchfeld der Seite. Getippt wird
-// nur in ein reines GET-Suchformular desselben Hosts (die Erweiterung prüft das). Findet sich
-// kein Feld, nutzt sias für bekannte Seiten deren Such-Adresse – wie nach dem Absenden.
-// Anteile: vorgaben.SiteSearch*.
+// Search within pages (F-N8, F-D1): on YouTube, Wikipedia, Fandom, Reddit, in forums and
+// libraries the persona searches with its search terms in the page's search field. Typing only
+// happens in a plain GET search form of the same host (the extension checks that). If there is
+// no field, sias uses the search address of known sites – as after submitting.
+// Shares: vorgaben.SiteSearch*.
 
-// siteSearchURL: Ergebnisseite der Suche nach q auf der Seite u, für bekannte Seiten; sonst "".
+// siteSearchURL: results page of the search for q on site u, for known sites; otherwise "".
 func siteSearchURL(u *url.URL, q string) string {
 	h := strings.ToLower(u.Hostname())
 	e := url.QueryEscape(q)
@@ -36,21 +36,21 @@ func siteSearchURL(u *url.URL, q string) string {
 	return ""
 }
 
-// searchFirst: Startseiten, auf denen Menschen fast immer zuerst suchen (ohne Verlauf zeigt
-// YouTube keine Empfehlungen).
+// searchFirst: start pages on which people almost always search first (without history
+// YouTube shows no recommendations).
 func searchFirst(u *url.URL) bool {
 	h := strings.ToLower(u.Hostname())
 	return (h == "www.youtube.com" || h == "youtube.com") && strings.Trim(u.Path, "/") == ""
 }
 
-// siteSearch sucht auf der aktuellen Seite. false: keine Suche möglich (Suchmaschine, kein
-// Suchbegriff, kein Suchfeld und keine bekannte Such-Adresse).
+// siteSearch searches on the current page. false: no search possible (search engine, no
+// search term, no search field and no known search address).
 func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	u, err := url.Parse(pg.URL)
 	if err != nil || s.f.IsSearchHost(u.Hostname()) {
 		return false
 	}
-	// Der Begriff passt zur Seite: aus dem Bereich, zu dem sie gehört (sonst Sitzungsthema).
+	// The term fits the page: from the area it belongs to (otherwise the session topic).
 	s.qFixed = s.areaOfPage(pg.URL)
 	if s.qFixed < 0 {
 		s.qFixed = s.topic
@@ -61,7 +61,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 		return false
 	}
 	direct := siteSearchURL(u, q)
-	// Auch die getippte Suche ist ein Aufruf des Hosts: Rate-Limit (F-X4).
+	// The typed search is a visit to the host too: rate limit (F-X4).
 	if err := s.f.Take(pg.URL, time.Now()); err != nil {
 		return false
 	}
@@ -71,7 +71,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 		s.arrived = time.Now()
 		if err == nil && tr["found"] == true {
 			if tr["submitted"] == true {
-				s.f.Note(pg.URL, s.arrived) // abgeschickt wird erst nach dem Tippen
+				s.f.Note(pg.URL, s.arrived) // submitted only after typing
 			}
 			if tr["submitted"] == true && !s.stayed(ctx, pg.URL) {
 				s.siteSearches++
@@ -79,8 +79,8 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 				s.trace("    Seitensuche getippt: %q auf %s", q, u.Hostname())
 				return true
 			}
-			// Feld ohne Formular (Suche per Skript) oder abgeschickt ohne Seitenwechsel (check24.de
-			// öffnet eine Ebene, 07.12.2026): Ergebnisseite direkt, falls bekannt.
+			// Field without a form (search by script) or submitted without a page change (check24.de
+			// opens a layer, 07.12.2026): results page directly, if known.
 			if direct != "" && s.f.CheckURL(direct) == nil {
 				s.arrived = time.Now()
 				_, _ = s.srv.Call("navigate", map[string]any{"tabId": s.tab, "url": direct}, 45*time.Second)
@@ -103,12 +103,12 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	return false
 }
 
-// Parameter, die nur eine Variante derselben Seite erzeugen (Übersetzung, Sortierung, Sprache,
-// Herkunft) – nicht die Seite selbst wie v= bei YouTube oder page= beim Blättern.
+// Parameters that only create a variant of the same page (translation, sorting, language,
+// origin) – not the page itself like v= on YouTube or page= when paging.
 var variantKeys = map[string]bool{"tl": true, "sort": true, "hl": true, "lang": true, "ref": true, "ref_source": true, "t": true, "share_id": true}
 
-// variantOf: a ist dieselbe Seite wie b, nur mit anderen Varianten-Parametern (z. B. Reddit
-// ?tl=it, die maschinelle Übersetzung eines Threads).
+// variantOf: a is the same page as b, only with other variant parameters (e.g. Reddit
+// ?tl=it, the machine translation of a thread).
 func variantOf(a, b string) bool {
 	ua, err1 := url.Parse(a)
 	ub, err2 := url.Parse(b)
@@ -127,9 +127,9 @@ func variantOf(a, b string) bool {
 	return core(ua) == core(ub)
 }
 
-// navWeight dämpft Links, denen Menschen selten folgen: Startseite der Website (Logo, „Home“)
-// und „nach oben“ (ein übergeordneter Pfad der aktuellen Seite, z. B. zurück zum Subreddit).
-// Videos auf YouTube werden bevorzugt.
+// navWeight damps links people rarely follow: the site's start page (logo, "Home") and "up"
+// (a parent path of the current page, e.g. back to the subreddit).
+// Videos on YouTube are preferred.
 func navWeight(href, cur string) float64 {
 	u, err1 := url.Parse(href)
 	c, err2 := url.Parse(cur)
@@ -151,8 +151,8 @@ func navWeight(href, cur string) float64 {
 	return 1
 }
 
-// consent beantwortet einen Cookie-Banner auf dem Host von page einmal je Sitzung, wie die
-// Persona es tut (cookies = ablehnen | akzeptieren). true: geklickt, Seite hat sich geändert.
+// consent answers a cookie banner on the host of page once per session, as the persona does
+// (cookies = ablehnen | akzeptieren). true: clicked, the page has changed.
 func (s *session) consent(page string) bool {
 	u, err := url.Parse(page)
 	if err != nil {
@@ -182,9 +182,9 @@ func (s *session) consent(page string) bool {
 	return true
 }
 
-// stayed: Nach dem Abschicken steht der Tab noch auf before – die Suche hat nichts geladen.
+// stayed: after submitting, the tab is still on before – the search loaded nothing.
 func (s *session) stayed(ctx context.Context, before string) bool {
-	// Bis zu dreimal nachsehen: Manche Seiten (Wikipedia) laden nach dem Abschicken langsam.
+	// Look up to three times: some sites (Wikipedia) load slowly after submitting.
 	for i := 0; i < 3; i++ {
 		if sleep(ctx, 1500*time.Millisecond, s.checkStop) != nil {
 			return false

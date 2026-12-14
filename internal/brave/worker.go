@@ -9,10 +9,10 @@ import (
 
 var buildRe = regexp.MustCompile(`(?m)^const BUILD = (\d+);`)
 
-// LoadedWorker liest aus dem Skript-Speicher eines Profils, welches Skript der Erweiterung Brave
-// dort zuletzt geladen hat (nur lesend). Die Dateien auf der Platte sagen das nicht: Brave behält
-// das alte Skript, bis die Erweiterung neu geladen wird. build: Nummer im geladenen Skript, leer
-// = nichts gefunden; same: Skript gleicht script.
+// LoadedWorker reads from a profile's script cache which extension script Brave last loaded
+// there (read-only). The files on disk do not tell: Brave keeps the old script until the
+// extension is reloaded. build: number in the loaded script, empty = nothing found; same: script
+// equals script.
 func LoadedWorker(dataDir, dir string, script []byte) (build string, same bool) {
 	files, _ := filepath.Glob(filepath.Join(dataDir, dir, "Service Worker", "ScriptCache", "*_0"))
 	var newest int64

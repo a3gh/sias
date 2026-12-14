@@ -1,6 +1,6 @@
-// Package budget zählt das Datenvolumen des Rauschens je Tag und Monat (Pflichtenheft 7.1).
-// v1 schätzt: Seiten × PageBytes. Mit reinen Textseiten liegt das weit unter den Grenzen; echte
-// Messung lohnt erst mit Video (P2). Gespeichert werden nur Zahlen.
+// Package budget counts the noise's data volume per day and month (spec 7.1).
+// v1 estimates: pages × PageBytes. With plain text pages that stays far below the limits; real
+// measuring only pays off with video (P2). Only numbers are stored.
 package budget
 
 import (
@@ -14,28 +14,28 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// PageBytes: angenommenes Volumen je Seitenaufruf (bewusst großzügig).
+// PageBytes: assumed volume per page visit (deliberately generous).
 const PageBytes = 3 << 20
 
-// Standardgrenzen (Vorschlag aus 7.1).
+// Default limits (proposal from 7.1).
 const (
 	DefaultDayMB   = vorgaben.DefaultDayMB
 	DefaultMonthMB = vorgaben.DefaultMonthMB
 )
 
-// Usage ist der Zählerstand.
+// Usage is the counter state.
 type Usage struct {
-	Day        string `json:"day"` // 2006-01-02, Ortszeit
+	Day        string `json:"day"` // 2006-01-02, local time
 	DayBytes   int64  `json:"day_bytes"`
 	Month      string `json:"month"` // 2006-01
 	MonthBytes int64  `json:"month_bytes"`
-	// Captchas des Rauschens (Abnahme 10.7: nicht häufiger als bei dir).
+	// captchas of the noise (acceptance 10.7: not more often than for you).
 	DayCaptchas   int `json:"day_captchas,omitempty"`
 	MonthCaptchas int `json:"month_captchas,omitempty"`
-	MonthPages    int `json:"month_pages,omitempty"` // Seitenaufrufe (Captcha-Rate)
+	MonthPages    int `json:"month_pages,omitempty"` // page visits (captcha rate)
 }
 
-// roll setzt die Zähler an Tages-/Monatsgrenzen zurück.
+// roll resets the counters at day/month boundaries.
 func (u *Usage) roll(now time.Time) {
 	if d := now.Format("2006-01-02"); u.Day != d {
 		u.Day, u.DayBytes, u.DayCaptchas = d, 0, 0
@@ -45,14 +45,14 @@ func (u *Usage) roll(now time.Time) {
 	}
 }
 
-// Add zählt n Bytes.
+// Add counts n bytes.
 func (u *Usage) Add(n int64, now time.Time) {
 	u.roll(now)
 	u.DayBytes += n
 	u.MonthBytes += n
 }
 
-// Exceeded: Grund, falls eine Grenze erreicht ist (MB; 0 = Standard).
+// Exceeded: reason if a limit is reached (MB; 0 = default).
 func (u Usage) Exceeded(now time.Time, dayMB, monthMB int64) string {
 	u.roll(now)
 	if dayMB <= 0 {
@@ -70,7 +70,7 @@ func (u Usage) Exceeded(now time.Time, dayMB, monthMB int64) string {
 	return ""
 }
 
-// Today: Verbrauch heute und in diesem Monat (MB).
+// Today: usage today and this month (MB).
 func (u Usage) Today(now time.Time) (dayMB, monthMB int64) {
 	u.roll(now)
 	return u.DayBytes >> 20, u.MonthBytes >> 20
@@ -78,7 +78,7 @@ func (u Usage) Today(now time.Time) (dayMB, monthMB int64) {
 
 func path(dir string) string { return filepath.Join(dir, "usage.json") }
 
-// Load liest den Zählerstand aus dir (fehlt die Datei: leer).
+// Load reads the counter state from dir (file missing: empty).
 func Load(dir string) (Usage, error) {
 	var u Usage
 	b, err := os.ReadFile(path(dir))
@@ -91,7 +91,7 @@ func Load(dir string) (Usage, error) {
 	return u, json.Unmarshal(b, &u)
 }
 
-// Save schreibt den Zählerstand atomar.
+// Save writes the counter state atomically.
 func Save(dir string, u Usage) error {
 	b, err := json.Marshal(u)
 	if err != nil {
@@ -104,13 +104,13 @@ func Save(dir string, u Usage) error {
 	return os.Rename(tmp, path(dir))
 }
 
-// Geschätzte Videorate je Qualität (Pflichtenheft 7.1: 480p ≈ 0,7–1 GB/h).
+// Estimated video rate per quality (spec 7.1: 480p ≈ 0.7–1 GB/h).
 const (
-	Video360 = 160 << 10 // Bytes/s, ≈ 0,55 GB/h
-	Video480 = 260 << 10 // Bytes/s, ≈ 0,9 GB/h
+	Video360 = 160 << 10 // bytes/s, ≈ 0.55 GB/h
+	Video480 = 260 << 10 // bytes/s, ≈ 0.9 GB/h
 )
 
-// AddBytes zählt n Bytes zum gespeicherten Stand dazu.
+// AddBytes adds n bytes to the stored state.
 func AddBytes(dir string, n int64, now time.Time) error {
 	u, err := Load(dir)
 	if err != nil {
@@ -120,7 +120,7 @@ func AddBytes(dir string, n int64, now time.Time) error {
 	return Save(dir, u)
 }
 
-// AddPages zählt Seitenaufrufe zum gespeicherten Stand dazu.
+// AddPages adds page visits to the stored state.
 func AddPages(dir string, pages int, now time.Time) error {
 	u, err := Load(dir)
 	if err != nil {
@@ -131,7 +131,7 @@ func AddPages(dir string, pages int, now time.Time) error {
 	return Save(dir, u)
 }
 
-// AddCaptcha zählt ein Captcha zum gespeicherten Stand dazu.
+// AddCaptcha adds one captcha to the stored state.
 func AddCaptcha(dir string, now time.Time) error {
 	u, err := Load(dir)
 	if err != nil {
@@ -143,13 +143,13 @@ func AddCaptcha(dir string, now time.Time) error {
 	return Save(dir, u)
 }
 
-// Captchas: Zahl der Captchas heute und in diesem Monat.
+// Captchas: number of captchas today and this month.
 func (u Usage) Captchas(now time.Time) (day, month int) {
 	u.roll(now)
 	return u.DayCaptchas, u.MonthCaptchas
 }
 
-// MonthRate: Seitenaufrufe und Captchas in diesem Monat.
+// MonthRate: page visits and captchas this month.
 func (u Usage) MonthRate(now time.Time) (pages, captchas int) {
 	u.roll(now)
 	return u.MonthPages, u.MonthCaptchas

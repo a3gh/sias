@@ -35,7 +35,7 @@ func TestNameIn(t *testing.T) {
 	}
 }
 
-// Abnahme 4: sias kill muss den Daemon auch unter dem neuen Namen finden.
+// Acceptance 4: sias kill must find the daemon under the new name too.
 func TestIsDaemonBothNames(t *testing.T) {
 	for cl, want := range map[string]bool{
 		"/home/u/Projects/sias/bin/sias\x00run\x00":                                     true,

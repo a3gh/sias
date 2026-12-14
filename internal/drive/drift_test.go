@@ -20,7 +20,7 @@ func TestDriftSmoothAndSlow(t *testing.T) {
 			if b.Art == "abschweifung" && r != 1 {
 				t.Errorf("Abschweifung driftet: %v", r)
 			}
-			// von Tag zu Tag höchstens wenige Prozent
+			// from day to day at most a few percent
 			if c := w[i] / prev[i]; c < 0.9 || c > 1.1 {
 				t.Errorf("Tag %d, %s: Sprung %.2f", d, b.Name, c)
 			}
@@ -30,7 +30,7 @@ func TestDriftSmoothAndSlow(t *testing.T) {
 	if lo > 0.85 || hi < 1.15 || lo < 0.65 || hi > 1.5 {
 		t.Errorf("Drift-Faktoren %.2f–%.2f", lo, hi)
 	}
-	// gleiche Zeit, gleiche Gewichte (kein Zustand)
+	// same time, same weights (no state)
 	a, b := areaWeights(p, t0), areaWeights(p, t0)
 	for i := range a {
 		if a[i] != b[i] {
@@ -39,8 +39,8 @@ func TestDriftSmoothAndSlow(t *testing.T) {
 	}
 }
 
-// Lieblingsseiten: Die häufigste Startseite eines Bereichs kommt deutlich öfter als bei
-// Gleichverteilung, und nach einigen Monaten ist es oft eine andere.
+// Favourite pages: the most frequent start page of an area comes clearly more often than with
+// a uniform distribution, and after a few months it is often a different one.
 func TestSeedFavorites(t *testing.T) {
 	p, f, _ := setup(t)
 	top := func(at time.Time) (string, float64) {

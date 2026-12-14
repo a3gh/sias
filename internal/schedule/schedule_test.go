@@ -9,7 +9,7 @@ import (
 	"sias/internal/calibrate"
 )
 
-// Profil: aktiv nur 9–12 und 18–23 Uhr, Wochenende doppelt so stark.
+// Profile: active only 9–12 and 18–23 h, weekend twice as strong.
 func testStats() calibrate.Stats {
 	st := calibrate.Stats{Besuche: 1000, Sitzungen: 100}
 	var sum float64
@@ -42,7 +42,7 @@ func TestSimulateFollowsProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	rng := rand.New(rand.NewPCG(1, 2))
-	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local) // Montag
+	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local) // Monday
 	to := from.AddDate(0, 0, 7*20)
 	ss := m.Simulate(rng, from, to, Autonom, func(time.Time) bool { return false })
 
@@ -53,7 +53,7 @@ func TestSimulateFollowsProfile(t *testing.T) {
 	var full, weekend, weekday int
 	for _, s := range ss {
 		h := s.Start.Hour()
-		// Mit Glättung um eine Stunde: Starts nur in 8–12 und 17–23 Uhr.
+		// With smoothing by one hour: starts only in 8–12 and 17–23 h.
 		if !((h >= 8 && h <= 12) || (h >= 17 && h <= 23)) {
 			t.Errorf("Start außerhalb des Profils: %s", s.Start.Format("Mon 15:04:05"))
 		}
@@ -72,7 +72,7 @@ func TestSimulateFollowsProfile(t *testing.T) {
 	if full > 0 {
 		t.Errorf("%d Starts auf voller Minute", full)
 	}
-	// Wochenende doppelt gewichtet: pro Tag deutlich mehr Sitzungen als werktags.
+	// Weekend weighted double: clearly more sessions per day than on weekdays.
 	if float64(weekend)/2 < 1.3*float64(weekday)/5 {
 		t.Errorf("Wochenendgewicht nicht sichtbar: Wochenende %d, Werktage %d", weekend, weekday)
 	}
@@ -82,7 +82,7 @@ func TestParallelOnlyWhenActive(t *testing.T) {
 	m, _ := FromStats(testStats())
 	rng := rand.New(rand.NewPCG(3, 4))
 	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local)
-	active := func(t time.Time) bool { return t.Hour() >= 20 } // nur ab 20 Uhr am Rechner
+	active := func(t time.Time) bool { return t.Hour() >= 20 } // only at the computer from 8 pm
 	ss := m.Simulate(rng, from, from.AddDate(0, 0, 28), Parallel, active)
 	if len(ss) == 0 {
 		t.Fatal("keine Sitzungen im Modus parallel")
@@ -104,7 +104,7 @@ func TestDurationQuantiles(t *testing.T) {
 			below27++
 		}
 	}
-	// Median der Verteilung liegt bei P50 (Untergrenze 3 min verschiebt nichts darüber).
+	// The median of the distribution is at P50 (the lower limit of 3 min shifts nothing above it).
 	if r := float64(below27) / float64(n); math.Abs(r-0.5) > 0.03 {
 		t.Errorf("Anteil < P50 = %.3f, erwartet 0.5", r)
 	}
@@ -116,14 +116,14 @@ func TestEmptyCalibration(t *testing.T) {
 	}
 }
 
-// Mit Laufzeit (13.12.2026): Rate je Betriebsstunde. Der Rechner läuft täglich 18–23 Uhr, du
-// startest dort 3 Sitzungen am Tag und surfst 60 % der Laufzeit. Im Modus parallel, aktiv nur in
-// diesen 60 %, plant sias trotzdem etwa 3 Sitzungen am Tag.
+// With uptime (13.12.2026): rate per operating hour. The computer runs daily 18–23 h, you start
+// 3 sessions a day there and browse 60 % of the uptime. In mode parallel, active only in these
+// 60 %, sias still plans about 3 sessions a day.
 func TestJeBetriebsstunde(t *testing.T) {
 	st := testStats()
 	for d := 0; d < 7; d++ {
 		for h := 18; h < 23; h++ {
-			st.Laufzeit[d][h] = 90 * 5.0 / 7 / 5 * 1 // 90 Tage, je Stunde gleich
+			st.Laufzeit[d][h] = 90 * 5.0 / 7 / 5 * 1 // 90 days, the same every hour
 			st.Starts[d][h] = 90 * 3.0 / 7 / 5
 		}
 	}
@@ -145,7 +145,7 @@ func TestJeBetriebsstunde(t *testing.T) {
 	rng := rand.New(rand.NewPCG(7, 8))
 	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local)
 	on := func(t time.Time) bool { return t.Hour() >= 18 && t.Hour() < 23 }
-	// aktiv in 60 % der Laufzeit: die ersten 36 min jeder Stunde
+	// active in 60 % of the uptime: the first 36 min of every hour
 	active := func(t time.Time) bool { return on(t) && t.Minute() < 36 }
 	days := 56
 	ss := m.Simulate(rng, from, from.AddDate(0, 0, days), Parallel, active)

@@ -1,31 +1,31 @@
-// Erweiterung im Rausch-Profil (Stufe S2). Sie führt ausschließlich Befehle des sias-Daemons aus,
-// den sie über Native Messaging erreicht. Ohne Daemon tut sie nichts.
+// Extension in the noise profile (stage S2). It exclusively runs commands of the sias daemon,
+// which it reaches via native messaging. Without a daemon it does nothing.
 //
-// Sicherheitsregel (Kill-Switch): Bricht die Verbindung zum Daemon ab, schließt die Erweiterung
-// sofort alle Fenster, die sie geöffnet hat, und erzeugt keinen weiteren Request.
+// Safety rule (kill switch): if the connection to the daemon breaks, the extension closes
+// all windows it opened at once and makes no further request.
 
 const HOST = "local.reading.helper";
-const BUILD = 39; // bei jeder Änderung erhöhen; sias lädt die Erweiterung bei Abweichung neu
+const BUILD = 40; // increase on every change; sias reloads the extension on a mismatch
 
 const PARK = chrome.runtime.getURL("park.html");
 
 let port = null;
-const owned = new Set(); // Fenster-IDs, die diese Erweiterung geöffnet hat
-const ownedTabs = new Map(); // Fenster-ID → Set der Tabs, die die Erweiterung darin angelegt hat (F-N4)
-const allowOf = new Map(); // Fenster-ID → Positivliste, gilt für jeden Tab des Fensters
-let creating = 0; // eigene Tabs, die gerade angelegt werden (vor onCreated, siehe Schutz 2)
+const owned = new Set(); // window IDs this extension opened
+const ownedTabs = new Map(); // window ID → set of the tabs the extension created in it (F-N4)
+const allowOf = new Map(); // window ID → allow list, applies to every tab of the window
+let creating = 0; // own tabs currently being created (before onCreated, see guard 2)
 const ownTab = (wid, tid) => { if (!ownedTabs.has(wid)) ownedTabs.set(wid, new Set()); ownedTabs.get(wid).add(tid); };
 const isOwnTab = (wid, tid) => ownedTabs.has(wid) && ownedTabs.get(wid).has(tid);
 
 const isPark = (u) => !!u && u.startsWith(PARK);
 
-// go navigiert tabId nach url wie ein Klick im Seitenkontext (location.assign). Über
-// chrome.tabs.update bekämen die Besuche in der History die Kennung „von einer Erweiterung“
-// (FROM_API) – 30 % aller Aufrufe des Rausch-Profils, im echten Profil 0 % (P3, 08.12.2026).
-// Park-Seiten navigieren selbst (park.js); Rückfall tabs.update, wo kein Skript läuft
-// (Fehlerseiten, PDF-Betrachter, about:blank). Liefert, ob der Rückfall nötig war.
-// fresh (Einstieg, Suche): ohne Referrer. Sonst trüge Brave die vorige Seite als Herkunft ein, als
-// hätte sie einen Link dorthin, und der neuen Website ginge sie als Referrer zu (12.12.2026).
+// go navigates tabId to url like a click in the page context (location.assign). Via
+// chrome.tabs.update the visits would carry the mark "from an extension" in the history
+// (FROM_API) – 30 % of all visits of the noise profile, 0 % in the real profile (P3, 08.12.2026).
+// Park pages navigate by themselves (park.js); fallback tabs.update where no script runs
+// (error pages, PDF viewer, about:blank). Returns whether the fallback was needed.
+// fresh (entry, search): without referrer. Otherwise Brave would record the previous page as origin,
+// as if it had a link there, and it would reach the new site as referrer (12.12.2026).
 async function go(tabId, url, fresh = false) {
   const t = await chrome.tabs.get(tabId);
   const cur = t.pendingUrl || t.url || "";
@@ -44,7 +44,7 @@ async function go(tabId, url, fresh = false) {
 
 function pageGo(u, fresh) {
   if (!fresh || !document.body) { location.assign(u); return true; }
-  // Unsichtbarer Link; den Klick sieht die Seite nicht (bubbles: false, wie pageClickNew).
+  // Invisible link; the page does not see the click (bubbles: false, like pageClickNew).
   const a = document.createElement("a");
   a.href = u;
   a.rel = "noreferrer";
@@ -55,8 +55,8 @@ function pageGo(u, fresh) {
   return true;
 }
 
-// purgeParks entfernt die eigenen Seiten (park.html) aus der History: Jede Rauschsitzung wäre
-// daran eindeutig zu erkennen (52 Einträge im Rausch-Profil, P3).
+// purgeParks removes the own pages (park.html) from the history: every noise session would
+// be unambiguously recognisable by them (52 entries in the noise profile, P3).
 async function purgeParks() {
   if (!chrome.history) return 0;
   const origin = chrome.runtime.getURL("");
@@ -68,8 +68,8 @@ async function purgeParks() {
   for (const url of seen) await chrome.history.deleteUrl({ url });
   return seen.size;
 }
-// sias startet das Profil mit park.html?t=<Zeitstempel>. Ältere Park-Seiten stammen aus einer
-// wiederhergestellten Sitzung und gehören dem Nutzer.
+// sias starts the profile with park.html?t=<timestamp>. Older park pages come from a
+// restored session and belong to the user.
 function launchTime(u) {
   try {
     return Number(new URL(u).searchParams.get("t")) || 0;
@@ -98,9 +98,9 @@ function connect() {
   sendHello();
 }
 
-// Anmeldung beim Daemon. Mehrere Rausch-Profile haben dieselbe Erweiterung: sias nimmt nur die
-// an, in deren Profil die Park-Seite seiner Sitzung offen ist (parks), und erkennt sie nach einem
-// Neuladen an der Profil-Kennung (token, zufällig, bleibt im Profil gespeichert).
+// Sign-on with the daemon. Several noise profiles have the same extension: sias only accepts
+// the one in whose profile its session's park page is open (parks), and recognises it after a
+// reload by the profile token (token, random, stays stored in the profile).
 async function sendHello() {
   let token = "";
   try {
@@ -129,8 +129,8 @@ async function closeOwned() {
   await clearGuards();
 }
 
-// closeWindow schließt ein Rausch-Fenster samt Hintergrund-Tabs (F-N4). Erst die übrigen Tabs
-// einzeln, dann das Fenster; danach wird geprüft, ob es wirklich weg ist.
+// closeWindow closes a noise window including background tabs (F-N4). First the other tabs
+// one by one, then the window; afterwards it checks whether it is really gone.
 async function closeWindow(wid) {
   for (const t of [...(ownedTabs.get(wid) || [])]) await clearGuard(t);
   owned.delete(wid);
@@ -143,16 +143,16 @@ async function closeWindow(wid) {
   } catch (_) {}
   for (let i = 0; i < 3; i++) {
     try { await chrome.windows.remove(wid); } catch (_) {}
-    try { await chrome.windows.get(wid); } catch (_) { return true; } // weg
+    try { await chrome.windows.get(wid); } catch (_) { return true; } // gone
     await new Promise((r) => setTimeout(r, 300));
   }
   return false;
 }
 
-// Rausch-Fenster werden zusätzlich gespeichert (Fenster-ID → Tab-IDs): Startet der Service-Worker
-// neu oder wird die Erweiterung neu geladen, sind owned/ownedTabs leer – ohne Gedächtnis bliebe
-// das Fenster beim Abbruch stehen. Geschlossen wird ein gemerktes Fenster nur, wenn es nur noch
-// gemerkte Tabs enthält (Fenster-IDs beginnen nach einem Brave-Neustart von vorn).
+// Noise windows are also stored (window ID → tab IDs): if the service worker restarts
+// or the extension is reloaded, owned/ownedTabs are empty – without memory the window would
+// stay behind on an abort. A remembered window is only closed if it contains nothing but
+// remembered tabs (window IDs start over after a Brave restart).
 async function rememberOwned() {
   const list = [...ownedTabs.entries()].map(([wid, set]) => [wid, [...set]]);
   try { await chrome.storage.local.set({ ownedWins: list }); } catch (_) {}
@@ -163,7 +163,7 @@ async function closeRemembered() {
   try { list = (await chrome.storage.local.get("ownedWins")).ownedWins || []; } catch (_) {}
   for (const [wid, entry] of list) {
     if (owned.has(wid)) continue;
-    const tids = new Set(Array.isArray(entry) ? entry : [entry]); // Build ≤ 22: eine Tab-ID
+    const tids = new Set(Array.isArray(entry) ? entry : [entry]); // build ≤ 22: one tab ID
     try {
       const w = await chrome.windows.get(wid, { populate: true });
       const tabs = w.tabs || [];
@@ -178,12 +178,12 @@ async function closeRemembered() {
   return n;
 }
 
-// --- Positivliste (Safety-Filter, F-X5) ---
-// Für den Tab, den sias steuert, blockiert Brave jede Hauptseiten-Anfrage an Hosts außerhalb der
-// Positivliste – auch Weiterleitungen –, bevor sie gesendet wird. Die Regeln gelten nur für
-// diesen Tab (Session-Regeln mit tabIds), Tabs des Nutzers sind nie betroffen.
-// Regeln eines Tabs erkennt die Erweiterung an ihrer Bedingung (tabIds), nicht an der ID: Tab-IDs
-// können so groß sein, dass daraus abgeleitete Regel-IDs keine 32-Bit-Zahl mehr sind.
+// --- Allow list (safety filter, F-X5) ---
+// For the tab sias controls, Brave blocks every main frame request to hosts outside the
+// allow list – redirects included – before it is sent. The rules only apply to
+// this tab (session rules with tabIds); the user's tabs are never affected.
+// The extension recognises a tab's rules by their condition (tabIds), not by the ID: tab IDs
+// can be so large that rule IDs derived from them are no longer 32-bit numbers.
 async function guardIdsOf(tabId) {
   const rules = await chrome.declarativeNetRequest.getSessionRules();
   return {
@@ -214,13 +214,13 @@ async function clearGuards() {
   } catch (_) {}
 }
 
-// --- Neuer Tab wie Strg+Klick (P4) ---
-// Eine Erweiterung kann ohne Nutzergeste keinen Tab öffnen, der in der History wie ein Klick in
-// einen neuen Tab aussieht (Opener, Referrer): chrome.tabs.create/update tragen die Kennung „von
-// einer Erweiterung“, window.open und target=_blank blockiert der Popup-Blocker. Deshalb erlaubt
-// clickNew Popups für genau die aktuelle Seite für höchstens 3 s und klickt den Link mit
-// target=_blank. Solange gilt die Positivliste für das ganze Rausch-Profil, nicht nur für den
-// Tab – auch für Popups, die die Seite im selben Moment selbst öffnet.
+// --- New tab like Ctrl+click (P4) ---
+// Without a user gesture an extension cannot open a tab that looks like a click into a new tab
+// in the history (opener, referrer): chrome.tabs.create/update carry the mark "from an
+// extension", window.open and target=_blank are blocked by the popup blocker. So
+// clickNew allows popups for exactly the current page for at most 3 s and clicks the link with
+// target=_blank. Meanwhile the allow list applies to the whole noise profile, not only to the
+// tab – also to popups the page opens itself at the same moment.
 let expectNew = null;
 async function globalGuard(allow) {
   const rules = await chrome.declarativeNetRequest.getSessionRules();
@@ -252,11 +252,11 @@ function pageClickNew(href, create) {
     if (!a) return false;
     a.scrollIntoView({ block: "center", behavior: "smooth" });
   }
-  // Strg+Klick wie ein Mensch, der einen Link im neuen Tab öffnet: Nur so leitet der Browser den
-  // Link selbst in einen neuen Tab um und trägt in der History den Opener ein. target=_blank
-  // oder window.open legt die Seite ein Popup an – ohne Opener (Test 11.12.2026).
-  // Den selbst angelegten Link (Einstieg, Suche) sieht die Seite nicht: Spiele und Single-Page-Apps
-  // fangen Klicks auf Dokumentebene ab (11.12.2026: diep.io, lichess.org).
+  // Ctrl+click like a human opening a link in a new tab: only then does the browser itself
+  // redirect the link into a new tab and record the opener in the history. target=_blank
+  // or window.open makes the page create a popup – without opener (test 11.12.2026).
+  // The page does not see the link created by us (entry, search): games and single-page apps
+  // catch clicks at document level (11.12.2026: diep.io, lichess.org).
   const ev = new MouseEvent("click", { bubbles: !create, cancelable: true, view: window, ctrlKey: true, button: 0 });
   setTimeout(() => { a.dispatchEvent(ev); if (create) a.remove(); }, create ? 50 : 400 + Math.random() * 600);
   return true;
@@ -271,8 +271,8 @@ async function clickNew(tabId, href, create) {
   const u = new URL(src.url);
   if (!/^https?:$/.test(u.protocol)) throw new Error("keine Webseite");
   const pattern = u.protocol + "//" + u.hostname + "/*";
-  // Normalisiert vergleichen: „https://host“ und „https://host/“ sind dieselbe Adresse
-  // (11.12.2026: der richtige Tab wurde als fremdes Popup geschlossen).
+  // Compare normalised: "https://host" and "https://host/" are the same address
+  // (11.12.2026: the right tab was closed as a foreign popup).
   const strip = (x) => { try { return new URL(x).href.split("#")[0]; } catch (_) { return (x || "").split("#")[0]; } };
   const ruleIds = await globalGuard(allow);
   let got = null;
@@ -309,10 +309,10 @@ async function clickNew(tabId, href, create) {
   return got ? got.id : null;
 }
 
-// Schutz 1: Alte Park-Fenster (versteckt durch die i3-Regel, z. B. von Brave wiederhergestellt).
-// Öffnet der Nutzer das Profil, werden sie durch ein normales, sichtbares Fenster ersetzt.
-// Startet gerade sias (es gibt eine frische Park-Seite), werden sie nur still geschlossen –
-// ein sichtbares Fenster würde dem Nutzer mitten in der Arbeit den Fokus nehmen.
+// Guard 1: old park windows (hidden by the i3 rule, e.g. restored by Brave).
+// If the user opens the profile, they are replaced by a normal, visible window.
+// If sias is just starting (there is a fresh park page), they are only closed silently –
+// a visible window would take the focus from the user in the middle of their work.
 async function fixStrayParks() {
   const ws = await chrome.windows.getAll({ populate: true });
   const urlsOf = (w) => (w.tabs || []).map((t) => t.pendingUrl || t.url || "");
@@ -327,23 +327,23 @@ async function fixStrayParks() {
   }
 }
 
-// Schutz 2: Öffnet sich in einem Rausch-Fenster ein Tab, den die Erweiterung nicht angelegt hat
-// (z. B. ein externer Link), gehört das Fenster ab sofort dem Nutzer: eigenen Tab schließen,
-// Fenster freigeben und sias melden, damit es das Fenster sichtbar macht.
+// Guard 2: if a tab the extension did not create opens in a noise window
+// (e.g. an external link), the window belongs to the user from now on: close our own tab,
+// release the window and report to sias so that it makes the window visible.
 chrome.tabs.onCreated.addListener(async (tab) => {
-  // sias startet (auch als Tab in offenem Fenster): verbinden bzw. neu anmelden, damit sias
-  // die Park-Seite diesem Profil zuordnen kann.
+  // sias is starting (also as a tab in an open window): connect or sign on again, so that sias
+  // can assign the park page to this profile.
   if (isPark(tab.pendingUrl || tab.url)) { if (port) sendHello(); else connect(); }
   const wid = tab.windowId;
-  // Erwarteter neuer Tab aus clickNew (Link mit target=_blank): übernehmen; andere Tabs, die die
-  // Seite im selben Moment öffnet (Werbe-Popups), sofort schließen.
+  // Expected new tab from clickNew (link with target=_blank): take it over; other tabs the
+  // page opens at the same moment (ad popups): close at once.
   if (expectNew && (tab.openerTabId === expectNew.src || wid === expectNew.wid)) {
     expectNew.onTab(tab);
     return;
   }
   if (!owned.has(wid) || isOwnTab(wid, tab.id)) return;
-  // Eigener Hintergrund-Tab, der gerade entsteht (onCreated kommt vor dem Ergebnis von
-  // chrome.tabs.create): nur leere Seiten, die Zieladresse setzt openBg erst nach der Regel.
+  // Own background tab being created (onCreated comes before the result of
+  // chrome.tabs.create): only empty pages; openBg only sets the target address after the rule.
   const u = tab.pendingUrl || tab.url || "";
   if (creating > 0 && (u === "" || u === "about:blank")) { creating--; ownTab(wid, tab.id); rememberOwned(); return; }
   const ours = [...(ownedTabs.get(wid) || [])];
@@ -358,8 +358,8 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   send({ event: "foreign", windowId: wid });
 });
 
-// Startfenster von sias (mit frischer Park-Seite entstanden) – gemerkt über Neustarts des
-// Service-Workers hinweg, weil Brave die Park-Seite später durch eine andere Seite ersetzen kann.
+// sias's start windows (created with a fresh park page) – remembered across restarts of the
+// service worker, because Brave may later replace the park page with another page.
 async function launchWindows() {
   const r = await chrome.storage.session.get("launch");
   return new Set(r.launch || []);
@@ -370,7 +370,7 @@ async function markLaunch(id, on) {
   await chrome.storage.session.set({ launch: [...set] });
 }
 
-// Aufwachen: beim Start des Profils und wenn ein Fenster geöffnet wird (sias öffnet das Profil).
+// Waking up: when the profile starts and when a window is opened (sias opens the profile).
 chrome.runtime.onStartup.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
 chrome.runtime.onInstalled.addListener(connect);
 chrome.windows.onCreated.addListener((w) => {
@@ -393,7 +393,7 @@ chrome.tabs.onRemoved.addListener((tid, info) => {
   const set = ownedTabs.get(info.windowId);
   if (set && set.delete(tid)) { clearGuard(tid); rememberOwned(); send({ event: "tabGone", tabId: tid, windowClosing: info.isWindowClosing }); }
 });
-// Brave tauscht den Inhalt eines Tabs manchmal aus (Vorladen) – dann ändert sich die Tab-ID.
+// Brave sometimes swaps a tab's content (preloading) – then the tab ID changes.
 chrome.tabs.onReplaced.addListener((added, removed) => {
   for (const [wid, set] of ownedTabs) {
     if (set.delete(removed)) { set.add(added); clearGuard(removed); const a = allowOf.get(wid); if (a) setGuard(added, a); rememberOwned(); }
@@ -420,8 +420,8 @@ function waitComplete(tabId, timeoutMs) {
   });
 }
 
-// waitStart: true, sobald der Tab zu laden beginnt oder eine andere Adresse als before zeigt
-// (bfcache lädt ohne „loading“); false nach timeoutMs.
+// waitStart: true as soon as the tab starts loading or shows an address other than before
+// (bfcache loads without "loading"); false after timeoutMs.
 function waitStart(tabId, before, timeoutMs) {
   return new Promise((resolve) => {
     const listener = (id, info, tab) => {
@@ -441,12 +441,12 @@ function waitStart(tabId, before, timeoutMs) {
   });
 }
 
-// --- Seitenfunktionen (laufen im Kontext der Seite) ---
+// --- Page functions (run in the page's context) ---
 
 function pageLinks() {
   const out = [];
   const seen = new Set();
-  // Links auch in offenen Shadow Roots (Web-Komponenten, z. B. archive.org).
+  // Links in open shadow roots too (web components, e.g. archive.org).
   const deepLinks = (root, acc = [], depth = 0) => {
     acc.push(...root.querySelectorAll("a[href]"));
     if (depth < 8) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) deepLinks(e.shadowRoot, acc, depth + 1);
@@ -459,18 +459,18 @@ function pageLinks() {
     const st = getComputedStyle(a);
     if (r.width < 2 || r.height < 2 || st.visibility === "hidden" || st.display === "none") continue;
     seen.add(href);
-    // Fußzeile und Menüs: Dort klickt beim Stöbern kaum jemand.
+    // Footer and menus: hardly anyone clicks there while browsing.
     const ort = a.closest('footer, [role="contentinfo"], #footer, .footer, #navFooter') ? "fuss"
       : a.closest('nav, header, [role="navigation"], [role="banner"]') && !a.closest("article, main") ? "nav" : "";
     out.push({ href, text: (a.innerText || a.title || "").trim().slice(0, 120), rel: a.rel || "", ort });
     if (out.length >= 400) break;
   }
   const h1 = document.querySelector("h1");
-  // <link rel="next"> im Kopf: nur Hinweis, welcher sichtbare Link „nächste Seite“ ist.
+  // <link rel="next"> in the head: only a hint which visible link is "next page".
   const nextHead = document.querySelector('link[rel~="next" i][href]');
   const rating = document.querySelector('meta[name="rating" i]');
-  // Spielfläche (F-N7): großes sichtbares Canvas oder großes iframe, das kein Video-Player und
-  // keine Werbung ist.
+  // Play area (F-N7): large visible canvas or large iframe that is neither a video player nor
+  // an ad.
   const big = (el, w, h) => {
     const r = el.getBoundingClientRect();
     return r.width >= w && r.height >= h && r.bottom > 0 && r.top < innerHeight;
@@ -478,20 +478,20 @@ function pageLinks() {
   const noGame = /youtube|youtu\.be|vimeo|dailymotion|twitch|doubleclick|googlesyndication|adservice|amazon-adsystem|disqus|recaptcha|turnstile|captcha|consent|privacy|cmp|sourcepoint|didomi|usercentrics|onetrust|cookiebot|trustarc|quantcast|contentpass/i;
   const game = [...document.querySelectorAll("canvas")].some((c) => big(c, 400, 300)) ||
     [...document.querySelectorAll("iframe")].some((f) => big(f, 480, 320) && /^https?:/.test(f.src || "") && !noGame.test(f.src));
-  // Captcha im iframe über der Seite (DataDome, hCaptcha, Cloudflare, reCAPTCHA, Arkose, PerimeterX).
+  // Captcha in an iframe above the page (DataDome, hCaptcha, Cloudflare, reCAPTCHA, Arkose, PerimeterX).
   const challengeRe = /captcha-delivery\.com|captcha|challenges\.cloudflare\.com|hcaptcha|arkoselabs|funcaptcha|perimeterx|px-cloud|px-cdn/i;
   const challenge = [...document.querySelectorAll("iframe")].some((f) => big(f, 300, 200) && challengeRe.test(f.src || ""));
-  // Sperrseite (Bot-/IP-Sperre, 7.4): kurzer Seitentext mit typischer Meldung.
+  // Block page (bot/IP block, 7.4): short page text with a typical message.
   let blockpage = "";
   const body = document.body ? document.body.innerText : "";
   if (body.length < 4000) {
     const m = body.match(/blocked by network security|you(?:'|’)ve been blocked|you have been blocked|sorry, you have been blocked|access denied|request (?:has been )?blocked|error 1020|not authorized to view this page|zugriff verweigert|ihre anfrage wurde blockiert/i);
     if (m) blockpage = m[0];
-    // Fehlerseite ohne jeden Link, die nur im Titel als solche erkennbar ist (eBay, 12.12.2026).
+    // Error page without any link, recognisable as such only by its title (eBay, 12.12.2026).
     else if (out.length === 0 && /^(error page|error \d{3}|fehlerseite|pardon our interruption)\b/i.test(document.title.trim())) blockpage = document.title.trim().slice(0, 60);
   }
-  // Bot-Prüfung über dem Inhalt (YouTube-Videoseite ohne Anmeldung, 07.12.2026): steht ganz oben,
-  // die Seite darunter ist lang.
+  // Bot check above the content (YouTube video page without login, 07.12.2026): at the very top,
+  // the page below is long.
   const bot = body.slice(0, 600).match(/confirm you(?:'|’)re not a bot|bestätigen, dass du kein bot bist|verify you(?:'|’)re not a bot/i);
   if (bot) blockpage = bot[0];
   return {
@@ -499,22 +499,22 @@ function pageLinks() {
     url: location.href, title: document.title, h1: h1 ? h1.innerText.trim().slice(0, 200) : "",
     rating: rating ? rating.content : "", links: out, next: nextHead ? nextHead.href : "", lang: document.documentElement.lang || "",
     visibility: document.visibilityState, focus: document.hasFocus(), game,
-    doc: performance.timeOrigin, // gleiches Dokument = nur neue Ansicht (Web-App), nicht neu geladen
+    doc: performance.timeOrigin, // same document = only a new view (web app), not reloaded
   };
 }
 
-// Tippt eine Suchanfrage nach Plan (Go: internal/typing) ins Suchfeld. Jedes Zeichen löst
-// keydown/input/keyup aus, damit die Suchmaschine Vorschläge abruft. Absenden nur über ein
-// GET-Formular desselben Hosts (Suchformular); sonst übernimmt sias die Navigation.
-// site: Suchfeld einer gewöhnlichen Seite (YouTube, Wikipedia, Foren, Bibliotheken). Dann nur
-// ein reines Suchformular: GET, derselbe Host, höchstens 5 Felder, kein Passwort-, E-Mail- oder
-// Datei-Feld – alles andere wird nicht angefasst (F-N9).
+// Types a search query into the search field according to plan (Go: internal/typing). Every
+// character triggers keydown/input/keyup so that the search engine fetches suggestions. Submit
+// only via a GET form of the same host (search form); otherwise sias takes over navigation.
+// site: search field of an ordinary site (YouTube, Wikipedia, forums, libraries). Then only
+// a plain search form: GET, same host, at most 5 fields, no password, e-mail or
+// file field – anything else is not touched (F-N9).
 async function pageType(keys, submit, site) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let sel = 'textarea[name="q"], input[name="q"], input[type="search"], input[name="query"]';
   if (site) sel += ', input[name="search_query"], input[name="search"], input[name="s"], input[name="keywords"]';
   const searchForm = (f) => {
-    if (!f) return true; // Feld ohne Formular: Suche per Skript der Seite
+    if (!f) return true; // field without a form: search by the page's script
     if (f.querySelector('input[type="password"], input[type="email"], input[type="file"]')) return false;
     return [...f.elements].filter((e) => e.name).length <= 5;
   };
@@ -533,7 +533,7 @@ async function pageType(keys, submit, site) {
     setValue.call(el, "");
     el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
   }
-  performance.clearResourceTimings(); // Puffer fasst nur 250 Einträge
+  performance.clearResourceTimings(); // the buffer only holds 250 entries
   for (const k of keys) {
     await sleep(k.d);
     const bs = k.k === "\b";
@@ -562,9 +562,9 @@ async function pageType(keys, submit, site) {
   return { found: true, value: el.value, suggest, submitted };
 }
 
-// Cookie-Banner (Pflichtenheft 7.4, F-N9): Knopf mit genau passender Beschriftung klicken –
-// „Alle ablehnen“ bzw. „Alle akzeptieren“ je nach Persona. Nur Knöpfe, deren ganzer Text einer
-// der Formulierungen entspricht; sonst nichts. Läuft in allen Frames (Banner oft im iframe).
+// Cookie banner (spec 7.4, F-N9): click the button with an exactly matching label –
+// "reject all" or "accept all" depending on the persona. Only buttons whose whole text matches
+// one of the phrasings; otherwise nothing. Runs in all frames (banners are often in an iframe).
 function pageConsent(mode) {
   const reject = ["reject all", "alle ablehnen", "ablehnen", "reject", "decline", "decline all",
     "nur notwendige", "nur notwendige cookies", "only necessary", "necessary only", "use necessary cookies only",
@@ -575,7 +575,7 @@ function pageConsent(mode) {
     "alle zulassen", "alle annehmen", "alle cookies akzeptieren", "قبول الكل", "قبول"];
   const want = mode === "akzeptieren" ? accept : reject;
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
-  // Nur mit Cookie-Bezug im Umfeld des Knopfs, nie bei Altersabfragen (F-X1c: nicht umgehen).
+  // Only with a cookie context around the button, never on age gates (F-X1c: do not bypass).
   const cookieRe = /cookie|consent|datenschutz|privacy|tracking|ملفات تعريف الارتباط|الكوكيز/i;
   const ageRe = /18\+|\b18 (years|jahre)|volljährig|age verification|altersverifikation|altersprüfung|alter bestätigen|confirm your age|are you (18|over)|adult content|erwachsene/i;
   const context = (e) => {
@@ -602,9 +602,9 @@ function pageConsent(mode) {
       return { clicked: true, text: w };
     }
   }
-  // „Zustimmen oder Abo“ (PUR, contentpass): kein Ablehnen, dafür ein Bezahlangebot, und die
-  // Einwilligung ersetzt die Seite (kaum Links im Frame). Eine Persona, die ablehnt, verlässt die
-  // Seite (Entscheidung 07.12.2026); nichts wird geklickt.
+  // "Accept or subscribe" (PUR, contentpass): no reject, a paid offer instead, and the
+  // consent replaces the page (hardly any links in the frame). A persona that declines leaves the
+  // page (decision 07.12.2026); nothing is clicked.
   if (mode !== "akzeptieren" && document.querySelectorAll("a[href]").length < 25) {
     const payRe = /\bpur\b|pur-abo|contentpass|werbefrei|ohne werbung|ad-free|ad free|abo abschlie|jetzt abonnieren|subscribe/i;
     const consentRe = /zustimm|einwillig|consent|accept|akzeptier|agree|einverstanden/i;
@@ -617,8 +617,8 @@ function pageConsent(mode) {
   return { clicked: false };
 }
 
-// Video (F-N6): das größte sichtbare Video der Seite. probe liest nur; play startet es stumm in
-// der gewünschten Qualität (YouTube-Player-Schnittstelle, deshalb im Seitenkontext „MAIN“).
+// Video (F-N6): the largest visible video of the page. probe only reads; play starts it muted in
+// the desired quality (YouTube player interface, hence in the page context "MAIN").
 function pageVideo(action, quality) {
   const area = (v) => { const r = v.getBoundingClientRect(); return r.width * r.height; };
   const vs = [...document.querySelectorAll("video")].filter((v) => {
@@ -636,7 +636,7 @@ function pageVideo(action, quality) {
     if (v.paused) v.play().catch(() => {});
   }
   if (action === "pause" && !v.paused) v.pause();
-  // duration: 0 = noch nicht geladen (NaN), -1 = Livestream (Infinity)
+  // duration: 0 = not loaded yet (NaN), -1 = live stream (Infinity)
   const d = v.duration;
   return { found: true, duration: Number.isNaN(d) ? 0 : Number.isFinite(d) ? d : -1, current: v.currentTime, paused: v.paused, ended: v.ended };
 }
@@ -651,9 +651,9 @@ async function pageScroll(steps, minDelay, maxDelay) {
   return { y: window.scrollY, h: document.body.scrollHeight };
 }
 
-// pageMapPan: Karte (Google Maps) wie mit der Maus bewegen – ziehen oder mit dem Mausrad zoomen.
-// Die Ereignisse gehen an das Element in der Mitte der Karte; Maps schreibt die neue Ansicht danach
-// in die Adresse (in der History ein Besuch je Ansicht, wie beim Nutzer).
+// pageMapPan: move the map (Google Maps) as with the mouse – drag or zoom with the wheel.
+// The events go to the element in the middle of the map; Maps then writes the new view
+// into the address (one visit per view in the history, as with the user).
 async function pageMapPan(kind) {
   const before = location.href;
   const cx = window.innerWidth * (0.45 + Math.random() * 0.25);
@@ -663,7 +663,7 @@ async function pageMapPan(kind) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opt = (x, y, buttons) => ({ bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons, pointerId: 1, pointerType: "mouse", isPrimary: true });
   if (kind === "zoom") {
-    const dir = Math.random() < 0.65 ? -1 : 1; // meist hineinzoomen
+    const dir = Math.random() < 0.65 ? -1 : 1; // mostly zoom in
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       el.dispatchEvent(new WheelEvent("wheel", { ...opt(cx, cy, 0), deltaY: dir * 100, deltaMode: 0 }));
@@ -693,8 +693,8 @@ async function pageMapPan(kind) {
 }
 
 function pageClick(href) {
-  // Sichtbare Treffer zuerst: dieselbe Adresse steht oft auch in versteckten Menüs/Karussells.
-  // Links auch in offenen Shadow Roots (Web-Komponenten, z. B. archive.org).
+  // Visible hits first: the same address is often also in hidden menus/carousels.
+  // Links in open shadow roots too (web components, e.g. archive.org).
   const deepLinks = (root, acc = [], depth = 0) => {
     acc.push(...root.querySelectorAll("a[href]"));
     if (depth < 8) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) deepLinks(e.shadowRoot, acc, depth + 1);
@@ -709,19 +709,19 @@ function pageClick(href) {
   const a = all.find(shown) || all[0];
   if (!a) return false;
   a.scrollIntoView({ block: "center", behavior: "smooth" });
-  a.removeAttribute("target"); // im selben Tab bleiben
+  a.removeAttribute("target"); // stay in the same tab
   setTimeout(() => a.click(), 400 + Math.random() * 600);
   return true;
 }
 
-// now: sofort einspringen statt auf document_idle zu warten – Seiten, die lange nachladen,
-// ließen „links“ sonst in die 20-s-Grenze laufen (kindergesundheit-info.de, u.ae; 07.12.2026).
+// now: inject at once instead of waiting for document_idle – pages that keep loading for long
+// would otherwise run "links" into the 20 s limit (kindergesundheit-info.de, among others; 07.12.2026).
 async function inPage(tabId, func, args = [], world = "ISOLATED", now = false) {
   const [res] = await chrome.scripting.executeScript({ target: { tabId }, func, args, world, injectImmediately: now });
   return res ? res.result : null;
 }
 
-// --- Befehle des Daemons ---
+// --- Daemon commands ---
 
 async function onCommand(msg) {
   const reply = (data) => send({ id: msg.id, ok: true, ...data });
@@ -729,8 +729,8 @@ async function onCommand(msg) {
   try {
     switch (msg.cmd) {
       case "open": {
-        // Zuerst eine leere Seite mit festem Titel: die i3-Regel erkennt das Fenster daran
-        // und legt es ins Scratchpad, bevor es sichtbar wird. Erst dann die Zielseite laden.
+        // First an empty page with a fixed title: the i3 rule recognises the window by it
+        // and puts it into the scratchpad before it becomes visible. Only then load the target page.
         const w = await chrome.windows.create({ url: chrome.runtime.getURL("park.html"), focused: false, state: "normal", width: 1366, height: 768 });
         owned.add(w.id);
         const tab = w.tabs[0];
@@ -738,7 +738,7 @@ async function onCommand(msg) {
         await rememberOwned();
         if (msg.allow) { allowOf.set(w.id, msg.allow); await setGuard(tab.id, msg.allow); }
         await chrome.tabs.update(tab.id, { muted: true });
-        await waitComplete(tab.id, 5000); // park.js muss lauschen
+        await waitComplete(tab.id, 5000); // park.js must be listening
         await new Promise((r) => setTimeout(r, 400));
         const started = waitStart(tab.id, PARK, 4000);
         await go(tab.id, msg.url);
@@ -751,7 +751,7 @@ async function onCommand(msg) {
         const before = (await chrome.tabs.get(msg.tabId)).url;
         const started = waitStart(msg.tabId, before, 4000);
         let api = await go(msg.tabId, msg.url, !!msg.fresh);
-        // Hat der unsichtbare Link nichts bewirkt, auf dem gewöhnlichen Weg.
+        // If the invisible link had no effect, the ordinary way.
         if (!(await started) && msg.fresh && !api) {
           const t = await chrome.tabs.get(msg.tabId);
           if (t.url === before && !t.pendingUrl && t.status === "complete") api = await go(msg.tabId, msg.url);
@@ -759,8 +759,8 @@ async function onCommand(msg) {
         return reply({ api, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "click": {
-        // navigated: hat sich die Adresse geändert? Manche Seiten (Router, Overlays) schlucken den
-        // Klick – dann ruft sias das Ziel direkt auf.
+        // navigated: has the address changed? Some pages (routers, overlays) swallow the
+        // click – then sias visits the target directly.
         const before = (await chrome.tabs.get(msg.tabId)).url || "";
         const clicked = await inPage(msg.tabId, pageClick, [msg.href]);
         if (!clicked) return reply({ clicked: false, navigated: false, loaded: false });
@@ -776,9 +776,9 @@ async function onCommand(msg) {
         return reply({ clicked: true, navigated, loaded, url });
       }
       case "openBg": {
-        // Link im Hintergrund-Tab öffnen (F-N4), wie Strg+Klick: neben dem Tab, nicht aktiv.
-        // Erst leer anlegen, dann die Positivliste für den neuen Tab, erst dann die Adresse –
-        // so geht keine Anfrage an der Regel vorbei.
+        // Open a link in a background tab (F-N4), like Ctrl+click: next to the tab, not active.
+        // Create it empty first, then the allow list for the new tab, only then the address –
+        // so no request slips past the rule.
         const src = await chrome.tabs.get(msg.tabId);
         const wid = src.windowId;
         if (!owned.has(wid) || !isOwnTab(wid, msg.tabId)) return fail("Tab gehört nicht sias");
@@ -793,8 +793,8 @@ async function onCommand(msg) {
           creating = 0;
         }
         ownTab(wid, t.id);
-        // Hat zufällig im selben Moment eine Seite einen leeren Tab geöffnet, wurde er oben für
-        // unseren gehalten: er hat keine Regel und wird sofort geschlossen.
+        // If a page happened to open an empty tab at the same moment, it was taken for ours
+        // above: it has no rule and is closed at once.
         for (const x of [...(ownedTabs.get(wid) || [])]) {
           if (x !== t.id && !before.has(x)) {
             ownedTabs.get(wid).delete(x);
@@ -852,8 +852,8 @@ async function onCommand(msg) {
       case "scroll":
         return reply(await inPage(msg.tabId, pageScroll, [msg.steps || 5, msg.minDelay || 800, msg.maxDelay || 3000]));
       case "back": {
-        // Erst den Wechsel abwarten: direkt nach goBack meldet der Tab noch „complete“ für die
-        // alte Seite (LinkedIn, 07.12.2026: „zurück“ blieb scheinbar auf derselben Seite).
+        // Wait for the switch first: right after goBack the tab still reports "complete" for the
+        // old page (LinkedIn, 07.12.2026: "back" seemingly stayed on the same page).
         const before = (await chrome.tabs.get(msg.tabId)).url;
         const started = waitStart(msg.tabId, before, 4000);
         await chrome.tabs.goBack(msg.tabId);
@@ -861,11 +861,11 @@ async function onCommand(msg) {
         return reply({ moved, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "closeOthers": {
-        // Schließt nur, was sias selbst geöffnet hat: Park-Seiten, gestartet ab msg.since
-        // (Startzeitpunkt der Sitzung), und gemerkte Startfenster. Besteht ein Fenster nur
-        // daraus, wird es ganz geschlossen, sonst nur die Park-Tabs. Fenster und Tabs des
-        // Nutzers bleiben unangetastet. msg.orphans: zusätzlich Fenster, die nur leere neue Tabs
-        // oder Park-Seiten enthalten – Reste früherer Sitzungen (das Profil gehört sias allein).
+        // Closes only what sias opened itself: park pages started from msg.since
+        // (start time of the session), and remembered start windows. If a window consists only of
+        // those, it is closed entirely, otherwise only the park tabs. The user's windows and tabs
+        // stay untouched. msg.orphans: additionally windows that only contain empty new tabs
+        // or park pages – leftovers of earlier sessions (the profile belongs to sias alone).
         const ws = await chrome.windows.getAll({ populate: true });
         const empty = (u) => isPark(u) || u === "" || u === "about:blank" || /^(chrome|brave):\/\/newtab\/?$/.test(u);
         const launch = await launchWindows();
@@ -888,7 +888,7 @@ async function onCommand(msg) {
         if (owned.has(msg.windowId)) return reply({ closed: await closeWindow(msg.windowId) });
         return reply({ closed: false });
       case "reload":
-        // Neuen Code der Erweiterung von der Platte laden (nach Updates).
+        // Load the extension's new code from disk (after updates).
         reply({});
         setTimeout(() => chrome.runtime.reload(), 100);
         return;
@@ -911,5 +911,5 @@ async function onCommand(msg) {
   }
 }
 
-clearGuards(); // Reste nach Absturz des Service-Workers
+clearGuards(); // leftovers after a crash of the service worker
 connect();

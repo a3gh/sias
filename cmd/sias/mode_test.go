@@ -13,7 +13,7 @@ func TestModeUntil(t *testing.T) {
 	}{
 		{[]string{"2h"}, now.Add(2 * time.Hour)},
 		{[]string{"bis", "18:00"}, time.Date(2026, 12, 7, 18, 0, 0, 0, time.Local)},
-		{[]string{"bis", "08:30"}, time.Date(2026, 12, 8, 8, 30, 0, 0, time.Local)}, // morgen
+		{[]string{"bis", "08:30"}, time.Date(2026, 12, 8, 8, 30, 0, 0, time.Local)}, // tomorrow
 	}
 	for _, c := range cases {
 		got, err := modeUntil(c.args, now)

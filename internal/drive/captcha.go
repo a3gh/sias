@@ -11,12 +11,12 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Captchas (Pflichtenheft 7.4, Abnahme 10.7). sias löst nie ein Captcha. Auf einer gewöhnlichen
-// Seite verlässt die Persona sie und meidet den Host für den Rest der Sitzung. Verlangt eine
-// Suchmaschine ein Captcha, hat sie Bot-Verdacht gegen deine IP – das trifft auch dein eigenes
-// Surfen. Dann endet die Sitzung (ErrCaptcha), und der Daemon pausiert.
+// Captchas (spec 7.4, acceptance 10.7). sias never solves a captcha. On an ordinary page the
+// persona leaves it and avoids the host for the rest of the session. If a search engine
+// demands a captcha, it suspects a bot behind your IP – that also hits your own browsing.
+// Then the session ends (ErrCaptcha) and the daemon pauses.
 
-// ErrCaptcha: Eine Suchmaschine hat ein Captcha verlangt.
+// ErrCaptcha: a search engine demanded a captcha.
 var ErrCaptcha = errors.New("Captcha einer Suchmaschine")
 
 var captchaTitles = []string{
@@ -28,10 +28,10 @@ var captchaTitles = []string{
 	"التحقق من أنك إنسان", "هل أنت إنسان",
 }
 
-// captchaKind erkennt eine Captcha- oder Bot-Prüfseite an Adresse und Titel; "" wenn keine.
-// Prüfseiten haben kurze, feste Titel: verglichen wird nur der Anfang des Titels. Auf
-// Suchmaschinen zählt nur die Adresse – der Titel einer Ergebnisseite enthält den Suchbegriff
-// („security check flughafen – Google Suche“).
+// captchaKind detects a captcha or bot check page by address and title; "" if none.
+// Check pages have short, fixed titles: only the start of the title is compared. On search
+// engines only the address counts – the title of a results page contains the search term
+// ("security check flughafen – Google Suche").
 func captchaKind(p safety.Page, searchHost func(string) bool) string {
 	u, err := url.Parse(p.URL)
 	if err != nil {
@@ -60,8 +60,8 @@ func captchaKind(p safety.Page, searchHost func(string) bool) string {
 	return ""
 }
 
-// CaptchaKind erkennt eine Captcha-Seite in einem Verlaufseintrag (Abnahme 10.7: deine eigene
-// Rate). Gängige Suchmaschinen gelten als solche.
+// CaptchaKind detects a captcha page in a history entry (acceptance 10.7: your own rate).
+// Common search engines count as such.
 func CaptchaKind(rawURL, title string) string {
 	return captchaKind(safety.Page{URL: rawURL, Title: title}, commonSearchHost)
 }
@@ -76,9 +76,9 @@ func commonSearchHost(h string) bool {
 	return false
 }
 
-// captchaOf: captchaKind für eine gelesene Seite. Ein Titel-Treffer zählt nur auf Seiten mit
-// weniger als 10 Links – echte Prüfseiten sind karg, ein Video „Are you a robot?“ nicht. Das
-// verhindert, dass ein Fehlalarm einen großen Host 24 Stunden sperrt.
+// captchaOf: captchaKind for a page that was read. A title hit only counts on pages with fewer
+// than 10 links – real check pages are sparse, a video "Are you a robot?" is not. This keeps a
+// false alarm from blocking a big host for 24 hours.
 func (s *session) captchaOf(pg pageInfo) string {
 	if pg.Challenge {
 		return "iframe"
@@ -90,8 +90,8 @@ func (s *session) captchaOf(pg pageInfo) string {
 	return k
 }
 
-// waitChallenge wartet bis zu 12 s, ob eine Prüfseite von selbst verschwindet, und liest die
-// Seite dann neu. true mit der neuen Seite, wenn sie kein Captcha mehr ist.
+// waitChallenge waits up to 12 s for a check page to disappear by itself and then reads the
+// page again. true with the new page if it is no longer a captcha.
 func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
 	if s.srv == nil {
 		return pageInfo{}, false
@@ -111,7 +111,7 @@ func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
 	return pageInfo{}, false
 }
 
-// avoided: Hosts, die in dieser Sitzung ein Captcha zeigten.
+// avoided: hosts that showed a captcha in this session.
 func (s *session) avoided(target string) bool {
 	if len(s.avoid) == 0 && len(s.o.Avoid) == 0 {
 		return false
@@ -124,7 +124,7 @@ func (s *session) avoided(target string) bool {
 	return s.avoid[h] || s.o.Avoid[h].After(time.Now())
 }
 
-// onCaptcha behandelt eine Captcha-Seite. true: Sitzung beenden (Suchmaschine).
+// onCaptcha handles a captcha page. true: end the session (search engine).
 func (s *session) onCaptcha(p safety.Page, kind string) bool {
 	s.captchas++
 	if s.o.OnCaptcha != nil {
@@ -150,8 +150,8 @@ func (s *session) onCaptcha(p safety.Page, kind string) bool {
 	return false
 }
 
-// leaveWall merkt sich „Zustimmen oder Abo“ auf dem Host von raw: Die Persona lehnt Cookies ab
-// und meidet den Host für den Rest der Sitzung (Entscheidung 07.12.2026).
+// leaveWall remembers "accept or subscribe" on the host of raw: the persona declines cookies
+// and avoids the host for the rest of the session (decision 07.12.2026).
 func (s *session) leaveWall(raw string) {
 	s.wall = false
 	s.walls++
@@ -165,7 +165,7 @@ func (s *session) leaveWall(raw string) {
 	s.avoid[strings.ToLower(u.Hostname())] = true
 }
 
-// botCheck: Meldung einer Bot-Prüfung über dem Inhalt („Sign in to confirm you’re not a bot“).
+// botCheck: message of a bot check above the content ("Sign in to confirm you're not a bot").
 func botCheck(msg string) bool {
 	m := strings.ToLower(msg)
 	return strings.Contains(m, "not a bot") || strings.Contains(m, "kein bot")

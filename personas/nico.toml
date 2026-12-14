@@ -15,9 +15,9 @@ abdriften = 0.1
 max_tiefe = 15
 pdf = false
 
-# Erwachseneninhalte mit Fetisch-Schwerpunkt. Nur Positivliste (F-X1a), Titel-/Tag-Filter F-X1b
-# in allen drei Sprachen, Alters- und Bezahlschranken werden nicht umgangen (F-X1c).
-# Schwerpunkte werden pro Sitzung gewählt und über Wochen stabil gehalten.
+# Adult content with a fetish focus. Allow list only (F-X1a), title/tag filter F-X1b
+# in all three languages; age gates and paywalls are not bypassed (F-X1c).
+# Focus topics are chosen per session and kept stable over weeks.
 [[bereich]]
 name = "fetisch"
 art = "fokus"

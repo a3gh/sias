@@ -13,7 +13,7 @@ import (
 func TestCleanQuery(t *testing.T) {
 	cases := map[string]string{
 		"Steam Deck OLED im Test – ComputerBase":     "steam deck oled im test",
-		"  PipeWire | ArchWiki ":                     "", // ein Wort ist zu wenig
+		"  PipeWire | ArchWiki ":                     "", // one word is too little
 		"Wie funktioniert ein Wärmepumpen-Trockner?": "wie funktioniert ein wärmepumpen-trockner",
 		"Startseite":                 "",
 		"site:heise.de linux kernel": "",
@@ -36,7 +36,7 @@ func TestLanguage(t *testing.T) {
 	for q, want := range map[string]string{
 		"steam deck oled im test": "de", "größe der welt": "de", "best laptop for linux": "en",
 		"شرح صحيح البخاري": "ar", "was ist ein etf": "de",
-		// aus einem Test vom 07.12.2026
+		// from a test on 07.12.2026
 		"multiplayer spiele kostenlos": "de", "multiplayer-spiele handy kostenlos": "de",
 		"multiplayer game online": "en", "multiplayer games": "en", "pc gamer": "en",
 		"grafikkarte 1440p empfehlung": "de", "steam sale angebote": "de",
@@ -54,11 +54,11 @@ func TestNoteQueryFilters(t *testing.T) {
 	now := time.Now()
 	ok := map[string]bool{
 		"bester gaming laptop 2026":    true,
-		"hot porn videos":              false, // Erwachsenenwort
-		"steam login probleme":         false, // Aktionswort
-		"www.example.com öffnen":       false, // Adresse
-		"bestellnummer 4711 0815 2342": false, // Zahlenkolonne
-		"startseite":                   false, // ein Wort
+		"hot porn videos":              false, // adult word
+		"steam login probleme":         false, // action word
+		"www.example.com öffnen":       false, // address
+		"bestellnummer 4711 0815 2342": false, // column of numbers
+		"startseite":                   false, // one word
 	}
 	for q, want := range ok {
 		if got := s.NoteQuery("pc-gaming", q, QuelleVerwandt, now); got != want {
@@ -90,7 +90,7 @@ func TestPickQueryAndLimits(t *testing.T) {
 	if s.PickQuery(rng, "x", "ar", now) != "" || s.PickQuery(rng, "y", "en", now) != "" {
 		t.Error("PickQuery ohne passende Begriffe")
 	}
-	// Ungenutzt verblassen.
+	// Fade when unused.
 	s.fadeQueries(now.Add(BegriffVerblassen + 24*time.Hour))
 	if s.AnzahlBegriffe() != 0 {
 		t.Errorf("%d nicht verblasst", s.AnzahlBegriffe())

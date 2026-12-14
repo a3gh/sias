@@ -12,13 +12,13 @@ import (
 	"strings"
 )
 
-// SyncKeys sind die Einstellungen, die das Netzverhalten oder den Fingerabdruck betreffen und im
-// Rausch-Profil genau wie in deinem Profil sein müssen (F-B5). Fehlt ein Schlüssel in deinem
-// Profil, gilt dort der Brave-Standard – dann wird er auch im Rausch-Profil entfernt.
-// Ganze Teilbäume werden als Einheit verglichen. Die globalen Shields-Stufen (Tracker, Werbung,
-// Fingerprinting, Cookies, HTTPS) speichert Brave dagegen als Wildcard-Ausnahmen – siehe
-// globalExceptions. Rein optische Einstellungen gehören nicht hierher.
-// Die Sprachen (intl.*) kommen nicht aus deinem Profil, sondern aus der Persona: LangKeys.
+// SyncKeys are the settings that affect network behaviour or the fingerprint and must be in the
+// noise profile exactly as in your profile (F-B5). If a key is missing in your profile, the
+// Brave default applies there – then it is removed from the noise profile too.
+// Whole subtrees are compared as a unit. The global Shields levels (trackers, ads,
+// fingerprinting, cookies, HTTPS), however, are stored by Brave as wildcard exceptions – see
+// globalExceptions. Purely visual settings do not belong here.
+// The languages (intl.*) come not from your profile but from the persona: LangKeys.
 var SyncKeys = []string{
 	"brave.de_amp.enabled",
 	"brave.debounce.enabled",
@@ -38,11 +38,11 @@ var SyncKeys = []string{
 	"search.suggest_enabled",
 }
 
-// LangKeys: Spracheinstellungen, die Brave für Accept-Language nutzt. Sie werden je Rausch-Profil
-// auf die Sprachen seiner Persona gesetzt (F-P7), Format „de-DE,de,en“.
+// LangKeys: language settings Brave uses for Accept-Language. They are set per noise profile
+// to the languages of its persona (F-P7), format "de-DE,de,en".
 var LangKeys = []string{"intl.accept_languages", "intl.selected_languages"}
 
-// CompareLanguages meldet, wo die Sprachen eines Rausch-Profils von langs abweichen. Liest nur.
+// CompareLanguages reports where the languages of a noise profile differ from langs. Read-only.
 func CompareLanguages(dataDir, dir, langs string) ([]Diff, error) {
 	n, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
 	if err != nil {
@@ -57,8 +57,8 @@ func CompareLanguages(dataDir, dir, langs string) ([]Diff, error) {
 	return out, nil
 }
 
-// SetLanguages setzt die LangKeys der Rausch-Profile (Ordner → Sprachen). Nur bei beendetem
-// Brave. Rückgabe: Zahl geänderter Profile.
+// SetLanguages sets the LangKeys of the noise profiles (folder → languages). Only while Brave
+// is not running. Returns the number of changed profiles.
 func SetLanguages(dataDir string, langs map[string]string) (int, error) {
 	if RunningFor(dataDir) {
 		return 0, errors.New("Brave läuft")
@@ -102,14 +102,14 @@ func sortedDirs(m map[string]string) []string {
 	return ks
 }
 
-// Diff ist eine abweichende Einstellung. Extension=true: Erweiterung, die nur in deinem Profil
-// installiert ist (kann sias nicht selbst installieren).
+// Diff is a differing setting. Extension=true: extension installed only in your profile
+// (sias cannot install it by itself).
 type Diff struct {
 	Key       string
 	User      any
 	Noise     any
 	Extension bool
-	Persona   bool // Sollwert kommt aus der Persona, nicht aus deinem Profil
+	Persona   bool // target value comes from the persona, not from your profile
 }
 
 func (d Diff) String() string {
@@ -134,8 +134,8 @@ func show(v any) string {
 	return s
 }
 
-// CompareSettings vergleicht die Datenschutz-Einstellungen von deinem Profil (userDir) mit
-// einem Rausch-Profil. Liest nur.
+// CompareSettings compares the privacy settings of your profile (userDir) with a noise
+// profile. Read-only.
 func CompareSettings(dataDir, userDir, noiseDir string) ([]Diff, error) {
 	u, err := readPrefs(filepath.Join(dataDir, userDir, "Preferences"))
 	if err != nil {
@@ -177,8 +177,8 @@ func compare(u, n map[string]any) []Diff {
 	return out
 }
 
-// SyncSettings übernimmt die SyncKeys aus deinem Profil in die Rausch-Profile. Nur bei
-// beendetem Brave (sonst überschreibt Brave die Datei). Rückgabe: Zahl geänderter Profile.
+// SyncSettings copies the SyncKeys from your profile into the noise profiles. Only while Brave
+// is not running (otherwise Brave overwrites the file). Returns the number of changed profiles.
 func SyncSettings(dataDir, userDir string, noise []string) (int, error) {
 	if RunningFor(dataDir) {
 		return 0, errors.New("Brave läuft")
@@ -211,7 +211,7 @@ func SyncSettings(dataDir, userDir string, noise []string) (int, error) {
 	return changed, nil
 }
 
-// applySettings überträgt die SyncKeys von u nach n. Rückgabe: true, wenn n geändert wurde.
+// applySettings transfers the SyncKeys from u to n. Returns true if n was changed.
 func applySettings(u, n map[string]any) bool {
 	did := false
 	for _, k := range SyncKeys {
@@ -248,8 +248,8 @@ func applySettings(u, n map[string]any) bool {
 	return did
 }
 
-// globalExceptions: Inhaltseinstellungen für alle Seiten (Muster „*,…“), z. B. die globale
-// Fingerprinting-Stufe. Schlüssel: Name\x00Muster. Ausnahmen für einzelne Seiten bleiben außen vor.
+// globalExceptions: content settings for all sites (pattern "*,…"), e.g. the global
+// fingerprinting level. Key: name\x00pattern. Exceptions for single sites are left out.
 func globalExceptions(p map[string]any) map[string]any {
 	out := map[string]any{}
 	ex, _ := get(p, "profile.content_settings.exceptions").(map[string]any)
@@ -267,14 +267,14 @@ func globalExceptions(p map[string]any) map[string]any {
 	return out
 }
 
-// isGlobalPattern: „*,*“ oder „*,https://firstparty/*“ (Brave-Markierung für Erstanbieter);
-// „*,https://example.org/*“ wäre eine Ausnahme für eine einzelne Seite.
+// isGlobalPattern: "*,*" or "*,https://firstparty/*" (Brave's marker for first party);
+// "*,https://example.org/*" would be an exception for a single site.
 func isGlobalPattern(p string) bool {
 	first, second, ok := strings.Cut(strings.ToLower(p), ",")
 	return ok && first == "*" && (second == "*" || second == "https://firstparty/*")
 }
 
-// setting: der Wert einer Ausnahme ohne Zeitstempel.
+// setting: the value of an exception without timestamp.
 func setting(e any) any {
 	m, _ := e.(map[string]any)
 	if m == nil {
@@ -297,12 +297,13 @@ func unionKeys(a, b map[string]any) []string {
 	return ks
 }
 
-// UserDir wählt dein Profil: das eingestellte (wish, sias profiles echt), sonst "Default", sonst
-// das zuletzt genutzte, falls es kein Rausch-Profil ist, sonst das erste Nicht-Rausch-Profil.
+// UserDir picks your profile: the configured one (wish, sias profiles echt), otherwise
+// "Default", otherwise the last used one if it is not a noise profile, otherwise the first
+// non-noise profile.
 //
-// „Default“ hat Vorrang vor dem zuletzt genutzten Profil: Hast du weitere eigene Profile (am
-// 11.12.2026 „Lesen“, leer), würde sonst das zuletzt geöffnete zur Vorlage der Einstellungen und
-// zum Vergleich des Klassifikators.
+// "Default" takes precedence over the last used profile: if you have further profiles of your
+// own (on 11.12.2026 "Lesen", empty), the last opened one would otherwise become the template
+// for the settings and the classifier's comparison.
 func UserDir(profs []Profile, lastUsed string, noise []string, wish string) string {
 	isNoise := map[string]bool{}
 	for _, n := range noise {
@@ -327,10 +328,10 @@ func UserDir(profs []Profile, lastUsed string, noise []string, wish string) stri
 	return first
 }
 
-// NoiseDirs: die Rausch-Profile unter profs. Ein Profil gilt nur dann als Rausch-Profil, wenn
-// es den Namen einer Persona trägt UND die Erweiterung extID darin installiert ist (aktiviert
-// oder nicht). Der Name allein genügt nicht: Am 11.12.2026 hieß ein eigenes Profil des Nutzers
-// wie das der Persona Ahmad („Lesen“) – sias hat darin Sprachen und Einstellungen überschrieben.
+// NoiseDirs: the noise profiles among profs. A profile only counts as a noise profile if it
+// carries the name of a persona AND the extension extID is installed in it (enabled or not).
+// The name alone is not enough: on 11.12.2026 one of the user's own profiles had the same name
+// as persona Ahmad's ("Lesen") – sias overwrote languages and settings in it.
 func NoiseDirs(dataDir string, profs []Profile, personaNames map[string]bool, extID string) []string {
 	var out []string
 	for _, p := range profs {
@@ -341,7 +342,7 @@ func NoiseDirs(dataDir string, profs []Profile, personaNames map[string]bool, ex
 	return out
 }
 
-// ExtensionInstalled: Erweiterung id ist im Profil installiert, gleich ob aktiviert.
+// ExtensionInstalled: extension id is installed in the profile, enabled or not.
 func ExtensionInstalled(dataDir, dir, id string) bool {
 	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
 	if err != nil {
@@ -366,8 +367,8 @@ func readPrefs(path string) (map[string]any, error) {
 	return m, nil
 }
 
-// userExtensions: vom Nutzer installierte Erweiterungen (ohne Komponenten, ohne entpackt
-// geladene wie die sias-Erweiterung). id → Name.
+// userExtensions: extensions installed by the user (without components, without unpacked ones
+// like the sias extension). id → name.
 func userExtensions(p map[string]any) map[string]string {
 	out := map[string]string{}
 	ext, _ := get(p, "extensions.settings").(map[string]any)
@@ -375,9 +376,9 @@ func userExtensions(p map[string]any) map[string]string {
 		e, _ := v.(map[string]any)
 		loc, _ := e["location"].(json.Number)
 		switch loc.String() {
-		case "1", "6", "7", "8", "9": // intern/Policy/extern installiert
+		case "1", "6", "7", "8", "9": // installed internally/by policy/externally
 		default:
-			continue // 4 = entpackt, 5/10 = Komponente
+			continue // 4 = unpacked, 5/10 = component
 		}
 		name := id
 		if m, ok := e["manifest"].(map[string]any); ok {
@@ -405,7 +406,7 @@ func get(m map[string]any, key string) any {
 	return cur
 }
 
-// set setzt key; v == nil entfernt ihn (Brave-Standard).
+// set sets key; v == nil removes it (Brave default).
 func set(m map[string]any, key string, v any) {
 	parts := strings.Split(key, ".")
 	cur := m
@@ -432,7 +433,7 @@ func equal(a, b any) bool {
 	return reflect.DeepEqual(norm(a), norm(b))
 }
 
-// norm macht Zahlen vergleichbar (1 und 1.0 gleich).
+// norm makes numbers comparable (1 and 1.0 equal).
 func norm(v any) any {
 	switch x := v.(type) {
 	case json.Number:
@@ -475,8 +476,8 @@ func deepCopy(v any) any {
 	return v
 }
 
-// HasExtension meldet, ob im Profil dir die Erweiterung id eingetragen und aktiviert ist (auch
-// entpackt geladene stehen in Preferences unter extensions.settings). Liest nur.
+// HasExtension reports whether extension id is registered and enabled in profile dir (unpacked
+// ones are also listed in Preferences under extensions.settings). Read-only.
 func HasExtension(dataDir, dir, id string) bool {
 	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
 	if err != nil {
@@ -487,7 +488,7 @@ func HasExtension(dataDir, dir, id string) bool {
 	if !ok {
 		return false
 	}
-	// Deaktiviert: disable_reasons gesetzt (Zahl ≠ 0 oder nicht leere Liste).
+	// Disabled: disable_reasons set (number ≠ 0 or non-empty list).
 	switch r := e["disable_reasons"].(type) {
 	case json.Number:
 		return r.String() == "0"
@@ -497,8 +498,8 @@ func HasExtension(dataDir, dir, id string) bool {
 	return true
 }
 
-// Languages liefert die Spracheinstellung (intl.accept_languages, z. B. „de-DE,de,en“) eines
-// Profils, leer, wenn Brave dort nichts gespeichert hat (dann gilt die Sprache des Systems).
+// Languages returns the language setting (intl.accept_languages, e.g. "de-DE,de,en") of a
+// profile, empty if Brave stored nothing there (then the system language applies).
 func Languages(dataDir, dir string) (string, error) {
 	p, err := readPrefs(filepath.Join(dataDir, dir, "Preferences"))
 	if err != nil {

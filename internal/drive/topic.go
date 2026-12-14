@@ -12,12 +12,12 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Themen-Cluster pro Sitzung (Pflichtenheft 6): Eine Sitzung hat einen Hauptbereich, gezogen
-// nach den Gewichten der Persona. Einstiege und Suchen bleiben meist dort; gelegentlich geht es
-// in einen anderen Bereich – eine Abschweifung nur vorübergehend, sonst wechselt mit etwas
-// Wahrscheinlichkeit das Thema der Sitzung. Hauptbereich, Ausflüge und Wechsel folgen alle den
-// Gewichten, so dass die Anteile über viele Sitzungen den Gewichten der Persona entsprechen.
-// Anteile: vorgaben.TopicStay, vorgaben.TopicSwitch.
+// Topic clusters per session (spec 6): a session has a main area, drawn by the persona's
+// weights. Entries and searches mostly stay there; occasionally they go into another area – a
+// digression only temporarily, otherwise the session's topic changes with some probability.
+// Main area, digressions and switches all follow the weights, so that over many sessions the
+// shares match the persona's weights.
+// Shares: vorgaben.TopicStay, vorgaben.TopicSwitch.
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
 	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1, qFixed: -1}
@@ -30,8 +30,8 @@ func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Ser
 	return s
 }
 
-// area wählt den Bereich für den nächsten Einstieg (search: für die nächste Suche, dann nur
-// Bereiche mit Suchbegriffen). -1, wenn kein Bereich passt.
+// area picks the area for the next entry (search: for the next search, then only areas with
+// search terms). -1 if no area fits.
 func (s *session) area(search bool) int {
 	ok := func(b persona.Bereich) bool {
 		if search {
@@ -50,7 +50,7 @@ func (s *session) area(search bool) int {
 	return i
 }
 
-// weighted zieht einen Bereich nach Gewicht unter denen, für die ok gilt; -1, wenn keiner.
+// weighted draws an area by weight among those for which ok holds; -1 if none.
 func (s *session) weighted(ok func(persona.Bereich) bool) int {
 	var total float64
 	last := -1
@@ -76,7 +76,7 @@ func (s *session) weighted(ok func(persona.Bereich) bool) int {
 	return last
 }
 
-// weight: Gewicht des Bereichs i in dieser Sitzung (mit Drift, F-P3).
+// weight: weight of area i in this session (with drift, F-P3).
 func (s *session) weight(i int) float64 {
 	if i < len(s.areaW) {
 		return s.areaW[i]
@@ -84,9 +84,9 @@ func (s *session) weight(i int) float64 {
 	return s.p.Bereiche[i].Gewicht
 }
 
-// areaOfPage: Bereich, zu dem eine Seite gehört – die Startseite mit dem längsten passenden
-// Präfix (Host[/Pfad]). Gehört der Host zu mehreren Bereichen (YouTube, Reddit-Startseite),
-// gilt das Sitzungsthema, falls es darunter ist. -1, wenn keine Startseite passt.
+// areaOfPage: area a page belongs to – the start page with the longest matching prefix
+// (host[/path]). If the host belongs to several areas (YouTube, Reddit start page), the
+// session topic applies if it is among them. -1 if no start page fits.
 func (s *session) areaOfPage(raw string) int {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -117,7 +117,7 @@ func (s *session) areaOfPage(raw string) int {
 	return best
 }
 
-// areaOf: Index des Bereichs, der seed als Startseite führt, oder -1.
+// areaOf: index of the area that lists seed as start page, or -1.
 func areaOf(p *persona.Persona, seed string) int {
 	for i, b := range p.Bereiche {
 		for _, x := range b.Seiten {
@@ -136,9 +136,9 @@ func (s *session) areaName(i int) string {
 	return s.p.Bereiche[i].Name
 }
 
-// wantPage entscheidet nach dem Lesen, ob auf die nächste Seite geblättert wird, und liefert
-// deren Adresse oder "". Ein Lauf beginnt mit vorgaben.PageStart (Ergebnisseiten: vorgaben.PageStartSearch, dann
-// nur eine Seite) und dauert runLength Seiten.
+// wantPage decides after reading whether to page on to the next page, and returns its address
+// or "". A run starts with vorgaben.PageStart (results pages: vorgaben.PageStartSearch, then
+// only one page) and lasts runLength pages.
 func (s *session) wantPage(pg pageInfo) string {
 	next := nextPage(pg)
 	if next == "" || s.f.CheckLink(next, "", "") != nil {
@@ -149,8 +149,8 @@ func (s *session) wantPage(pg pageInfo) string {
 		s.paging--
 		return next
 	}
-	// Ende eines Laufs: Nicht gleich den nächsten beginnen – sonst blätterte Jonas am 08.12.2026
-	// die heise-Startseite bis ?p=18 durch. Erst nach einem anderen Schritt wieder.
+	// End of a run: do not start the next one right away – otherwise Jonas paged through the heise
+	// start page up to ?p=18 on 08.12.2026. Only again after another step.
 	if s.pageRun {
 		s.pageRun = false
 		return ""
@@ -180,16 +180,16 @@ func (s *session) pageMean() float64 {
 	return vorgaben.PageMean
 }
 
-// turnPage blättert um (Klick auf den sichtbaren Link). Blättern zählt nicht gegen max_tiefe.
-// false: Rate-Limit des Hosts, dann geht die Sitzung normal weiter.
+// turnPage turns the page (click on the visible link). Paging does not count against
+// max_tiefe. false: the host's rate limit, then the session goes on normally.
 func (s *session) turnPage(ctx context.Context, next string) bool {
 	if !s.take(ctx, next) {
 		s.paging = 0
-		// Beim Warten gestoppt: true, damit die Hauptschleife endet, statt noch etwas aufzurufen.
+		// Stopped while waiting: true, so that the main loop ends instead of visiting anything else.
 		return s.checkStop(ctx) != nil
 	}
 	if !s.clickTo(next) {
-		s.paging = 0 // Laden abgebrochen: Lauf zu Ende
+		s.paging = 0 // loading aborted: run over
 		return true
 	}
 	s.paged++

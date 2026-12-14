@@ -22,7 +22,7 @@ func TestCheckPersonasAndFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entries != 4 { // „com“ allein wird nicht übernommen
+	if entries != 4 { // "com" alone is not taken over
 		t.Errorf("%d Einträge", entries)
 	}
 	if hosts < 40 {
@@ -42,7 +42,7 @@ func TestCheckPersonasAndFormats(t *testing.T) {
 			t.Errorf("%s fehlt", h)
 		}
 	}
-	// Filter: gesperrte Startseiten fallen aus der Positivliste.
+	// Filter: blocked start pages drop out of the allow list.
 	f, err := New(p, dir)
 	if err != nil {
 		t.Fatal(err)

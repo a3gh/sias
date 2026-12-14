@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// proben baut einen Betriebstag: wartet, Sitzung mit Speicheranstieg, wartet.
+// proben builds one operating day: waiting, session with rising memory, waiting.
 func tag(start time.Time, basisKB, spitzeKB, tagBytes int64) []Probe {
 	var ps []Probe
 	for i := 0; i < 30; i++ {

@@ -24,8 +24,8 @@ import (
 	"sias/internal/wm"
 )
 
-// buildRev liefert Git-Stand und Zeit, aus denen dieses Binary gebaut wurde ("" wenn unbekannt,
-// z. B. außerhalb des Repos gebaut); dirty: mit nicht committeten Änderungen.
+// buildRev returns the Git revision and time this binary was built from ("" if unknown,
+// e.g. built outside the repo); dirty: with uncommitted changes.
 func buildRev() (rev, when string, dirty bool) {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -60,7 +60,7 @@ func cmdVersion() error {
 
 var revRe = regexp.MustCompile(`^sias ([0-9a-f]{40})`)
 
-// binaryRev fragt ein anderes sias-Binary nach seinem Stand.
+// binaryRev asks another sias binary for its revision.
 func binaryRev(exe string) (string, error) {
 	out, err := exec.Command(exe, "version").Output()
 	if err != nil {
@@ -73,7 +73,7 @@ func binaryRev(exe string) (string, error) {
 	return string(m[1]), nil
 }
 
-// serviceExe liest den Programmpfad aus der Unit (ExecStart="…" run …).
+// serviceExe reads the program path from the unit (ExecStart="…" run …).
 func serviceExe() (string, error) {
 	p, err := service.UnitPath()
 	if err != nil {
@@ -90,8 +90,8 @@ func serviceExe() (string, error) {
 	return strings.ReplaceAll(string(m[1]), `\"`, `"`), nil
 }
 
-// fehlend: Commits von rev bis head im Repo dir, die das Programm ändern (ohne Doku und Tests).
-// 0 = auf dem Stand (auch ohne Repo), -1 = rev ist kein Vorgänger von head oder unbekannt.
+// fehlend: commits from rev to head in repo dir that change the program (without docs and
+// tests). 0 = up to date (also without repo), -1 = rev is no ancestor of head or unknown.
 func fehlend(dir, rev, head string) int {
 	if head == "" || rev == head {
 		return 0
@@ -110,7 +110,8 @@ func fehlend(dir, rev, head string) int {
 	return n
 }
 
-// cmdSelbsttest prüft, ob alles für den Betrieb bereit ist. Nur lesend, keine Netzanfragen.
+// cmdSelbsttest checks whether everything is ready for operation. Read-only, no network
+// requests.
 func cmdSelbsttest() error {
 	fehler := 0
 	ok := func(f string, a ...any) { fmt.Printf("  ✓ "+f+"\n", a...) }
@@ -128,8 +129,8 @@ func cmdSelbsttest() error {
 
 	fmt.Println("Programm")
 	head := ""
-	// Quellstand nur aus dem sias-Repo – nach dem Umzug liegen die Personas außerhalb, und ein
-	// Git-Repo darüber (etwa das Home-Verzeichnis) hätte einen fremden Stand.
+	// Source revision only from the sias repo – after the move the personas live outside, and a
+	// Git repo above them (say the home directory) would have a foreign revision.
 	if out, err := exec.Command("git", "-C", filepath.Dir(dir), "rev-parse", "--show-toplevel", "HEAD").Output(); err == nil {
 		if ls := strings.Fields(string(out)); len(ls) == 2 {
 			if fi, err := os.Stat(filepath.Join(ls[0], "cmd", "sias")); err == nil && fi.IsDir() {
@@ -137,7 +138,7 @@ func cmdSelbsttest() error {
 			}
 		}
 	}
-	offen := false // Commits, die noch nicht installiert sind
+	offen := false // commits not installed yet
 	rebuild := func(exe string) string { return "go build -o " + exe + " ./cmd/sias, dann Dienst neu starten" }
 	if state.Moved() {
 		rebuild = func(string) string {
@@ -182,7 +183,7 @@ func cmdSelbsttest() error {
 		}
 	}
 
-	// Was Brave in den Rausch-Profilen wirklich geladen hat (11.12.2026: Dateien neu, Skript alt).
+	// What Brave really loaded in the noise profiles (11.12.2026: files new, script old).
 	if fs, _, err := extension.Files(); err == nil {
 		if dd, err := brave.UserDataDir(); err == nil {
 			names := map[string]bool{}
@@ -227,7 +228,7 @@ func cmdSelbsttest() error {
 		if n == 0 {
 			ok("%d Persona-Dateien gültig", len(ps))
 		}
-		// Die Personas, die der Daemon tatsächlich nutzt.
+		// The personas the daemon actually uses.
 		active := map[string]bool{}
 		for id, w := range st.Weights {
 			if w > 0 {

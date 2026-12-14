@@ -17,14 +17,14 @@ import (
 	"sias/internal/state"
 )
 
-// seitenzeitEintrag: eine Zeile aus seitenzeit/*.jsonl.
+// seitenzeitEintrag: one line of seitenzeit/*.jsonl.
 type seitenzeitEintrag struct {
 	T    time.Time  `json:"t"`
 	Zeit drive.Zeit `json:"zeit"`
 }
 
-// cmdSeitenzeit zeigt je echter Sitzung, wofür die Zeit auf den Seiten draufging: geplante gegen
-// tatsächliche Lesezeit, Laden, Einlesen, Banner, Video. Nur Zahlen.
+// cmdSeitenzeit shows per real session where the time on the pages went: planned versus
+// actual reading time, loading, reading in, banner, video. Numbers only.
 func cmdSeitenzeit(args []string) error {
 	fs := flag.NewFlagSet("seitenzeit", flag.ExitOnError)
 	tage := fs.Int("tage", 7, "Zeitraum in Tagen")
@@ -133,7 +133,7 @@ func seitenzeitZeile(name string, es []seitenzeitEintrag) {
 	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, len(es), med(plan), med(gel), med(ueber), anteil, med(laden), med(ein), med(ban), med(vid), med(weg), spiele, pausen, ansichten)
 }
 
-// med: Median mit einer Nachkommastelle, „–“ ohne Werte.
+// med: median with one decimal, "–" without values.
 func med(xs []float64) string {
 	if len(xs) == 0 {
 		return "–"

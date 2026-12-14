@@ -25,7 +25,7 @@ func TestPickPersona(t *testing.T) {
 		"Profile 1":{"name":"Freizeit"},"Profile 2":{"name":"Projekte"},"Profile 3":{"name":"Privat"}}}}`)
 	ext := `{"extensions":{"settings":{"` + bridge.ExtensionID + `":{"location":4}}}}`
 	write("Profile 1/Preferences", ext)
-	write("Profile 2/Preferences", `{}`) // Erweiterung fehlt
+	write("Profile 2/Preferences", `{}`) // extension missing
 	write("Profile 3/Preferences", ext)
 
 	skipped := map[string]bool{}
@@ -45,7 +45,7 @@ func TestPickPersona(t *testing.T) {
 	if counts["test"] != 300 {
 		t.Fatalf("Wahl %v", counts)
 	}
-	// zweitprofil: Erweiterung fehlt; erwachsen: Erwachsenen-Anteil; arabisch: kein Profil.
+	// zweitprofil: extension missing; erwachsen: adult share; arabisch: no profile.
 	for _, id := range []string{"zweitprofil", "erwachsen", "arabisch"} {
 		if !skipped[id] {
 			t.Errorf("%s nicht ausgeschlossen", id)

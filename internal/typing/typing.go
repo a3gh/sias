@@ -1,8 +1,8 @@
-// Package typing erzeugt menschliche Tastenfolgen für Suchanfragen (Pflichtenheft F-N5):
-// Abstände aus einer Log-Normal-Verteilung, längere Pausen an Wortgrenzen und gelegentliche
-// Denkpausen, Tippfehler mit Nachbartasten (QWERTZ), die nach ein paar Zeichen bemerkt und mit
-// Rücktaste korrigiert werden. Die Erweiterung spielt den Plan im Suchfeld ab; jedes Zeichen
-// löst ein input-Ereignis aus, sodass die Suchmaschine echte Vorschlags-Anfragen stellt.
+// Package typing generates human key sequences for search queries (spec F-N5): intervals from
+// a log-normal distribution, longer pauses at word boundaries and occasional thinking pauses,
+// typos with neighbouring keys (QWERTZ) that are noticed after a few characters and corrected
+// with backspace. The extension plays the plan back in the search field; every character
+// triggers an input event, so that the search engine makes real suggestion requests.
 package typing
 
 import (
@@ -14,26 +14,26 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Backspace ist die Rücktaste im Plan.
+// Backspace is the backspace key in the plan.
 const Backspace = "\b"
 
-// Key ist ein Tastendruck: Zeichen (oder Backspace) und Wartezeit davor in Millisekunden.
+// Key is a key press: character (or Backspace) and the wait before it in milliseconds.
 type Key struct {
 	K     string `json:"k"`
 	Delay int    `json:"d"`
 }
 
-// Options steuern das Tippverhalten.
+// Options control the typing behaviour.
 type Options struct {
-	MedianMs  float64 // Median des Abstands zwischen zwei Tasten
-	TypoRate  float64 // Wahrscheinlichkeit eines Tippfehlers pro Buchstabe
-	ThinkRate float64 // Wahrscheinlichkeit einer Denkpause an einer Wortgrenze
+	MedianMs  float64 // median of the interval between two keys
+	TypoRate  float64 // probability of a typo per letter
+	ThinkRate float64 // probability of a thinking pause at a word boundary
 }
 
-// Default entspricht einem geübten Zehn-Finger-Tipper mit gelegentlichen Fehlern.
+// Default corresponds to a practised touch typist with occasional errors.
 var Default = Options{MedianMs: vorgaben.TippMedianMs, TypoRate: vorgaben.TippFehler, ThinkRate: vorgaben.TippDenkpause}
 
-// Plan erzeugt die Tastenfolge für text. Das Ergebnis ergibt nach dem Abspielen genau text.
+// Plan generates the key sequence for text. After playback the result is exactly text.
 func Plan(rng *rand.Rand, text string, o Options) []Key {
 	var out []Key
 	gap := func(scale float64) int {
@@ -53,7 +53,7 @@ func Plan(rng *rand.Rand, text string, o Options) []Key {
 			}
 		}
 		if n, ok := neighbor(rng, r); ok && rng.Float64() < o.TypoRate {
-			// Falsches Zeichen, dann 0–2 weitere richtige Zeichen, bis der Fehler auffällt.
+			// Wrong character, then 0–2 further correct characters until the error is noticed.
 			out = append(out, Key{string(n), d})
 			extra := rng.IntN(vorgaben.TippWeiterMax + 1)
 			if i+extra >= len(runes) {
@@ -62,7 +62,7 @@ func Plan(rng *rand.Rand, text string, o Options) []Key {
 			for j := 1; j <= extra; j++ {
 				out = append(out, Key{string(runes[i+j]), gap(1)})
 			}
-			pause := vorgaben.TippBemerkenMs + rng.IntN(vorgaben.TippBemerkenSpanneMs) // Bemerken
+			pause := vorgaben.TippBemerkenMs + rng.IntN(vorgaben.TippBemerkenSpanneMs) // noticing
 			for j := 0; j <= extra; j++ {
 				out = append(out, Key{Backspace, pause})
 				pause = gap(vorgaben.TippLoeschen)
@@ -74,7 +74,7 @@ func Plan(rng *rand.Rand, text string, o Options) []Key {
 	return out
 }
 
-// Apply spielt einen Plan auf einem leeren Feld ab (für Tests und zur Kontrolle).
+// Apply plays a plan back on an empty field (for tests and as a check).
 func Apply(keys []Key) string {
 	var b []rune
 	for _, k := range keys {
@@ -91,7 +91,7 @@ func Apply(keys []Key) string {
 
 var rows = []string{"1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm,.-"}
 
-// neighbor liefert eine Nachbartaste auf QWERTZ (nur lateinische Buchstaben und Ziffern).
+// neighbor returns a neighbouring key on QWERTZ (only Latin letters and digits).
 func neighbor(rng *rand.Rand, r rune) (rune, bool) {
 	lower := unicode.ToLower(r)
 	for y, row := range rows {

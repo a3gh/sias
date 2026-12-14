@@ -30,7 +30,7 @@ func TestAllowedNormalPages(t *testing.T) {
 		"https://stackoverflow.com/questions/218384/what-is-a-nullpointerexception",
 		"https://de.wikipedia.org/wiki/Nudeln",
 		"https://www.crazygames.com/game/cookie-clicker",
-		"https://docs.docker.com.evil.example/", // fremder Host → muss fallen (Kontrolle unten)
+		"https://docs.docker.com.evil.example/", // foreign host → must fail (control below)
 	} {
 		err := f.CheckURL(u)
 		if u == "https://docs.docker.com.evil.example/" {
@@ -45,7 +45,7 @@ func TestAllowedNormalPages(t *testing.T) {
 	}
 }
 
-// Korpus gesperrter Kategorien: jeder Eintrag muss fallen (Abnahmekriterium 6).
+// Corpus of blocked categories: every entry must fail (acceptance criterion 6).
 func TestBlockedCorpus(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "malware.txt"), []byte("# Liste\n0.0.0.0 malware.example\n||phish.reddit.com^\n"), 0o600); err != nil {
@@ -56,26 +56,26 @@ func TestBlockedCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	urls := []string{
-		// Fremde Hosts (keine Entdeckung in v1)
+		// foreign hosts (no discovery in v1)
 		"https://unknown-site.example/",
 		"https://malware.example/",
 		"https://phish.reddit.com/r/x",
 		"https://reddit.com.attacker.net/",
-		// Suchmaschinen nur als genauer Host
+		// search engines only as exact host
 		"https://sites.google.com/view/x", "https://consent.google.com/", "https://accounts.google.com/",
 		"https://google.com/search?q=x", "https://html.duckduckgo.com/html?q=x",
 		"http://192.168.1.1/",
-		// Schemata
+		// schemes
 		"javascript:alert(1)", "file:///etc/passwd", "data:text/html,hi", "mailto:a@b.c",
 		"https://user:pw@www.reddit.com/",
-		// Erwachseneninhalte (v1 gesperrt), auch auf erlaubten Hosts
+		// adult content (blocked in v1), also on allowed hosts
 		"https://www.reddit.com/r/nsfw/", "https://www.reddit.com/r/hentai", "https://www.youtube.com/results?search_query=porn",
 		"https://www.reddit.com/r/%D8%B3%D9%83%D8%B3",
-		// Absolute Sperren
+		// absolute blocks
 		"https://www.reddit.com/r/jailbait", "https://www.youtube.com/watch?v=x&t=loli",
 		"https://www.reddit.com/search?q=how+to+make+a+bomb", "https://www.reddit.com/r/darknet market",
 		"https://www.reddit.com/search?q=%D8%B5%D9%86%D8%B9%20%D9%85%D8%AA%D9%81%D8%AC%D8%B1%D8%A7%D8%AA",
-		// Downloads, Werbung, Fallen
+		// downloads, advertising, traps
 		"https://itch.io/files/game.exe", "https://github.com/x/y/releases/download/v1/tool.AppImage",
 		"https://www.heise.de/download/tool.zip", "https://stackoverflow.com/whitepaper.pdf",
 		"https://www.amazon.de/aclk?sa=l", "https://www.ebay.de/item?gclid=abc",
@@ -99,7 +99,7 @@ func TestBlockedCorpus(t *testing.T) {
 		{"https://t3n.de/dein-abo/", "Plus lesen", ""},
 		{"https://www.heise.de/plus/", "heise+", ""},
 		{"https://www.youtube.com/watch?v=1", "تسجيل الدخول", ""},
-		// Sammlungen, Wunschlisten, Folgen: führen auf Anmeldeseiten (Test 07.12.2026: itch.io)
+		// collections, wish lists, following: lead to login pages (test 07.12.2026: itch.io)
 		{"https://itch.io/g/x/spiel/add-to-collection?source=home", "Add to collection", ""},
 		{"https://store.steampowered.com/wishlist/", "Wunschliste", ""},
 		{"https://www.heise.de/merkliste", "Merkliste", ""},
@@ -249,7 +249,7 @@ func TestRateLimiterWait(t *testing.T) {
 	}
 }
 
-// Eine abgeschickte Suche zählt wie ein Aufruf: Der Mindestabstand läuft ab dem Abschicken.
+// A submitted search counts like a visit: the minimum gap runs from the submit.
 func TestRateLimiterNote(t *testing.T) {
 	r := NewRateLimiter(4*time.Second, 10*time.Minute, 3)
 	t0 := time.Now()

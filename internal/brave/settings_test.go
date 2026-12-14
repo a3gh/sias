@@ -79,8 +79,8 @@ func TestUserDir(t *testing.T) {
 	if UserDir(noDefault, "Profile 1", []string{"Profile 1"}, "") != "Profile 2" {
 		t.Fatal("ohne Default: Rausch-Profil als Nutzerprofil")
 	}
-	// Eingestelltes Profil (sias profiles echt) vor Default; ein Rausch-Profil oder ein fehlender
-	// Ordner zählt nicht.
+	// Configured profile (sias profiles echt) before Default; a noise profile or a missing folder
+	// does not count.
 	if UserDir(profs, "Profile 1", []string{"Profile 1"}, "Profile 2") != "Profile 2" {
 		t.Fatal("eingestelltes Profil übergangen")
 	}

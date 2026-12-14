@@ -10,14 +10,13 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Langsame Drift (Pflichtenheft F-P3, F-D4): Interessen und Lieblingsseiten einer Persona
-// verschieben sich über Wochen, nicht von Sitzung zu Sitzung. Jeder Bereich und jede Startseite
-// bekommt einen Faktor aus glattem Rauschen über die Zeit, abgeleitet aus Persona, Name und
-// Kalenderwoche – ohne gespeicherten Zustand, auf jedem Rechner gleich. Die Abschweifung bleibt
-// fest.
-// Stärke: vorgaben.AreaDriftAmp, vorgaben.SeedDriftAmp.
+// Slow drift (spec F-P3, F-D4): a persona's interests and favourite pages shift over weeks,
+// not from session to session. Every area and every start page gets a factor from smooth
+// noise over time, derived from persona, name and calendar week – without stored state, the
+// same on every computer. The digression stays fixed.
+// Strength: vorgaben.AreaDriftAmp, vorgaben.SeedDriftAmp.
 
-// smoothNoise: Wert in etwa [-1, 1], ändert sich stetig; eine Woche und vier Wochen als Takte.
+// smoothNoise: value in about [-1, 1], changes smoothly; one week and four weeks as periods.
 func smoothNoise(key string, t time.Time) float64 {
 	weeks := float64(t.Unix()) / (7 * 86400)
 	return 0.6*octave(key+"|w", weeks) + 0.4*octave(key+"|m", weeks/4)
@@ -31,12 +30,12 @@ func octave(key string, x float64) float64 {
 	return a + (b-a)*s
 }
 
-// hashUnit: fester Pseudozufall in [-1, 1] für key und Stützstelle i.
+// hashUnit: fixed pseudo-random value in [-1, 1] for key and support point i.
 func hashUnit(key string, i int64) float64 {
 	h := fnv.New64a()
 	h.Write([]byte(key + "|" + strconv.FormatInt(i, 10)))
 	x := h.Sum64()
-	// splitmix64-Finalizer: FNV allein mischt die oberen Bits bei ähnlichen Schlüsseln kaum.
+	// splitmix64 finalizer: FNV alone hardly mixes the upper bits for similar keys.
 	x ^= x >> 30
 	x *= 0xbf58476d1ce4e5b9
 	x ^= x >> 27
@@ -45,7 +44,7 @@ func hashUnit(key string, i int64) float64 {
 	return float64(x>>11)/float64(1<<53)*2 - 1
 }
 
-// areaWeights: Gewichte der Bereiche zur Zeit t, mit Drift.
+// areaWeights: weights of the areas at time t, with drift.
 func areaWeights(p *persona.Persona, t time.Time) []float64 {
 	w := make([]float64, len(p.Bereiche))
 	for i, b := range p.Bereiche {
@@ -57,7 +56,7 @@ func areaWeights(p *persona.Persona, t time.Time) []float64 {
 	return w
 }
 
-// seedWeight: relatives Gewicht einer Startseite zur Zeit t.
+// seedWeight: relative weight of a start page at time t.
 func seedWeight(p *persona.Persona, area, seed string, t time.Time) float64 {
 	return math.Exp(vorgaben.SeedDriftAmp * smoothNoise(p.Persona.ID+"|"+area+"|"+seed, t))
 }

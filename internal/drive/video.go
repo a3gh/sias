@@ -12,23 +12,22 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Video (F-N6): Auf einer Seite mit einem großen Video (YouTube, Nachrichtenvideos) schaut die
-// Persona meist eine Weile zu: manche brechen nach Sekunden ab, andere sehen einen Teil oder
-// das ganze Video. Wiedergabe stumm (der Tab ist stummgeschaltet) und in niedriger Qualität;
-// das geschätzte Volumen geht ins Budget (7.1).
-// Anteile und Grenzen: vorgaben.Video*.
+// Video (F-N6): on a page with a large video (YouTube, news videos) the persona mostly watches
+// for a while: some abort after seconds, others watch part or the whole video. Playback muted
+// (the tab is muted) and in low quality; the estimated volume goes into the budget (7.1).
+// Shares and limits: vorgaben.Video*.
 
-// watchPlan: wie lange eine Persona ein Video der Länge length (Sekunden) ansieht, höchstens
-// left. 0: nicht schauen.
+// watchPlan: how long a persona watches a video of length length (seconds), at most left.
+// 0: do not watch.
 func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration {
 	if length < vorgaben.VideoMinLen || rng.Float64() >= vorgaben.VideoWatch {
 		return 0
 	}
 	var sec float64
 	if rng.Float64() < vorgaben.VideoBounce {
-		sec = vorgaben.VideoKurzMin + rng.Float64()*vorgaben.VideoKurzSpanne // reingeschaut, weg
+		sec = vorgaben.VideoKurzMin + rng.Float64()*vorgaben.VideoKurzSpanne // peeked in, gone
 	} else {
-		// Teil oder ganz: Anteil gleichverteilt zwischen 20 % und 100 %, ein Viertel bis zum Ende.
+		// Part or whole: share uniform between 20 % and 100 %, a quarter to the end.
 		f := vorgaben.VideoTeilMin + vorgaben.VideoTeilSpanne*rng.Float64()
 		if rng.Float64() < vorgaben.VideoGanz {
 			f = 1
@@ -39,7 +38,7 @@ func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration
 	return min(d, vorgaben.VideoMax, max(left, 0))
 }
 
-// videoPage: Auf der Seite geht es um ein Video (Adresse eines Videos oder Videoportal).
+// videoPage: the page is about a video (address of a video or video portal).
 func videoPage(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -54,10 +53,10 @@ func videoPage(raw string) bool {
 	return strings.Contains(u.Path, "/watch") || strings.Contains(u.Path, "/video")
 }
 
-// watch schaut das Video der aktuellen Seite, falls es eines gibt und die Persona will.
-// Rückgabe: true, wenn geschaut wurde (dann entfällt das normale Verweilen).
+// watch watches the current page's video if there is one and the persona wants to.
+// Returns true if it watched (then the normal dwelling is skipped).
 func (s *session) watch(ctx context.Context, page string) (bool, error) {
-	// Dieselbe Seite nicht zweimal schauen (z. B. Startseite mit Video, zu der man zurückkehrt).
+	// Do not watch the same page twice (e.g. start page with a video one returns to).
 	key := strip(page)
 	if s.seenVideo[key] {
 		return false, nil
@@ -70,9 +69,9 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		return false, nil
 	}
 	length, _ := pr["duration"].(float64)
-	// Länge noch nicht geladen: YouTube lädt die Videodaten erst beim Abspielen und startet
-	// ohne echten Klick nicht selbst. Also stumm starten und auf die Länge warten; will die
-	// Persona dann nicht schauen, wird wieder angehalten.
+	// Length not loaded yet: YouTube only loads the video data on playback and does not start by
+	// itself without a real click. So start muted and wait for the length; if the persona then
+	// does not want to watch, pause again.
 	started := false
 	if length == 0 {
 		quality := "large"
@@ -82,8 +81,8 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		_, _ = s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "play", "quality": quality}, 15*time.Second)
 		started = true
 	}
-	// Außerhalb von Videoseiten (Spiele, Nachrichten) bleibt die Länge meist aus: dort nur kurz
-	// warten statt auf jeder Seite 9 s (kongregate.com, 12.12.2026).
+	// Outside video pages (games, news) the length mostly stays absent: only wait briefly there
+	// instead of 9 s on every page (kongregate.com, 12.12.2026).
 	tries := 2
 	if videoPage(page) {
 		tries = 6
@@ -111,7 +110,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		}
 		return false, nil
 	}
-	// Video auf einer Startseite (Aufmacher): nur kurz hineinsehen.
+	// Video on a start page (lead item): only take a short look.
 	if u, err := url.Parse(page); err == nil && strings.Trim(u.Path, "/") == "" {
 		plan = min(plan, time.Duration(vorgaben.VideoKurzMin+s.rng.IntN(vorgaben.VideoKurzSpanne))*time.Second)
 	}
@@ -135,7 +134,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	start := time.Now()
 	watched := func() time.Duration { return time.Since(start) }
 	defer func() {
-		// Geschätztes Volumen: Zuschauzeit mal Rate (Puffer ignoriert).
+		// Estimated volume: watching time times rate (buffer ignored).
 		if s.o.OnVideo != nil {
 			s.o.OnVideo(int64(watched().Seconds() * rate))
 		}
@@ -150,7 +149,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 		}
 		st, err := s.srv.Call("video", map[string]any{"tabId": s.tab, "action": "probe"}, 15*time.Second)
 		if err != nil || st["found"] != true || st["ended"] == true {
-			break // Seite gewechselt (Autoplay des nächsten Videos o. Ä.) oder Video zu Ende
+			break // page changed (autoplay of the next video or similar) or video over
 		}
 		if st["paused"] == true {
 			if retried {

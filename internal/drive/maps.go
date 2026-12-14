@@ -10,12 +10,12 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Maps-Ausflüge (P4, 11.12.2026): In deinem Verlauf stammen die meisten schnellen Besuchsketten
-// (1–2 s Abstand, je Besuch ein Opener, Dauer etwa 1 s) aus Google Maps – jede neue Kartenansicht
-// steht als eigener Besuch in der History. Das Rauschen hatte nichts Vergleichbares.
+// Maps trips (P4, 11.12.2026): in your history most fast visit chains (1–2 s apart, an opener
+// per visit, duration about 1 s) come from Google Maps – every new map view appears as a visit
+// of its own in the history. The noise had nothing comparable.
 
-// wantMaps: jetzt einen Maps-Ausflug machen? Höchstens einer je Sitzung (bei dir meist einer),
-// mit Wahrscheinlichkeit Mix.Karte, zu einem zufälligen Zeitpunkt. MapsTest: gleich und öfter.
+// wantMaps: make a Maps trip now? At most one per session (usually one for you), with
+// probability Mix.Karte, at a random point in time. MapsTest: right away and more often.
 func (s *session) wantMaps() bool {
 	if len(s.p.Persona.Orte) == 0 {
 		return false
@@ -32,16 +32,16 @@ func (s *session) wantMaps() bool {
 	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < vorgaben.MapsAusflug
 }
 
-// mapsMoves: Zahl der Kartenbewegungen. Maps schreibt je Bewegung etwa 1,2 Ansichten in die
-// History (Tests 11.12.2026: 37 Ansichten aus 31 Bewegungen); Streuung log-normal wie bei dir
-// (Median 18, 10 % bei 2, 90 % bei 79), nach oben begrenzt.
+// mapsMoves: number of map moves. Maps writes about 1.2 views per move into the history (tests
+// 11.12.2026: 37 views from 31 moves); spread log-normal as for you (median 18, 10 % at 2,
+// 90 % at 79), capped at the top.
 func (s *session) mapsMoves() int {
-	med := max(s.o.Mix.KarteAnsichten, vorgaben.KarteAnsichtenMin) / 1.2 // Ansichten je Bewegung (Maps)
+	med := max(s.o.Mix.KarteAnsichten, vorgaben.KarteAnsichtenMin) / 1.2 // views per move (Maps)
 	n := int(math.Round(med * math.Exp(vorgaben.MapsSigma*s.rng.NormFloat64())))
 	return min(max(n, vorgaben.MapsMovesMin), vorgaben.MapsMovesMax)
 }
 
-// mapsTrip sucht einen Ort auf Google Maps und bewegt die Karte einige Male (ziehen, zoomen).
+// mapsTrip searches a place on Google Maps and moves the map a few times (drag, zoom).
 func (s *session) mapsTrip(ctx context.Context) bool {
 	if s.srv == nil {
 		return false
@@ -57,7 +57,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		return false
 	}
 	if err := sleep(ctx, time.Duration(vorgaben.MapsLadenMs+s.rng.IntN(vorgaben.MapsLadenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
-		return true // gestoppt: nichts mehr aufrufen, die Hauptschleife endet
+		return true // stopped: visit nothing more, the main loop ends
 	}
 	if pg, err := s.page(); err == nil {
 		if s.consent(pg.URL) {
@@ -66,7 +66,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		}
 	}
 	s.maps++
-	// Captcha, Sperrseite oder offene Zustimmung: nichts bewegen, die Hauptschleife behandelt sie.
+	// Captcha, block page or open consent: move nothing, the main loop handles them.
 	if pg, err := s.page(); err != nil || !calibrate.IsMaps(pg.URL) {
 		s.trace("    Karte: Maps nicht geöffnet")
 		return true
@@ -74,7 +74,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 	n, done, moved := s.mapsMoves(), 0, 0
 	for i := 0; i < n; i++ {
 		if s.o.Duration > 0 && time.Since(s.start) >= s.o.Duration {
-			break // Sitzungsende gilt auch hier
+			break // the session end applies here too
 		}
 		kind := "drag"
 		if s.rng.Float64() < vorgaben.MapsZoom {
@@ -90,8 +90,8 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			moved++
 		}
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
-		// Meist gleich weiter (mapPan wartet selbst 1,5 s; bei dir 1–2 s je Ansicht), manchmal
-		// schaut die Persona genauer hin.
+		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view for you), sometimes the
+		// persona takes a closer look.
 		look := vorgaben.MapsBlickMs + s.rng.IntN(vorgaben.MapsBlickSpanneMs)
 		if s.rng.Float64() < vorgaben.MapsGenau {
 			look = vorgaben.MapsGenauMs + s.rng.IntN(vorgaben.MapsGenauSpanneMs)
@@ -101,9 +101,9 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		}
 	}
 	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse (geplant %d)", moved, done, n)
-	// Die Karte steht jetzt: Ab hier läuft die Lesezeit der Kartenseite. Sonst zählte der ganze
-	// Ausflug als Laden, und readingSince rechnete davon vorgaben.MaxLoadCredit auf die Lesezeit
-	// an – die Persona verließ die Karte direkt nach der letzten Bewegung (13.12.2026: 91 s).
+	// The map is still now: from here on the map page's reading time runs. Otherwise the whole
+	// trip counted as loading, and readingSince credited vorgaben.MaxLoadCredit of it to the
+	// reading time – the persona left the map right after the last move (13.12.2026: 91 s).
 	s.arrived = time.Now()
 	return true
 }

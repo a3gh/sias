@@ -7,21 +7,21 @@ import (
 	"time"
 )
 
-// Zeit: wofür die Zeit auf einer Seite draufging. Anlass (12.12.2026): In echten Sitzungen blieben
-// Seiten 22 s vorn statt der geplanten 9 s, in der Test-Instanz nicht; die History zeigt nicht,
-// worauf sias dabei wartet. Keine Adressen.
+// Zeit: where the time on a page went. Reason (12.12.2026): in real sessions pages stayed in
+// front 22 s instead of the planned 9 s, not in the test instance; the history does not show
+// what sias is waiting for meanwhile. No addresses.
 type Zeit struct {
 	Art      string        // lesen, video, spiel
-	Plan     time.Duration // gezogene Lesezeit
-	Laden    time.Duration // Aufruf bis „fertig geladen“ oder Ladegrenze; -1 = unbekannt
-	Einlesen time.Duration // Links lesen, bei kargen Seiten mehrmals
-	Banner   time.Duration // Cookie-Banner suchen
-	Video    time.Duration // Video suchen und ansehen
+	Plan     time.Duration // drawn reading time
+	Laden    time.Duration // visit until "finished loading" or load limit; -1 = unknown
+	Einlesen time.Duration // reading links, several times on sparse pages
+	Banner   time.Duration // looking for a cookie banner
+	Video    time.Duration // looking for and watching a video
 	Scrollen time.Duration
-	Pause    time.Duration // geplante Pause
-	Gesamt   time.Duration // angerechnete Ladezeit bis zur Entscheidung, wie es weitergeht
-	Weg      time.Duration // vom Ende des Lesens der vorigen Seite bis zum Aufruf dieser (Klicks, Tabs, Rate-Limit)
-	Abbruch  string        // Sitzung endete auf dieser Seite: Grund (ohne Adressen)
+	Pause    time.Duration // planned pause
+	Gesamt   time.Duration // credited load time until deciding how to go on
+	Weg      time.Duration // from the end of reading the previous page to visiting this one (clicks, tabs, rate limit)
+	Abbruch  string        // the session ended on this page: reason (without addresses)
 }
 
 func sek(d time.Duration) float64 { return math.Round(d.Seconds()*10) / 10 }
@@ -35,7 +35,7 @@ func (z Zeit) String() string {
 	return s
 }
 
-// zeitJSON: Sekunden mit einer Nachkommastelle.
+// zeitJSON: seconds with one decimal place.
 type zeitJSON struct {
 	Art      string  `json:"art"`
 	Plan     float64 `json:"plan"`

@@ -38,8 +38,8 @@ func TestCheckFlow(t *testing.T) {
 		s.Note(h, "", "pc-gaming", 0, now)
 		s.Note(h, "", "pc-gaming", 0, now)
 	}
-	s.Note("once.example", "", "pc-gaming", 0, now)       // einmal, ohne Relevanz: noch nicht reif
-	s.Note("relevant.example", "", "it-arbeit", 1.5, now) // einmal, aber relevant
+	s.Note("once.example", "", "pc-gaming", 0, now)       // once, without relevance: not ripe yet
+	s.Note("relevant.example", "", "it-arbeit", 1.5, now) // once, but relevant
 	e, err := s.Check(dir, now)
 	if err != nil {
 		t.Fatal(err)
@@ -56,12 +56,12 @@ func TestCheckFlow(t *testing.T) {
 	if s.Kandidaten["once.example"] == nil {
 		t.Error("unreifer Kandidat verloren")
 	}
-	// Gesperrt bleibt gesperrt: weitere Funde werden ignoriert.
+	// Blocked stays blocked: further finds are ignored.
 	s.Note("adult-cat.example", "", "pc-gaming", 5, now)
 	if s.Kandidaten["adult-cat.example"] != nil {
 		t.Error("gesperrte Domain wieder Kandidat")
 	}
-	// Speichern und Laden, nur für dich lesbar.
+	// Save and load, readable only by you.
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestQuotaAndFade(t *testing.T) {
 	if e, _ := s.Check(dir, now.Add(25*time.Hour)); len(e.Zugelassen) != NeuProTag {
 		t.Errorf("am zweiten Tag %d", len(e.Zugelassen))
 	}
-	// Ungenutzte Domains verblassen (F-D5).
+	// Unused domains fade (F-D5).
 	e, _ = s.Check(dir, now.Add(Verblassen+48*time.Hour))
 	if e.Verblasst != 2*NeuProTag || len(s.Zugelassen) != 0 {
 		t.Errorf("verblasst %d, übrig %d", e.Verblasst, len(s.Zugelassen))
@@ -157,7 +157,7 @@ func TestMaxKandidaten(t *testing.T) {
 	}
 }
 
-// Eine Sperre steht sofort auf der Platte und überlebt das Speichern eines älteren Standes.
+// A block is on disk at once and survives saving an older state.
 func TestBlockPersists(t *testing.T) {
 	s := store(t)
 	now := time.Now()
@@ -166,7 +166,7 @@ func TestBlockPersists(t *testing.T) {
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
-	old, err := LoadFile(s.path, "jonas") // z. B. paralleles 'sias entdeckung pruefen'
+	old, err := LoadFile(s.path, "jonas") // e.g. a parallel 'sias entdeckung pruefen'
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestEntryHost(t *testing.T) {
 	s := store(t)
 	now := time.Now()
 	s.Note("good.example", "www.good.example", "x", 2, now)
-	s.Note("other.example", "evil.example", "x", 2, now) // passt nicht zur Domain: verworfen
+	s.Note("other.example", "evil.example", "x", 2, now) // does not fit the domain: dropped
 	if _, err := s.Check(dir, now); err != nil {
 		t.Fatal(err)
 	}

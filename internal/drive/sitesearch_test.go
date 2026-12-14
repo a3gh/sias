@@ -51,7 +51,7 @@ func TestVariantOf(t *testing.T) {
 			t.Errorf("variantOf(%s, %s) = %v", c.a, c.b, got)
 		}
 	}
-	// Auf einer Videoseite bleiben Empfehlungen wählbar, Übersetzungen nicht.
+	// On a video page recommendations stay selectable, translations do not.
 	p, f, rng := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://www.youtube.com/watch?v=A"}, Links: []link{
 		{"https://www.youtube.com/watch?v=A&t=10s", "Kapitel", "", ""},

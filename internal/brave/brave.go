@@ -1,4 +1,4 @@
-// Package brave findet die installierte Brave-Binary und liest Profilinformationen (nur lesend).
+// Package brave finds the installed Brave binary and reads profile information (read-only).
 package brave
 
 import (
@@ -16,7 +16,7 @@ import (
 
 var kandidaten = []string{"brave-browser", "brave", "brave-browser-stable"}
 
-// Binary liefert den Pfad zur installierten Brave-Binary.
+// Binary returns the path to the installed Brave binary.
 func Binary() (string, error) {
 	if p := os.Getenv("SIAS_BRAVE"); p != "" {
 		return p, nil
@@ -29,7 +29,7 @@ func Binary() (string, error) {
 	return "", errors.New("Brave nicht gefunden (SIAS_BRAVE setzen)")
 }
 
-// Version liefert z. B. "Brave Browser 158.1.100.59".
+// Version returns e.g. "Brave Browser 158.1.100.59".
 func Version(bin string) (string, error) {
 	out, err := exec.Command(bin, "--version").Output()
 	if err != nil {
@@ -38,7 +38,7 @@ func Version(bin string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// UserDataDir ist das Brave-Datenverzeichnis des Nutzers.
+// UserDataDir is the user's Brave data directory.
 func UserDataDir() (string, error) {
 	if d := os.Getenv("SIAS_BRAVE_DATA"); d != "" {
 		return d, nil
@@ -46,8 +46,8 @@ func UserDataDir() (string, error) {
 	return standardDataDir()
 }
 
-// standardDataDir: Datenverzeichnis, das Brave ohne --user-data-dir nutzt. Einzige Stelle mit dem
-// Pfad; ein anderer Chromium-Browser bräuchte nur hier (und bei kandidaten) einen eigenen Wert.
+// standardDataDir: data directory Brave uses without --user-data-dir. The only place with the
+// path; another Chromium browser would only need its own value here (and in kandidaten).
 func standardDataDir() (string, error) {
 	cfg, err := os.UserConfigDir()
 	if err != nil {
@@ -56,11 +56,11 @@ func standardDataDir() (string, error) {
 	return filepath.Join(cfg, "BraveSoftware", "Brave-Browser"), nil
 }
 
-// DefaultProfile: Profilordner, den Brave (wie jeder Chromium-Browser) zuerst anlegt.
+// DefaultProfile: profile folder Brave (like every Chromium browser) creates first.
 const DefaultProfile = "Default"
 
-// RealProfile: Ordner deines echten Profils – eingestellt (sias profiles echt, state.EchtesProfil)
-// oder DefaultProfile.
+// RealProfile: folder of your real profile – configured (sias profiles echt,
+// state.EchtesProfil) or DefaultProfile.
 func RealProfile(wish string) string {
 	if wish != "" {
 		return wish
@@ -68,13 +68,13 @@ func RealProfile(wish string) string {
 	return DefaultProfile
 }
 
-// Profile beschreibt ein Brave-Profil aus "Local State".
+// Profile describes a Brave profile from "Local State".
 type Profile struct {
-	Dir  string // Ordnername, z. B. "Default" oder "Profile 3"
-	Name string // Anzeigename
+	Dir  string // folder name, e.g. "Default" or "Profile 3"
+	Name string // display name
 }
 
-// Profiles liest die Profilliste und das zuletzt genutzte Profil.
+// Profiles reads the profile list and the last used profile.
 func Profiles(dataDir string) ([]Profile, string, error) {
 	b, err := os.ReadFile(filepath.Join(dataDir, "Local State"))
 	if err != nil {
@@ -99,7 +99,8 @@ func Profiles(dataDir string) ([]Profile, string, error) {
 	return ps, ls.Profile.LastUsed, nil
 }
 
-// Running meldet, ob Brave des Nutzers läuft (Prozess mit der Binary, ohne sias-eigene Instanzen).
+// Running reports whether the user's Brave is running (process with the binary, without sias's
+// own instances).
 func Running(exclude string) bool {
 	entries, _ := os.ReadDir("/proc")
 	for _, e := range entries {
@@ -119,11 +120,11 @@ func Running(exclude string) bool {
 	return false
 }
 
-// RunningFor meldet, ob ein Brave-Hauptprozess mit diesem Datenverzeichnis läuft.
+// RunningFor reports whether a Brave main process with this data directory is running.
 func RunningFor(dataDir string) bool { return len(MainPIDs(dataDir)) > 0 }
 
-// MainPIDs liefert die Brave-Hauptprozesse (keine Renderer/Helfer) für ein Datenverzeichnis.
-// Prozesse ohne --user-data-dir nutzen das Standardverzeichnis des Nutzers.
+// MainPIDs returns the Brave main processes (no renderers/helpers) for a data directory.
+// Processes without --user-data-dir use the user's default directory.
 func MainPIDs(dataDir string) []int {
 	var pids []int
 	def, _ := standardDataDir()
@@ -153,16 +154,15 @@ func MainPIDs(dataDir string) []int {
 
 var uddRe = regexp.MustCompile(`--user-data-dir=(.+?)(?: --|$)`)
 
-// parseCmdline wertet /proc/<pid>/cmdline aus. Chromium überschreibt den Prozesstitel und
-// fasst dabei alle Argumente zu EINEM durch Leerzeichen getrennten String zusammen;
-// beide Formen werden unterstützt.
+// parseCmdline parses /proc/<pid>/cmdline. Chromium overwrites the process title and joins all
+// arguments into ONE space-separated string; both forms are supported.
 func parseCmdline(raw []byte) (exe, userDataDir string, child, ok bool) {
 	parts := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 	if len(parts) == 0 || parts[0] == "" {
 		return "", "", false, false
 	}
 	if len(parts) > 1 {
-		// Normale Form: exakt getrennte Argumente.
+		// Normal form: exactly separated arguments.
 		exe = parts[0]
 		for _, a := range parts[1:] {
 			if strings.HasPrefix(a, "--type=") {
@@ -173,7 +173,7 @@ func parseCmdline(raw []byte) (exe, userDataDir string, child, ok bool) {
 			}
 		}
 	} else {
-		// Umgeschriebener Prozesstitel: alles in einem String.
+		// Rewritten process title: everything in one string.
 		s := parts[0]
 		exe = s
 		if i := strings.Index(s, " --"); i >= 0 {
@@ -190,8 +190,8 @@ func parseCmdline(raw []byte) (exe, userDataDir string, child, ok bool) {
 	return exe, userDataDir, child, true
 }
 
-// stripTrailingURLs entfernt angehängte Positionsargumente (URLs), die im umgeschriebenen
-// Prozesstitel nicht vom letzten Flag-Wert zu trennen sind.
+// stripTrailingURLs removes appended positional arguments (URLs) that cannot be told apart
+// from the last flag value in the rewritten process title.
 func stripTrailingURLs(v string) string {
 	for {
 		i := strings.LastIndex(v, " ")

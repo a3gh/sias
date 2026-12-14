@@ -16,11 +16,10 @@ import (
 	"sias/internal/state"
 )
 
-// Test-Instanz: ein eigenes Brave mit eigenem Datenordner für Testsitzungen (sias drive
-// -testinstanz). Ein Absturz oder Fehler trifft dann nie dein eigenes Brave, deine Tabs oder
-// Anmeldungen. Die Erweiterung lädt sie bei jedem Start aus einer eigenen Kopie
-// (--load-extension); so lassen sich andere Stände testen, ohne dass dein Brave andere Dateien
-// sieht.
+// Test instance: a separate Brave with its own data folder for test sessions (sias drive
+// -testinstanz). A crash or bug then never hits your own Brave, your tabs or logins. It loads
+// the extension from its own copy at every start (--load-extension); that way other
+// revisions can be tested without your Brave seeing other files.
 
 const testProfile = "Default"
 
@@ -34,15 +33,15 @@ func testDataDir() (string, error) {
 
 func testExtDir(dd string) string { return dd + "-extension" }
 
-// syncTestExtension kopiert extension/ (Arbeitsverzeichnis, sonst eingebettet) in die Kopie der Test-Instanz. Die
-// Kopie bekommt eine eigene Versionsnummer aus dem Inhalt: Bei gleicher Version hält Brave am
-// alten Service Worker fest.
+// syncTestExtension copies extension/ (working tree, otherwise embedded) into the test
+// instance's copy. The copy gets its own version number derived from the content: with the
+// same version Brave keeps the old service worker.
 func syncTestExtension(dd string) error {
 	dst := testExtDir(dd)
 	if err := os.MkdirAll(dst, 0o700); err != nil {
 		return err
 	}
-	// Arbeitsverzeichnis mit extension/ (Entwicklung, Diagnose-Builds), sonst die eingebettete.
+	// Working tree with extension/ (development, diagnostic builds), otherwise the embedded one.
 	files, names, err := extension.Files()
 	if err != nil {
 		return err
@@ -81,8 +80,8 @@ func syncTestExtension(dd string) error {
 	return nil
 }
 
-// resetTestInstance löscht vor dem Start Sitzung und Service-Worker-Cache des Testprofils:
-// sonst stellt Brave Fenster früherer Tests wieder her oder startet alten Erweiterungscode.
+// resetTestInstance deletes the test profile's session and service worker cache before the
+// start: otherwise Brave restores windows of earlier tests or starts old extension code.
 func resetTestInstance(dd string) error {
 	for _, d := range []string{"Sessions", "Sessions_Encrypted", "Service Worker"} {
 		if err := os.RemoveAll(filepath.Join(dd, testProfile, d)); err != nil {
@@ -92,8 +91,8 @@ func resetTestInstance(dd string) error {
 	return nil
 }
 
-// stopTestInstance beendet eine laufende Test-Instanz (nur Prozesse mit genau diesem
-// Datenordner; dein Brave nie) und wartet bis zu 10 s.
+// stopTestInstance stops a running test instance (only processes with exactly this data
+// folder; never your Brave) and waits up to 10 s.
 func stopTestInstance(dd string) {
 	pids := brave.MainPIDs(dd)
 	for _, pid := range pids {
@@ -104,13 +103,13 @@ func stopTestInstance(dd string) {
 	}
 }
 
-// testReady: Datenordner und Native-Messaging-Host der Test-Instanz vorhanden?
+// testReady: do the test instance's data folder and native messaging host exist?
 func testReady(dd string) bool {
 	_, err := os.Stat(filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json"))
 	return err == nil
 }
 
-// testBraveArgs: Startparameter der Test-Instanz (ohne Ersteinrichtung und Nachfragen).
+// testBraveArgs: start parameters of the test instance (without first-run setup and prompts).
 func testBraveArgs(dd string) []string {
 	return []string{"--user-data-dir=" + dd, "--profile-directory=" + testProfile,
 		"--no-first-run", "--no-default-browser-check", "--disable-sync",

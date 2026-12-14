@@ -1,6 +1,7 @@
-// Package uptime liefert, wann der Rechner lief: je Wochentag und Stunde die Laufzeit in Stunden.
-// Quelle ist die Bootliste des systemd-Journals (erster bis letzter Eintrag je Boot). Andere
-// Systeme bräuchten hier eine eigene Quelle; ohne Daten plant sias wie früher nach dem Wochenprofil.
+// Package uptime reports when the computer ran: the uptime in hours per weekday and hour.
+// The source is the systemd journal's boot list (first to last entry per boot). Other systems
+// would need a source of their own here; without data sias plans by the weekly profile as
+// before.
 package uptime
 
 import (
@@ -9,10 +10,10 @@ import (
 	"time"
 )
 
-// Boot ist ein Zeitraum, in dem der Rechner lief.
+// Boot is a period in which the computer ran.
 type Boot struct{ Von, Bis time.Time }
 
-// Boots liest die Bootliste des Journals. Der laufende Boot endet jetzt.
+// Boots reads the journal's boot list. The current boot ends now.
 func Boots() ([]Boot, error) {
 	out, err := exec.Command("journalctl", "--list-boots", "-o", "json", "--no-pager").Output()
 	if err != nil {
@@ -36,7 +37,7 @@ func Boots() ([]Boot, error) {
 	return bs, nil
 }
 
-// Slots verteilt die Laufzeit in [von, bis) auf Wochentag (Mo=0) × Stunde (Ortszeit), in Stunden.
+// Slots distributes the uptime in [von, bis) over weekday (Mon=0) × hour (local time), in hours.
 func Slots(bs []Boot, von, bis time.Time) [7][24]float64 {
 	var s [7][24]float64
 	for _, b := range bs {

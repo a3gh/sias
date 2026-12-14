@@ -1,6 +1,6 @@
-// Package probe ist der S1-Testaufbau aus Phase P0: Eine separate Brave-Instanz (eigenes,
-// temporäres Datenverzeichnis) wird ferngesteuert, um Netzwerk-Fingerprints mit dem echten
-// Brave zu vergleichen. Im Betrieb (S2) wird dieser Weg nicht verwendet.
+// Package probe is the S1 test setup from phase P0: a separate Brave instance (own temporary
+// data directory) is remote-controlled to compare network fingerprints with the real Brave.
+// In operation (S2) this path is not used.
 package probe
 
 import (
@@ -21,18 +21,18 @@ import (
 	"sias/internal/xvfb"
 )
 
-// DefaultURL liefert TLS-, JA4- und HTTP/2-Fingerprint als JSON.
+// DefaultURL returns TLS, JA4 and HTTP/2 fingerprint as JSON.
 const DefaultURL = "https://tls.peet.ws/api/all"
 
-// Options steuern den Testlauf.
+// Options control the test run.
 type Options struct {
 	URL     string
-	Display string // "xvfb" oder "current"
+	Display string // "xvfb" or "current"
 	Timeout time.Duration
-	Keep    bool // Datenverzeichnis behalten
+	Keep    bool // keep the data directory
 }
 
-// Run startet Brave (S1), ruft URL auf und liefert den Seitentext (Roh-JSON).
+// Run starts Brave (S1), visits URL and returns the page text (raw JSON).
 func Run(ctx context.Context, o Options) ([]byte, error) {
 	bin, err := brave.Binary()
 	if err != nil {
@@ -62,14 +62,14 @@ func Run(ctx context.Context, o Options) ([]byte, error) {
 		chromedp.NoFirstRun,
 		chromedp.NoDefaultBrowserCheck,
 		chromedp.Env("DISPLAY=" + display),
-		// Bewusst KEINE chromedp-Standardflags (headless, enable-automation,
-		// disable-background-networking …): sie verändern das Netzwerkverhalten.
+		// Deliberately NO chromedp default flags (headless, enable-automation,
+		// disable-background-networking …): they change the network behaviour.
 	}
 	actx, cancelA := chromedp.NewExecAllocator(ctx, opts...)
 	defer cancelA()
 	bctx, cancelB := chromedp.NewContext(actx)
 	defer cancelB()
-	// Erster Aufruf ohne Timeout startet den Browser (ein Timeout hier würde ihn beenden).
+	// The first call without a timeout starts the browser (a timeout here would end it).
 	if err := chromedp.Do(bctx); err != nil {
 		return nil, fmt.Errorf("Brave starten: %w", err)
 	}
@@ -86,7 +86,7 @@ func Run(ctx context.Context, o Options) ([]byte, error) {
 	return ExtractJSON([]byte(body))
 }
 
-// ExtractJSON holt das JSON-Objekt aus Seitentext, gespeichertem HTML oder Roh-JSON.
+// ExtractJSON gets the JSON object from page text, saved HTML or raw JSON.
 func ExtractJSON(b []byte) ([]byte, error) {
 	s := string(b)
 	i, j := strings.Index(s, "{"), strings.LastIndex(s, "}")
@@ -100,10 +100,10 @@ func ExtractJSON(b []byte) ([]byte, error) {
 	return raw, nil
 }
 
-// Fingerprint sind die für den Vergleich relevanten Merkmale.
+// Fingerprint holds the features relevant for the comparison.
 type Fingerprint map[string]string
 
-// Felder, die zwischen echtem und gesteuertem Brave identisch sein müssen.
+// Fields that must be identical between the real and the controlled Brave.
 var vergleichsfelder = []struct{ name, path string }{
 	{"HTTP-Version", "http_version"},
 	{"User-Agent", "user_agent"},
@@ -114,7 +114,7 @@ var vergleichsfelder = []struct{ name, path string }{
 	{"HTTP/2 Akamai-Hash", "http2.akamai_fingerprint_hash"},
 }
 
-// Parse extrahiert die Vergleichsmerkmale aus dem JSON des Fingerprint-Dienstes.
+// Parse extracts the comparison features from the fingerprint service's JSON.
 func Parse(raw []byte) (Fingerprint, error) {
 	var m map[string]any
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -150,7 +150,7 @@ func lookup(m map[string]any, path string) (any, bool) {
 	return cur, true
 }
 
-// headerOrder liest die Header-Namen aus dem HEADERS-Frame (HTTP/2) bzw. HTTP/1.
+// headerOrder reads the header names from the HEADERS frame (HTTP/2) or HTTP/1.
 func headerOrder(m map[string]any) string {
 	var names []string
 	if frames, ok := lookup(m, "http2.sent_frames"); ok {
@@ -181,7 +181,7 @@ func headerOrder(m map[string]any) string {
 	return strings.Join(names, ", ")
 }
 
-// Diff vergleicht zwei Fingerprints und liefert die abweichenden Felder.
+// Diff compares two fingerprints and returns the differing fields.
 type Diff struct {
 	Feld, A, B string
 }
@@ -209,7 +209,7 @@ func Compare(a, b Fingerprint) (gleich []string, diffs []Diff) {
 	return
 }
 
-// SaveRaw schreibt Roh-JSON in das Zustandsverzeichnis und liefert den Pfad.
+// SaveRaw writes raw JSON into the state directory and returns the path.
 func SaveRaw(raw []byte, name string) (string, error) {
 	d, err := state.Dir()
 	if err != nil {

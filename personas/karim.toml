@@ -15,9 +15,9 @@ abdriften = 0.1
 max_tiefe = 12
 pdf = false
 
-# Erwachseneninhalte: nur Positivliste (Pflichtenheft F-X1a–c). Innerhalb der Plattformen frei
-# navigieren; Suchbegriffe stammen aus den Kategorien der Plattform selbst, in der jeweiligen
-# Sprachversion (de/en/ar), und durchlaufen den Titel-/Tag-Filter F-X1b.
+# Adult content: allow list only (spec F-X1a–c). Navigate freely within the platforms;
+# search terms come from the platforms' own categories, in the respective
+# language version (de/en/ar), and pass the title/tag filter F-X1b.
 [[bereich]]
 name = "erwachsen"
 art = "fokus"

@@ -15,14 +15,14 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// Mehrere Personas (F-P2): Gewichte in state.json, Wechsel pro Sitzung, jede im eigenen Profil.
+// Several personas (F-P2): weights in state.json, switch per session, each in its own profile.
 
-// AdultMax: Personas mit höherem Erwachsenen-Anteil bleiben aus der Mischung, solange der
-// Safety-Filter v1 Erwachseneninhalte für alle sperrt (Positivliste F-X1a fehlt) – sonst bliebe
-// von ihnen nur ein kleiner, untypischer Rest.
+// AdultMax: personas with a higher adult share stay out of the mix as long as safety filter v1
+// blocks adult content for everyone (allow list F-X1a missing) – otherwise only a small,
+// untypical remainder of them would be left.
 const AdultMax = vorgaben.AdultMax
 
-// Eligible prüft, ob p im Daemon surfen kann, und liefert den Profilordner.
+// Eligible checks whether p can browse in the daemon and returns the profile folder.
 func Eligible(p *persona.Persona) (string, error) {
 	if errs := p.Validate(); len(errs) > 0 {
 		return "", fmt.Errorf("ungültig: %v", errs[0])
@@ -44,8 +44,8 @@ func Eligible(p *persona.Persona) (string, error) {
 	return dir, nil
 }
 
-// PickPersona zieht nach weights eine geeignete Persona aus personaDir. skip meldet jede
-// ungeeignete (z. B. einmalig ins Journal).
+// PickPersona draws a suitable persona from personaDir according to weights. skip reports each
+// unsuitable one (e.g. once to the journal).
 func PickPersona(rng *rand.Rand, personaDir string, weights map[string]float64, skip func(id string, err error)) (*persona.Persona, string, error) {
 	ps, err := persona.LoadDir(personaDir)
 	if err != nil {
@@ -99,7 +99,7 @@ func PickPersona(rng *rand.Rand, personaDir string, weights map[string]float64, 
 	return c.p, c.dir, nil
 }
 
-// lowVideo: Videos in 360p, sobald die Hälfte des Tagesbudgets verbraucht ist (7.1).
+// lowVideo: videos in 360p once half of the daily budget is used (7.1).
 func lowVideo(sd string, st state.State) bool {
 	u, err := budget.Load(sd)
 	if err != nil {

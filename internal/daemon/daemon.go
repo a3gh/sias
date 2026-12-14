@@ -1,11 +1,11 @@
-// Package daemon ist der Dauerbetrieb von sias (sias run, als systemd-User-Dienst): Er wacht nach
-// dem Zeitmodell (internal/schedule) auf, entscheidet je nach Modus und Nutzeraktivität, ob eine
-// Sitzung beginnt, und führt sie aus (internal/drive).
+// Package daemon is sias's continuous operation (sias run, as systemd user service): it wakes
+// up according to the time model (internal/schedule), decides depending on mode and user
+// activity whether a session starts, and runs it (internal/drive).
 //
-// Protokoll (Pflichtenheft §6): Standardmäßig schreibt der Daemon nur Start, Ende und Fehler –
-// ohne URLs, Titel, Suchbegriffe und ohne Sitzungszeiten. -v ergänzt Sitzungsbeginn/-ende
-// (ohne URLs), -debug zusätzlich alle Einzelheiten. Beides landet im Journal und verrät, wann
-// Rauschen lief – nur zur Fehlersuche einschalten.
+// Logging (spec §6): by default the daemon only writes start, end and errors – without URLs,
+// titles, search terms and without session times. -v adds session start/end (without URLs),
+// -debug additionally all details. Both end up in the journal and reveal when noise ran – only
+// turn them on for debugging.
 package daemon
 
 import (
@@ -46,18 +46,18 @@ type Config struct {
 	I3Config   string
 	Verbose    bool
 	Debug      bool
-	Now        bool // erste Sitzung sofort (Test), danach nach Zeitplan
+	Now        bool // first session at once (test), then by schedule
 	Log        func(format string, a ...any)
 }
 
-// Status liegt im RAM ($XDG_RUNTIME_DIR/sias/daemon.json) für sias status.
+// Status lives in RAM ($XDG_RUNTIME_DIR/sias/daemon.json) for sias status.
 type Status struct {
 	PID   int       `json:"pid"`
 	Since time.Time `json:"since"`
 	Phase string    `json:"phase"` // wartet | Sitzung
 }
 
-// StatusFile liefert den Pfad der Statusdatei.
+// StatusFile returns the path of the status file.
 func StatusFile() (string, error) {
 	d, err := state.RuntimeDir()
 	if err != nil {
@@ -66,7 +66,7 @@ func StatusFile() (string, error) {
 	return filepath.Join(d, "daemon.json"), nil
 }
 
-// aktuellePhase: zuletzt geschriebene Phase, für die Stichproben (Abnahme 10.5).
+// aktuellePhase: last written phase, for the samples (acceptance 10.5).
 var aktuellePhase atomic.Value
 
 func writeStatus(phase string, since time.Time) {
@@ -79,7 +79,7 @@ func writeStatus(phase string, since time.Time) {
 	_ = os.WriteFile(p, b, 0o600)
 }
 
-// ReadStatus liest die Statusdatei; ok=false, wenn kein Daemon-Prozess dazu läuft.
+// ReadStatus reads the status file; ok=false if no daemon process for it is running.
 func ReadStatus() (Status, bool) {
 	p, err := StatusFile()
 	if err != nil {
@@ -99,21 +99,20 @@ func ReadStatus() (Status, bool) {
 	return s, true
 }
 
-// RecalibrateAfter: Alter der Kalibrierung, ab dem der Daemon neu kalibriert.
+// RecalibrateAfter: age of the calibration from which the daemon recalibrates.
 const RecalibrateAfter = vorgaben.RecalibrateAfter
 
-// EchtesProfil: Ordner deines echten Brave-Profils (eingestellt mit sias profiles echt, sonst
-// "Default").
+// EchtesProfil: folder of your real Brave profile (configured with sias profiles echt,
+// otherwise "Default").
 func EchtesProfil() string { return brave.RealProfile(echtesWunsch()) }
 
-// echtesWunsch: eingestelltes echtes Profil, leer = automatisch.
+// echtesWunsch: configured real profile, empty = automatic.
 func echtesWunsch() string {
 	st, _ := state.Load()
 	return st.EchtesProfil
 }
 
-// Recalibrate wertet den Verlauf deines Profils (90 Tage) neu aus und speichert die
-// Verteilungen.
+// Recalibrate re-evaluates your profile's history (90 days) and stores the distributions.
 func Recalibrate() (calibrate.Stats, error) {
 	dd, err := brave.UserDataDir()
 	if err != nil {
@@ -129,8 +128,8 @@ func Recalibrate() (calibrate.Stats, error) {
 	return st, SaveCalibration(st)
 }
 
-// MitLaufzeit trägt ein, wann der Rechner seit since lief (Bootliste). Reicht die Liste nicht so
-// weit zurück, bleibt die Laufzeit leer und sias plant nach dem Wochenprofil.
+// MitLaufzeit records when the computer ran since since (boot list). If the list does not
+// reach back that far, the uptime stays empty and sias plans by the weekly profile.
 func MitLaufzeit(st *calibrate.Stats, since time.Time) {
 	bs, err := uptime.Boots()
 	if err != nil || len(bs) == 0 || bs[0].Von.After(since) {
@@ -139,9 +138,9 @@ func MitLaufzeit(st *calibrate.Stats, since time.Time) {
 	st.Laufzeit = uptime.Slots(bs, since, time.Now())
 }
 
-// RegenerateBasis erzeugt die Basis-Persona (F-P5) aus den Themen deines Profils der
-// letzten days Tage neu und schreibt sie nach persona.GeneratedFile. Aus dem Verlauf bleiben nur
-// Anteile; zurückgegeben werden sie zur Anzeige.
+// RegenerateBasis regenerates the base persona (F-P5) from the topics of your profile over the
+// last days days and writes it to persona.GeneratedFile. Only shares remain from the history;
+// they are returned for display.
 func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, error) {
 	var in basis.Interessen
 	k, err := basis.LoadKatalog()
@@ -169,9 +168,9 @@ func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, erro
 	return p, in, path, basis.Write(p, path, in)
 }
 
-// PrepareDiscovery lädt das Entdeckungs-Gedächtnis der Persona und prüft reife Kandidaten
-// offline (F-D7), wenn die Entdeckung eingeschaltet ist und die Persona sie darf; sonst nil.
-// Protokolliert nur Zahlen, nie Hosts.
+// PrepareDiscovery loads the persona's discovery memory and checks ripe candidates offline
+// (F-D7) if discovery is switched on and the persona may use it; otherwise nil.
+// Logs only numbers, never hosts.
 func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, logf, vlog func(string, ...any)) *discover.Store {
 	if !st.Entdeckung {
 		return nil
@@ -185,7 +184,7 @@ func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, l
 		return nil
 	}
 	if e, err := ds.Check(blocklistDir, time.Now()); err != nil {
-		// Ohne Listen wird nichts neu zugelassen; bereits geprüfte Domains bleiben nutzbar.
+		// Without lists nothing new is admitted; already checked domains stay usable.
 		logf("Entdeckung: Prüfung entfällt: %v", err)
 	} else if e.Geprueft > 0 || e.Verblasst > 0 {
 		vlog("Entdeckung: %d geprüft, %d zugelassen, %d gesperrt, %d verblasst", e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
@@ -196,9 +195,9 @@ func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, l
 	return ds
 }
 
-// PrepareQueries lädt das Gedächtnis der gelernten Suchbegriffe (F-D2, F-P4), wenn die
-// Entdeckung aus ist. Es gilt für dieselben Personas wie die Entdeckung (discover.Eligible);
-// neue Domains kommen dabei nie hinzu. nil, wenn nicht erlaubt oder nicht lesbar.
+// PrepareQueries loads the memory of learned search terms (F-D2, F-P4) when discovery is off.
+// It applies to the same personas as discovery (discover.Eligible); new domains are never
+// added that way. nil if not allowed or not readable.
 func PrepareQueries(p *persona.Persona, logf func(string, ...any)) *discover.Store {
 	if ok, _ := discover.Eligible(p); !ok {
 		return nil
@@ -212,16 +211,16 @@ func PrepareQueries(p *persona.Persona, logf func(string, ...any)) *discover.Sto
 	return ds
 }
 
-// AvoidNow: Hosts, die nach Captcha oder Sperrseite noch gemieden werden (leer bei Fehlern).
+// AvoidNow: hosts still avoided after a captcha or block page (empty on errors).
 func AvoidNow(dir string) map[string]time.Time {
 	m, _ := avoid.Load(dir, time.Now())
 	return m
 }
 
-// CaptchaPause: so lange ruht sias, nachdem eine Suchmaschine ein Captcha verlangt hat.
+// CaptchaPause: how long sias rests after a search engine demanded a captcha.
 const CaptchaPause = vorgaben.CaptchaPause
 
-// pauseFor pausiert sias für d (verlängert eine kürzere Pause, verkürzt keine längere).
+// pauseFor pauses sias for d (extends a shorter pause, never shortens a longer one).
 func pauseFor(d time.Duration) error {
 	st, err := state.Load()
 	if err != nil {
@@ -234,7 +233,7 @@ func pauseFor(d time.Duration) error {
 	return nil
 }
 
-// basisEnabled: Die Basis-Persona wird nur neu erzeugt, wenn du sie mit 'sias basis' angelegt hast.
+// basisEnabled: the base persona is only regenerated if you created it with 'sias basis'.
 func basisEnabled() bool {
 	path, err := persona.GeneratedFile()
 	if err != nil {
@@ -244,7 +243,7 @@ func basisEnabled() bool {
 	return err == nil
 }
 
-// SaveCalibration speichert die Verteilungen (nur Statistik, keine URLs).
+// SaveCalibration stores the distributions (statistics only, no URLs).
 func SaveCalibration(st calibrate.Stats) error {
 	d, err := state.Dir()
 	if err != nil {
@@ -257,7 +256,7 @@ func SaveCalibration(st calibrate.Stats) error {
 	return os.WriteFile(filepath.Join(d, "calibration.json"), b, 0o600)
 }
 
-// LoadCalibration liest die gespeicherten Verteilungen.
+// LoadCalibration reads the stored distributions.
 func LoadCalibration() (calibrate.Stats, error) {
 	var st calibrate.Stats
 	d, err := state.Dir()
@@ -271,7 +270,7 @@ func LoadCalibration() (calibrate.Stats, error) {
 	return st, json.Unmarshal(b, &st)
 }
 
-// Run läuft, bis ctx endet oder sias ausgeschaltet wird (dann Rückgabe nil, Exit-Code 0).
+// Run runs until ctx ends or sias is switched off (then returns nil, exit code 0).
 func Run(ctx context.Context, c Config) error {
 	logf := c.Log
 	vlog := func(string, ...any) {}
@@ -317,12 +316,12 @@ func Run(ctx context.Context, c Config) error {
 	}
 	mon, err := activity.Open()
 	if err != nil {
-		// Ohne X-Verbindung ist der Nutzer nie „aktiv“: parallel pausiert, gemischt läuft wie autonom.
+		// Without an X connection the user is never "active": parallel pauses, gemischt runs like autonom.
 		logf("Aktivitätserkennung nicht verfügbar: %v", err)
 	}
 	defer mon.Close()
 
-	// Virtueller Monitor nur, solange der Daemon läuft.
+	// Virtual monitor only while the daemon runs.
 	if made, err := wm.SetupVirt(); err != nil {
 		logf("Virtueller Monitor: %v", err)
 	} else if made {
@@ -334,7 +333,7 @@ func Run(ctx context.Context, c Config) error {
 	}
 
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
-	// Stichproben für Abnahme 10.5 (Datenvolumen, Speicher) – nur lokal, kein Netzverkehr.
+	// Samples for acceptance 10.5 (data volume, memory) – local only, no network traffic.
 	go messung.Sammeln(ctx, sd, func() bool { v, _ := aktuellePhase.Load().(string); return v == "Sitzung" })
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
@@ -349,14 +348,14 @@ func Run(ctx context.Context, c Config) error {
 	g := &guard.Check{}
 	day, today, fails := "", 0, 0
 	var listsTried time.Time
-	warned := map[string]bool{} // ungeeignete Personas der Mischung, nur einmal melden
+	warned := map[string]bool{} // unsuitable personas of the mix, report only once
 	now := time.Now()
 	for {
-		// Neukalibrierung (F-K3): wöchentlich, gleitendes 90-Tage-Fenster.
+		// Recalibration (F-K3): weekly, sliding 90-day window.
 		if time.Since(cal.ErzeugtAm) > RecalibrateAfter {
 			if nc, err := Recalibrate(); err != nil {
 				logf("Neukalibrierung fehlgeschlagen: %v", err)
-				cal.ErzeugtAm = time.Now() // nicht in jeder Runde erneut versuchen
+				cal.ErzeugtAm = time.Now() // do not retry in every round
 			} else if nm, err := schedule.FromStats(nc); err == nil {
 				cal, model, mix = nc, nm, drive.MixFromStats(nc)
 				vlog("Neu kalibriert")
@@ -379,7 +378,7 @@ func Run(ctx context.Context, c Config) error {
 				logf("ausgeschaltet")
 				return nil
 			}
-			return nil // ctx beendet (SIGTERM)
+			return nil // ctx ended (SIGTERM)
 		}
 		now = time.Now()
 		st, err := state.Load()
@@ -388,7 +387,7 @@ func Run(ctx context.Context, c Config) error {
 			continue
 		}
 		if !st.Active(now) {
-			continue // Pause
+			continue // pause
 		}
 		if d := now.Format("2006-01-02"); d != day {
 			day, today = d, 0
@@ -404,7 +403,7 @@ func Run(ctx context.Context, c Config) error {
 			}
 			continue
 		}
-		// Mischung mehrerer Personas (sias persona mix …): Wahl pro Sitzung (F-P2).
+		// Mix of several personas (sias persona mix …): choice per session (F-P2).
 		if len(st.Weights) > 0 {
 			np, _, err := PickPersona(rng, c.PersonaDir, st.Weights, func(id string, err error) {
 				if !warned[id] {
@@ -426,8 +425,8 @@ func Run(ctx context.Context, c Config) error {
 				p = np
 			}
 		}
-		// Vorbedingungen: Brave läuft (nie selbst starten), virtueller Monitor vorhanden (sonst
-		// würde Chromium das versteckte Fenster drosseln, Ergebnis P0).
+		// Preconditions: Brave runs (never start it ourselves), virtual monitor present (otherwise
+		// Chromium would throttle the hidden window, result P0).
 		if !drive.BraveRunning() {
 			vlog("Sitzung entfällt: Brave läuft nicht")
 			continue
@@ -437,7 +436,7 @@ func Run(ctx context.Context, c Config) error {
 			logf("Sitzung entfällt: %v", err)
 			continue
 		}
-		// Bandbreite (7.1): Budget, und lädst du gerade selbst viel, entfällt die Sitzung.
+		// Bandwidth (7.1): budget, and if you are downloading a lot yourself, the session is skipped.
 		if u, err := budget.Load(sd); err == nil {
 			if why := u.Exceeded(now, st.BudgetDayMB, st.BudgetMonthMB); why != "" {
 				vlog("Sitzung entfällt: %s", why)
@@ -451,8 +450,8 @@ func Run(ctx context.Context, c Config) error {
 				continue
 			}
 		}
-		// Sperrlisten (F-D7): wöchentlich neu laden, erst hier – nicht in Pausen, bei Videocall
-		// oder während du selbst viel lädst; fehlgeschlagen erst nach 12 h wieder.
+		// Block lists (F-D7): reload weekly, only here – not during pauses, video calls or while you
+		// download a lot yourself; after a failure only again after 12 h.
 		if bl := filepath.Join(sd, "blocklists"); time.Since(listsTried) > 12*time.Hour {
 			if age, ok := safety.Age(bl); !ok || age > safety.UpdateAfter {
 				listsTried = time.Now()
@@ -481,7 +480,7 @@ func Run(ctx context.Context, c Config) error {
 		sctx, cancelWatch := context.WithCancel(ctx)
 		var nw *netwatch.Watch
 		if nerr == nil {
-			nw = netwatch.StartWatch(sctx, gw, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) // eigener Zufall: läuft nebenläufig
+			nw = netwatch.StartWatch(sctx, gw, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) // own randomness: runs concurrently
 		}
 		stop := func() error {
 			if err := nw.Err(); err != nil {
@@ -499,7 +498,7 @@ func Run(ctx context.Context, c Config) error {
 			BraveBin: bin, ProfileDir: dir, Duration: dur, DwellScale: 1, I3Config: c.I3Config,
 			Virt: true, BlocklistDir: filepath.Join(sd, "blocklists"), Mix: mix, Stop: stop, Rand: rng,
 			Log: vlog, Trace: trace, OnPage: func() {
-				// je Seite sofort zählen: übersteht auch ein hartes Beenden
+				// count each page at once: survives a hard kill too
 				if err := budget.AddPages(sd, 1, time.Now()); err != nil {
 					logf("Budget speichern: %v", err)
 				}
@@ -553,7 +552,7 @@ func Run(ctx context.Context, c Config) error {
 		case errors.Is(err, drive.ErrNoBrave), errors.Is(err, drive.ErrNoVirt):
 			vlog("Sitzung entfällt: %v", err)
 		case errors.Is(err, drive.ErrCaptcha):
-			// Bot-Verdacht gegen deine IP (7.4): länger Ruhe, sichtbar in 'sias status'.
+			// Bot suspicion against your IP (7.4): rest longer, visible in 'sias status'.
 			if err := pauseFor(CaptchaPause); err != nil {
 				logf("Pause nach Captcha nicht gespeichert: %v", err)
 			}
@@ -562,7 +561,7 @@ func Run(ctx context.Context, c Config) error {
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)
 			if fails >= vorgaben.FehlerFolge {
-				// Fehler führen zu Pause, nie zu Dauerschleifen (7.4).
+				// Errors lead to a pause, never to endless loops (7.4).
 				back := time.Duration(vorgaben.FehlerPauseMin+rng.IntN(vorgaben.FehlerPauseSpanne)) * time.Minute
 				logf("%d Fehlschläge in Folge — Pause %s", fails, back.Round(time.Minute))
 				if err := waitUntil(ctx, time.Now().Add(back)); err != nil {
@@ -579,7 +578,7 @@ var (
 	errGuard    = errors.New("Ressourcen-Wächter")
 )
 
-// waitUntil schläft bis t und prüft dabei regelmäßig den Kill-Switch.
+// waitUntil sleeps until t and checks the kill switch regularly meanwhile.
 func waitUntil(ctx context.Context, t time.Time) error {
 	for {
 		d := time.Until(t)
@@ -599,14 +598,14 @@ func waitUntil(ctx context.Context, t time.Time) error {
 	}
 }
 
-// noiseProfiles liefert das Brave-Datenverzeichnis, dein Profil und die Rausch-Profile.
+// noiseProfiles returns the Brave data directory, your profile and the noise profiles.
 func noiseProfiles(personaDir string) (dd, user string, noise []string, err error) {
 	dd, user, noise, _, err = noiseProfilesLangs(personaDir)
 	return
 }
 
-// noiseProfilesLangs wie noiseProfiles, dazu die Sprachen je Rausch-Profil (Ordner → Sprachen
-// der Persona im Brave-Format).
+// noiseProfilesLangs like noiseProfiles, plus the languages per noise profile (folder →
+// languages of the persona in Brave format).
 func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, langs map[string]string, err error) {
 	dd, err = brave.UserDataDir()
 	if err != nil {
@@ -626,7 +625,7 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 	}
 	langs = map[string]string{}
 	for _, pr := range profs {
-		// Name allein genügt nicht (brave.NoiseDirs): ohne Erweiterung ist es dein Profil.
+		// The name alone is not enough (brave.NoiseDirs): without the extension it is your profile.
 		if p := names[pr.Name]; p != nil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
 			noise = append(noise, pr.Dir)
 			langs[pr.Dir] = p.BraveLanguages()
@@ -636,8 +635,8 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 	return
 }
 
-// RestoreStartProfile setzt bei beendetem Brave das Startprofil auf dein Profil zurück und
-// entfernt Rausch-Profile aus der Wiederherstellungsliste (Pflichtenheft 3.3).
+// RestoreStartProfile resets the start profile to your profile while Brave is not running and
+// removes noise profiles from the restore list (spec 3.3).
 func RestoreStartProfile(personaDir string) (bool, error) {
 	dd, _, noise, err := noiseProfiles(personaDir)
 	if err != nil {
@@ -646,9 +645,9 @@ func RestoreStartProfile(personaDir string) (bool, error) {
 	return brave.RestoreUserProfile(dd, noise)
 }
 
-// SyncProfileSettings übernimmt bei beendetem Brave deine Datenschutz-Einstellungen in die
-// Rausch-Profile (F-B5). Rückgabe: Zahl geänderter Profile.
-// Dazu setzt es die Sprachen jedes Rausch-Profils auf die seiner Persona (F-P7).
+// SyncProfileSettings copies your privacy settings into the noise profiles while Brave is not
+// running (F-B5). Returns the number of changed profiles.
+// It also sets the languages of each noise profile to those of its persona (F-P7).
 func SyncProfileSettings(personaDir string) (int, error) {
 	dd, user, noise, langs, err := noiseProfilesLangs(personaDir)
 	if err != nil {
@@ -665,7 +664,7 @@ func SyncProfileSettings(personaDir string) (int, error) {
 	return max(n, m), err
 }
 
-// ProfileDiffs vergleicht deine Einstellungen mit jedem Rausch-Profil (nur lesend).
+// ProfileDiffs compares your settings with each noise profile (read-only).
 func ProfileDiffs(personaDir string) (map[string][]brave.Diff, error) {
 	dd, user, noise, langs, err := noiseProfilesLangs(personaDir)
 	if err != nil {
@@ -689,8 +688,8 @@ func ProfileDiffs(personaDir string) (map[string][]brave.Diff, error) {
 	return out, nil
 }
 
-// watchBrave korrigiert das Startprofil, sobald Brave beendet wurde (und beim Start des
-// Daemons, falls Brave nicht läuft).
+// watchBrave corrects the start profile as soon as Brave exited (and at daemon start if Brave
+// is not running).
 func watchBrave(ctx context.Context, personaDir string, vlog, logf func(string, ...any)) {
 	dd, err := brave.UserDataDir()
 	if err != nil {
@@ -722,7 +721,7 @@ func watchBrave(ctx context.Context, personaDir string, vlog, logf func(string, 
 		}
 		now := brave.RunningFor(dd)
 		if was && !now {
-			time.Sleep(1500 * time.Millisecond) // Brave schreibt Local State beim Beenden
+			time.Sleep(1500 * time.Millisecond) // Brave writes Local State when it exits
 			if !brave.RunningFor(dd) {
 				fix()
 			}

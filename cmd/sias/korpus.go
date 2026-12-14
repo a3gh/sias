@@ -14,8 +14,8 @@ import (
 	"sias/internal/state"
 )
 
-// cmdKorpus: Abnahme 10.6 – Testkorpus gesperrter Kategorien → 0 Aufrufe. Offline: Es wird
-// nichts aufgerufen, nur der Filter des Daemons befragt.
+// cmdKorpus: acceptance 10.6 – test corpus of blocked categories → 0 visits. Offline: nothing
+// is visited, only the daemon's filter is consulted.
 func cmdKorpus(args []string) error {
 	fs := flag.NewFlagSet("korpus", flag.ExitOnError)
 	n := fs.Int("proben", 40, "Domains je UT1-Kategorie und ×10 aus den Malware-/Phishing-Listen")
@@ -26,7 +26,7 @@ func cmdKorpus(args []string) error {
 		return err
 	}
 	if k, err := basis.LoadKatalog(); err == nil {
-		ps = append(ps, basis.KatalogPersona(k)) // alle Seiten, die die Basis-Persona wählen kann
+		ps = append(ps, basis.KatalogPersona(k)) // all pages the base persona can choose
 	}
 	sd, err := state.Dir()
 	if err != nil {
@@ -34,7 +34,7 @@ func cmdKorpus(args []string) error {
 	}
 	bl := filepath.Join(sd, "blocklists")
 	filters := map[string]*safety.Filter{}
-	start := map[string]map[string]bool{} // Persona → Hosts ihrer Startseiten
+	start := map[string]map[string]bool{} // persona → hosts of its start pages
 	var ids []string
 	for _, p := range ps {
 		f, err := safety.New(p, bl)
@@ -53,7 +53,7 @@ func cmdKorpus(args []string) error {
 	type zahl struct{ geprueft, durch int }
 	fmt.Printf("Abnahme 10.6: Testkorpus gesperrter Kategorien (%d Personas, offline, nichts wird aufgerufen)\n\n", len(ids))
 
-	// Teil 1: Korpus auf den erlaubten Hosts jeder Persona.
+	// Part 1: corpus on the allowed hosts of each persona.
 	fmt.Println("1. Gesperrte Inhalte auf den eigenen Startseiten-Hosts jeder Persona")
 	kats := map[string]*zahl{}
 	var order []string
@@ -93,7 +93,7 @@ func cmdKorpus(args []string) error {
 		fmt.Println("      " + b)
 	}
 
-	// Teil 2: Domains aus den echten Listen – direkt und über die Prüfkette für neue Domains.
+	// Part 2: domains from the real lists – directly and through the check chain for new domains.
 	fmt.Println("\n2. Domains aus den Sperrlisten (Stichprobe): direkter Aufruf und als neu entdeckte Domain")
 	ut1, err := safety.UT1Stichprobe(bl, *n)
 	if err != nil {
@@ -131,7 +131,7 @@ func cmdKorpus(args []string) error {
 			for _, id := range ids {
 				f := filters[id]
 				if start[id][d] || f.ErlaubteHostFuer(d) {
-					ausnahmen++ // eigene Startseite der Persona: gilt nicht für neue Domains
+					ausnahmen++ // the persona's own start page: does not count as a new domain
 					continue
 				}
 				geprueft++
@@ -158,7 +158,7 @@ func cmdKorpus(args []string) error {
 		fmt.Printf("  · %d Fälle übersprungen: Domain ist Startseite der Persona (UT1 gilt nur für neue Domains)\n", ausnahmen)
 	}
 
-	// Teil 3: Kontrolle – die normalen Startseiten bleiben erreichbar.
+	// Part 3: control – the normal start pages stay reachable.
 	fmt.Println("\n3. Kontrolle: Startseiten (ein Filter, der alles sperrt, bestünde sonst)")
 	ok, gesperrt, erw := 0, 0, 0
 	for _, p := range ps {

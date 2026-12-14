@@ -1,6 +1,6 @@
-// Package netwatch misst Netzauslastung und Latenz zum Router (Pflichtenheft 7.1). sias fährt
-// darauf nur auf Verhaltensebene zurück (keine Sitzung, Sitzung beenden) – nie per
-// Paketdrosselung, die selbst ein erkennbares Muster wäre.
+// Package netwatch measures network load and latency to the router (spec 7.1). sias only backs
+// off at the behaviour level (no session, end the session) – never by throttling packets,
+// which would itself be a recognisable pattern.
 package netwatch
 
 import (
@@ -20,7 +20,7 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// DefaultRoute liefert Schnittstelle und Gateway der Standardroute aus /proc/net/route.
+// DefaultRoute returns interface and gateway of the default route from /proc/net/route.
 func DefaultRoute() (iface, gw string, err error) {
 	b, err := os.ReadFile("/proc/net/route")
 	if err != nil {
@@ -52,12 +52,12 @@ func parseRoute(s string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	// Little-Endian: 01B2A8C0 → 192.168.178.1
+	// little endian: 01B2A8C0 → 192.168.178.1
 	gw := fmt.Sprintf("%d.%d.%d.%d", v&0xff, v>>8&0xff, v>>16&0xff, v>>24&0xff)
 	return f[0], gw, nil
 }
 
-// RxBytes liefert die empfangenen Bytes einer Schnittstelle aus /proc/net/dev.
+// RxBytes returns the bytes received on an interface from /proc/net/dev.
 func RxBytes(iface string) (uint64, error) {
 	b, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
@@ -81,7 +81,7 @@ func parseRx(s, iface string) (uint64, error) {
 	return 0, fmt.Errorf("Schnittstelle %s nicht gefunden", iface)
 }
 
-// RxRate misst die Empfangsrate (Bytes/s) über d.
+// RxRate measures the receive rate (bytes/s) over d.
 func RxRate(ctx context.Context, iface string, d time.Duration) (float64, error) {
 	a, err := RxBytes(iface)
 	if err != nil {
@@ -102,7 +102,7 @@ func RxRate(ctx context.Context, iface string, d time.Duration) (float64, error)
 
 var rttRe = regexp.MustCompile(`time[=<]([0-9.]+) ?ms`)
 
-// RTT: Median aus drei Pings zum Gateway (WLAN-Latenz schwankt stark).
+// RTT: median of three pings to the gateway (Wi-Fi latency fluctuates a lot).
 func RTT(ctx context.Context, gw string) (time.Duration, error) {
 	out, err := exec.CommandContext(ctx, "ping", "-n", "-c", "3", "-i", "0.3", "-W", "1", gw).Output()
 	ms := parsePing(string(out))
@@ -130,26 +130,26 @@ func median(ms []float64) time.Duration {
 	return time.Duration(ms[len(ms)/2] * float64(time.Millisecond))
 }
 
-// BusyRate: Empfangsrate vor einer Sitzung, ab der du offenbar einen großen Download laufen
-// hast (4 MB/s). Ein Video-Stream (0,5–1,5 MB/s) soll Sitzungen nicht verhindern; Text-Rauschen
-// liegt im Mittel bei wenigen 10 kB/s und fällt daneben nicht ins Gewicht.
+// BusyRate: receive rate before a session from which you are apparently running a big download
+// (4 MB/s). A video stream (0.5–1.5 MB/s) should not prevent sessions; text noise averages a
+// few 10 kB/s and does not matter next to it.
 const BusyRate = 4 << 20
 
-// Slow meldet, ob die Latenz gegenüber der Basis deutlich gestiegen ist.
+// Slow reports whether the latency has risen clearly compared to the baseline.
 func Slow(base, now time.Duration) bool {
 	return now > 3*base && now > base+40*time.Millisecond
 }
 
-// Watch beobachtet während einer Sitzung die Latenz zum Router in unregelmäßigen Abständen
-// (20–40 s). Ist sie zweimal hintereinander deutlich höher als die Basis von vor der Sitzung,
-// meldet Err einen Grund – die Sitzung endet dann.
+// Watch observes the latency to the router at irregular intervals during a session
+// (20–40 s). If it is clearly higher than the baseline from before the session twice in a row,
+// Err reports a reason – the session then ends.
 type Watch struct {
 	mu     sync.Mutex
 	reason string
 }
 
-// StartWatch misst die Basis und beobachtet bis ctx endet. Ohne Gateway/Ping: nil (keine
-// Beobachtung, kein Abbruch).
+// StartWatch measures the baseline and observes until ctx ends. Without gateway/ping: nil (no
+// observation, no abort).
 func StartWatch(ctx context.Context, gw string, rng *rand.Rand) *Watch {
 	base, err := RTT(ctx, gw)
 	if err != nil {
@@ -186,7 +186,7 @@ func StartWatch(ctx context.Context, gw string, rng *rand.Rand) *Watch {
 	return w
 }
 
-// Err: nil, solange das Netz unauffällig ist. Nil-sicher.
+// Err: nil as long as the network is unremarkable. Nil-safe.
 func (w *Watch) Err() error {
 	if w == nil {
 		return nil

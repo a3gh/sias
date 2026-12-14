@@ -1,4 +1,4 @@
-// Package xvfb stellt ein (unsichtbares) X-Display bereit.
+// Package xvfb provides an (invisible) X display.
 package xvfb
 
 import (
@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Setup liefert ein X-Display: "current" ($DISPLAY) oder "xvfb" (unsichtbar, eigener Xvfb).
-// stop beendet einen gestarteten Xvfb.
+// Setup returns an X display: "current" ($DISPLAY) or "xvfb" (invisible, own Xvfb).
+// stop ends a started Xvfb.
 func Setup(mode string) (string, func(), error) {
 	switch mode {
 	case "current":
@@ -33,7 +33,7 @@ func Setup(mode string) (string, func(), error) {
 			if err := cmd.Start(); err != nil {
 				return "", nil, err
 			}
-			// Warten, bis der Socket existiert.
+			// Wait until the socket exists.
 			sock := fmt.Sprintf("/tmp/.X11-unix/X%d", n)
 			for i := 0; i < 50; i++ {
 				if _, err := os.Stat(sock); err == nil {

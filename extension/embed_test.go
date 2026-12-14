@@ -11,12 +11,12 @@ import (
 	"sias/internal/bridge"
 )
 
-// Stand der Erweiterung, zu dem BUILD gehört. Brave behält das alte Skript, bis sias die
-// Erweiterung neu lädt, und das tut sias nur bei geänderter BUILD-Nummer. Am 11.12.2026 blieb sie
-// stehen: Neue Tabs und Maps-Ausflüge waren installiert, im echten Brave aber wirkungslos.
+// Extension revision that BUILD belongs to. Brave keeps the old script until sias reloads the
+// extension, and sias only does that when the BUILD number changed. On 11.12.2026 it got stuck:
+// new tabs and Maps trips were installed but had no effect in the real Brave.
 const (
-	standBuild = "39"
-	standHash  = "402bdb0d7ab324b7"
+	standBuild = "40"
+	standHash  = "059cb0756ac0ab87"
 )
 
 func TestBuildErhoeht(t *testing.T) {

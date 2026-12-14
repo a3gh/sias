@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Simuliert Brave: schreibt Native-Messaging-Rahmen auf stdin des Hosts und liest stdout.
+// Simulates Brave: writes native messaging frames to the host's stdin and reads stdout.
 func TestRelay(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	srv, err := Listen()
@@ -17,12 +17,12 @@ func TestRelay(t *testing.T) {
 	}
 	defer srv.Close()
 
-	inR, inW := io.Pipe()   // Brave → Host
-	outR, outW := io.Pipe() // Host → Brave
+	inR, inW := io.Pipe()   // Brave → host
+	outR, outW := io.Pipe() // host → Brave
 	done := make(chan struct{})
 	go func() { _ = RunHost(inR, outW); outW.Close(); close(done) }()
 
-	// Erweiterung meldet sich.
+	// The extension signs on.
 	if err := writeNative(inW, []byte(`{"event":"hello","version":"0.1.0"}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Erweiterung beantwortet jeden Befehl mit ok.
+	// The extension answers every command with ok.
 	go func() {
 		for {
 			b, err := readNative(outR)
@@ -51,7 +51,7 @@ func TestRelay(t *testing.T) {
 		t.Fatalf("Antwort: %v", r)
 	}
 
-	// Brave schließt stdin → Host beendet sich.
+	// Brave closes stdin → the host exits.
 	inW.Close()
 	select {
 	case <-done:
@@ -69,8 +69,8 @@ func TestHostWithoutDaemonExits(t *testing.T) {
 	}
 }
 
-// Zwei Rausch-Profile melden sich: angenommen wird nur das mit der Park-Seite der Sitzung,
-// und nur es bekommt Befehle.
+// Two noise profiles sign on: only the one with the session's park page is accepted, and only
+// it gets commands.
 func TestWaitHelloPicksProfile(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	srv, err := Listen()
@@ -121,7 +121,7 @@ func TestWaitHelloPicksProfile(t *testing.T) {
 	}
 }
 
-// Stürzt Brave ab, endet der Host: wartende und weitere Befehle bekommen sofort ErrLost.
+// If Brave crashes, the host ends: waiting and further commands get ErrLost at once.
 func TestCallLost(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	srv, err := Listen()
@@ -139,7 +139,7 @@ func TestCallLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() {
-		_, _ = readNative(outR) // Befehl kommt an, Antwort bleibt aus: Brave stirbt
+		_, _ = readNative(outR) // command arrives, no answer: Brave dies
 		inW.Close()
 		for {
 			if _, err := readNative(outR); err != nil {

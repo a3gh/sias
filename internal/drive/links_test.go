@@ -26,7 +26,7 @@ func TestThemeHit(t *testing.T) {
 	}
 }
 
-// Interessen schlagen Zufall; Fußzeile und Hilfeseiten kommen kaum vor.
+// Interests beat chance; footer and help pages hardly ever come up.
 func TestChooseLinkInteressen(t *testing.T) {
 	p, f, _ := setup(t)
 	pg := pageInfo{}
@@ -51,7 +51,7 @@ func TestChooseLinkInteressen(t *testing.T) {
 	}
 }
 
-// heise.de/security ist eine Rubrik, keine Seite über die Website.
+// heise.de/security is a section, not a page about the site.
 func TestPlaceWeightRubrik(t *testing.T) {
 	for href, want := range map[string]float64{
 		"https://www.heise.de/security/meldung/x": 1, "https://x.example/user/status/1": 1,
@@ -63,7 +63,7 @@ func TestPlaceWeightRubrik(t *testing.T) {
 	}
 }
 
-// Wird sias beim Warten auf den Mindestabstand gestoppt, folgt kein weiterer Aufruf.
+// If sias is stopped while waiting for the minimum gap, no further visit follows.
 func TestTurnPageGestoppt(t *testing.T) {
 	p, f, rng := setup(t)
 	s := newSession(Options{Rand: rng, Stop: func() error { return ErrStopped }}, p, f, nil)

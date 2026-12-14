@@ -16,18 +16,18 @@ import (
 	"sias/internal/vorgaben"
 )
 
-// besuch: ein Verlaufseintrag, wie ihn die Captcha-Auswertung braucht.
+// besuch: a history entry as the captcha evaluation needs it.
 type besuch struct {
 	t          time.Time
 	url, titel string
 }
 
-// pruefZahlen: Prüfseiten in einem Verlauf, für alle Profile gleich gezählt.
+// pruefZahlen: check pages in a history, counted the same way for all profiles.
 type pruefZahlen struct {
-	Besuche    int // Verlaufseinträge im Zeitraum
-	Ereignisse int // Prüfseiten (Einträge desselben Hosts kurz hintereinander zählen einmal)
-	Stehen     int // davon nicht von selbst durchgelassen
-	Google     int // davon Googles Prüfseite (/sorry, auch vor YouTube)
+	Besuche    int // history entries in the period
+	Ereignisse int // check pages (entries of the same host in quick succession count once)
+	Stehen     int // of which not let through by themselves
+	Google     int // of which Google's check page (/sorry, also in front of YouTube)
 }
 
 func (z *pruefZahlen) add(o pruefZahlen) {
@@ -45,10 +45,10 @@ func hostOf(raw string) string {
 	return strings.ToLower(u.Hostname())
 }
 
-// pruefseiten zählt Prüfseiten-Ereignisse. Einträge mit Prüfmerkmal (drive.CaptchaKind) auf
-// demselben Host, die weniger als vorgaben.PruefGruppe auseinanderliegen, sind ein Ereignis
-// (Cloudflare schreibt mehrere). Durchgelassen ist ein Ereignis, wenn derselbe Host binnen
-// vorgaben.PruefDurch danach ohne Prüfmerkmal im Verlauf steht.
+// pruefseiten counts check-page events. Entries with a check marker (drive.CaptchaKind) on
+// the same host that are less than vorgaben.PruefGruppe apart are one event (Cloudflare
+// writes several). An event was let through if the same host appears in the history without
+// a check marker within vorgaben.PruefDurch afterwards.
 func pruefseiten(vs []besuch) pruefZahlen {
 	sort.SliceStable(vs, func(i, j int) bool { return vs[i].t.Before(vs[j].t) })
 	z := pruefZahlen{Besuche: len(vs)}
@@ -103,10 +103,10 @@ func liesPruefseiten(profileDir string, seit time.Time) (pruefZahlen, error) {
 	return pruefseiten(vs), err
 }
 
-// cmdCaptchas vergleicht Prüfseiten (Captchas, Wartesperren) des Rauschens mit deinen
-// (Abnahme 10.7). Beide Seiten werden gleich gezählt: aus dem Verlauf, im selben Zeitraum, als
-// Ereignisse. Die Test-Instanz steht getrennt (frisches Profil, gezielte Prüfaufrufe). Dein Verlauf
-// wird lokal aus einer Kopie gelesen; ausgegeben werden nur Summen.
+// cmdCaptchas compares check pages (captchas, waiting walls) of the noise with yours
+// (acceptance 10.7). Both sides are counted the same way: from the history, over the same
+// period, as events. The test instance is listed separately (fresh profile, targeted check
+// visits). Your history is read locally from a copy; only totals are printed.
 func cmdCaptchas(args []string) error {
 	fs := flag.NewFlagSet("captchas", flag.ContinueOnError)
 	days := fs.Int("tage", 30, "Zeitraum in Tagen (für alle Zeilen gleich)")

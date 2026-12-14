@@ -16,22 +16,22 @@ import (
 	"sias/internal/state"
 )
 
-// ext bildet die Erweiterung nach: Sie beantwortet jeden Befehl über den echten Socket. Kein Brave,
-// kein Netz; Zustand und Socket liegen in Testordnern.
+// ext emulates the extension: it answers every command over the real socket. No Brave, no
+// network; state and socket live in test folders.
 type ext struct {
 	conn net.Conn
 	mu   sync.Mutex
 	log  []ruf
-	url  map[int]string                     // Tab → Adresse
-	on   func(x *ext, c ruf) map[string]any // nil = Standardantwort; {"fehler": …} = gescheitert
+	url  map[int]string                     // tab → address
+	on   func(x *ext, c ruf) map[string]any // nil = default answer; {"fehler": …} = failed
 }
 
-// ruf: ein Befehl an die Erweiterung.
+// ruf: a command to the extension.
 type ruf struct {
 	cmd, ziel string
 	tab       int
-	fresh     bool // ohne Herkunft
-	create    bool // clickNew mit unsichtbarem Link
+	fresh     bool // without origin
+	create    bool // clickNew with an invisible link
 	t         time.Time
 }
 
@@ -40,7 +40,7 @@ func (x *ext) send(m map[string]any) {
 	_, _ = x.conn.Write(append(b, '\n'))
 }
 
-// seite: Antwort auf „links“ – Inhalt mit sechs Links auf derselben Website.
+// seite: answer to "links" – content with six links on the same site.
 func seite(url string) map[string]any {
 	var ls []any
 	for _, n := range []string{"eins", "zwei", "drei", "vier", "fuenf", "sechs"} {
@@ -91,7 +91,7 @@ func (x *ext) serve() {
 	}
 }
 
-// aufrufe: Befehle, die eine Seite laden.
+// aufrufe: commands that load a page.
 func (x *ext) aufrufe() []ruf {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -104,7 +104,7 @@ func (x *ext) aufrufe() []ruf {
 	return out
 }
 
-// testSession: Sitzung mit nachgebildeter Erweiterung, Tab 1 offen auf url.
+// testSession: session with an emulated extension, tab 1 open on url.
 func testSession(t *testing.T, url string, o Options, on func(*ext, ruf) map[string]any) (*session, *ext) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
@@ -142,8 +142,8 @@ const (
 	seiteB = "https://www.reddit.com/r/WebGames"
 )
 
-// Der aktive Tab verschwindet beim Lesen: Danach liest sias den anderen Tab und klickt dort nur
-// Links, die es dort gibt; die Seite zählt nicht doppelt.
+// The active tab vanishes while reading: afterwards sias reads the other tab and only clicks
+// links that exist there; the page does not count twice.
 func TestTabVerschwindet(t *testing.T) {
 	gezaehlt, weg := 0, false
 	s, x := testSession(t, seiteA, Options{Steps: 2, OnPage: func() { gezaehlt++ }}, func(x *ext, c ruf) map[string]any {
@@ -172,7 +172,7 @@ func TestTabVerschwindet(t *testing.T) {
 	}
 }
 
-// Ist der letzte Tab weg, endet die Sitzung ohne weiteren Aufruf.
+// If the last tab is gone, the session ends without a further visit.
 func TestLetzterTabVerschwindet(t *testing.T) {
 	s, x := testSession(t, seiteA, Options{Steps: 5}, func(x *ext, c ruf) map[string]any {
 		if c.cmd == "video" {
@@ -189,8 +189,7 @@ func TestLetzterTabVerschwindet(t *testing.T) {
 	}
 }
 
-// Scheitert der Wechsel in den neuen Tab, ist die Seite trotzdem geladen: nicht noch einmal
-// aufrufen (F-X4).
+// If switching to the new tab fails, the page is loaded anyway: do not visit it again (F-X4).
 func TestWechselScheitert(t *testing.T) {
 	on := func(x *ext, c ruf) map[string]any {
 		switch c.cmd {
@@ -206,7 +205,7 @@ func TestWechselScheitert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.bg = []bgTab{{id: float64(8)}, {id: float64(9)}} // kein Hintergrund-Tab zusätzlich
+	s.bg = []bgTab{{id: float64(8)}, {id: float64(9)}} // no extra background tab
 	s.follow(context.Background(), pg)
 	if n := x.aufrufe(); len(n) != 1 || n[0].cmd != "clickNew" {
 		t.Errorf("Link: %v, erwartet genau ein clickNew", n)
@@ -222,8 +221,8 @@ func TestWechselScheitert(t *testing.T) {
 	}
 }
 
-// Öffnet sich gar kein neuer Tab, auch nicht über den unsichtbaren Link, folgt sias dem Link im
-// selben Tab – direkt, denn die Website verschluckt offenbar Klicks.
+// If no new tab opens at all, not even via the invisible link, sias follows the link in the
+// same tab – directly, since the site apparently swallows clicks.
 func TestKeinNeuerTab(t *testing.T) {
 	s, x := testSession(t, seiteA, Options{Mix: Mix{NeuerTabGleich: 1}}, nil)
 	pg, _ := s.readPage()
@@ -237,7 +236,7 @@ func TestKeinNeuerTab(t *testing.T) {
 	}
 }
 
-// Stopp, während Maps lädt: Die Sitzung endet, ohne noch etwas aufzurufen.
+// Stop while Maps is loading: the session ends without visiting anything else.
 func TestStoppBeiMaps(t *testing.T) {
 	var mu sync.Mutex
 	gestoppt := false
@@ -266,8 +265,8 @@ func TestStoppBeiMaps(t *testing.T) {
 	}
 }
 
-// Nach einer getippten Suche wartet die nächste den Mindestabstand ab dem Abschicken ab und fällt
-// nicht aus.
+// After a typed search the next one waits out the minimum gap from the submit and does not
+// fail.
 func TestSucheNachSuche(t *testing.T) {
 	s, x := testSession(t, "https://www.google.com/", Options{Mix: Mix{Omnibox: 1}}, func(x *ext, c ruf) map[string]any {
 		if c.cmd == "type" {
@@ -296,7 +295,7 @@ func TestSucheNachSuche(t *testing.T) {
 	}
 }
 
-// Einstiege kommen ohne die vorige Seite als Herkunft, Links mit.
+// Entries come without the previous page as origin, links with it.
 func TestEinstiegOhneHerkunft(t *testing.T) {
 	s, x := testSession(t, seiteA, Options{Steps: 1}, nil)
 	s.o.Mix.NeuerTabEinstieg = 0
@@ -306,7 +305,7 @@ func TestEinstiegOhneHerkunft(t *testing.T) {
 	if a := x.aufrufe(); len(a) != 1 || a[0].cmd != "navigate" || !a[0].fresh {
 		t.Errorf("Einstieg mit Herkunft: %+v", a)
 	}
-	// Scheitert der Klick auf einen Link, bleibt die Herkunft beim direkten Aufruf erhalten.
+	// If the click on a link fails, the origin is kept for the direct visit.
 	x.on = func(_ *ext, c ruf) map[string]any {
 		if c.cmd == "click" {
 			return map[string]any{"clicked": true, "navigated": false}
@@ -319,7 +318,7 @@ func TestEinstiegOhneHerkunft(t *testing.T) {
 	}
 }
 
-// Jede gelesene Seite meldet ihre Zeiten.
+// Every page read reports its times.
 func TestZeitJeSeite(t *testing.T) {
 	var zs []Zeit
 	s, _ := testSession(t, seiteA, Options{Steps: 2, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
@@ -340,7 +339,7 @@ func TestZeitJeSeite(t *testing.T) {
 	}
 }
 
-// Wird die Sitzung beim Lesen gestoppt, meldet die Seite ihre Zeit mit Grund.
+// If the session is stopped while reading, the page reports its time with a reason.
 func TestZeitBeiAbbruch(t *testing.T) {
 	var zs []Zeit
 	stopp := errors.New("Nutzer nicht mehr aktiv")
@@ -348,7 +347,7 @@ func TestZeitBeiAbbruch(t *testing.T) {
 	s.o.Mix = DefaultMix
 	s.o.DwellScale = 1
 	n := 0
-	s.o.Stop = func() error { // erst beim Lesen stoppen (Prüfung alle 2 s im Schlaf)
+	s.o.Stop = func() error { // only stop while reading (check every 2 s in sleep)
 		if n++; n > 1 {
 			return stopp
 		}
@@ -364,8 +363,8 @@ func TestZeitBeiAbbruch(t *testing.T) {
 	}
 }
 
-// Nach einer Suche ohne Treffer kommt der nächste Einstieg nie in einem neuen Tab: Die Ergebnisseite
-// stünde sonst als Herkunft in der History, wie bei einem geöffneten Treffer.
+// After a search without a result the next entry never comes in a new tab: the results page
+// would otherwise appear as origin in the history, as with an opened result.
 func TestNachSucheKeinNeuerTab(t *testing.T) {
 	s, x := testSession(t, "https://duckduckgo.com/?q=test", Options{Steps: 1}, nil)
 	s.o.Mix.NeuerTabEinstieg = 1
@@ -383,8 +382,8 @@ func TestNachSucheKeinNeuerTab(t *testing.T) {
 	}
 }
 
-// Verschluckt eine Website Klicks, versucht sias es dort gleich mit dem unsichtbaren Link bzw. ruft
-// direkt auf, statt jedes Mal bis zu 10 s zu warten.
+// If a site swallows clicks, sias directly tries the invisible link there or visits directly,
+// instead of waiting up to 10 s every time.
 func TestKlickVerschluckt(t *testing.T) {
 	s, x := testSession(t, seiteB, Options{Steps: 1}, func(x *ext, c ruf) map[string]any {
 		switch {
@@ -418,8 +417,9 @@ func TestKlickVerschluckt(t *testing.T) {
 	}
 }
 
-// Bleibt das Dokument dasselbe (Web-App), ist die neue Adresse nur eine Ansicht: kurze eigene
-// Zeit statt einer vollen Lesezeit (13.12.2026). Ohne Dokument-Kennung bleibt alles Seite.
+// If the document stays the same (web app), the new address is only a view: a short time of
+// its own instead of a full reading time (13.12.2026). Without a document token everything
+// stays a page.
 func TestAnsichtKurz(t *testing.T) {
 	for _, gleich := range []bool{true, false} {
 		var zs []Zeit
@@ -459,8 +459,8 @@ func TestAnsichtKurz(t *testing.T) {
 	}
 }
 
-// Nach einem Ausflug zu Google Maps zählt die Zeit der Kartenbewegungen nicht als Laden der
-// Kartenseite (13.12.2026: 91 s „Laden“), und die Lesezeit beginnt nach der letzten Bewegung.
+// After a trip to Google Maps the time of the map moves does not count as loading the map
+// page (13.12.2026: 91 s "loading"), and the reading time starts after the last move.
 func TestMapsNichtAlsLaden(t *testing.T) {
 	var zs []Zeit
 	s, x := testSession(t, seiteA, Options{Steps: 2, MapsTest: true, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)

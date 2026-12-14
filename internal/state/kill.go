@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// BrowserDir ist das Elternverzeichnis aller sias-eigenen Browser-Datenverzeichnisse (S1).
+// BrowserDir is the parent directory of all of sias's own browser data directories (S1).
 func BrowserDir() (string, error) {
 	d, err := Dir()
 	if err != nil {
@@ -20,12 +20,12 @@ func BrowserDir() (string, error) {
 	return b, os.MkdirAll(b, 0o700)
 }
 
-// Kill schaltet sias dauerhaft aus und beendet alles, was sias gestartet hat.
-// Rückgabe: Anzahl beendeter Prozesse.
+// Kill switches sias off permanently and ends everything sias started.
+// Returns the number of ended processes.
 func Kill() (int, error) {
 	s, err := Load()
 	if err != nil {
-		// Auch mit defekter Zustandsdatei muss Kill funktionieren.
+		// Kill must work even with a broken state file.
 		s = State{}
 	}
 	s.Enabled = false
@@ -34,13 +34,13 @@ func Kill() (int, error) {
 		return 0, err
 	}
 
-	// Daemon stoppen (falls installiert). systemd beendet die ganze cgroup.
-	// Beide Namen: Kill muss auch mitten im Umzug alles treffen.
+	// Stop the daemon (if installed). systemd ends the whole cgroup.
+	// Both names: Kill must hit everything even in the middle of the move.
 	_ = exec.Command("systemctl", "--user", "stop", OldName+".service").Run()
 	_ = exec.Command("systemctl", "--user", "stop", NewName+".service").Run()
 
-	// Alle Prozesse, deren Kommandozeile auf ein sias-eigenes Browser-Verzeichnis zeigt
-	// (S1-Testinstanzen), sowie laufende sias-Daemons beenden.
+	// End all processes whose command line points to one of sias's own browser directories
+	// (S1 test instances), as well as running sias daemons.
 	d, err := BrowserDir()
 	if err != nil {
 		return 0, err
@@ -81,7 +81,7 @@ func killMatching(needle []byte, self int) (int, error) {
 	return len(pids), nil
 }
 
-// isDaemon erkennt "sias run" (Daemon) und "sias drive" (Test-Sitzung), aber nicht andere sias-Aufrufe.
+// isDaemon detects "sias run" (daemon) and "sias drive" (test session), but not other sias calls.
 func isDaemon(cmdline []byte) bool {
 	parts := bytes.Split(bytes.TrimRight(cmdline, "\x00"), []byte{0})
 	if len(parts) < 2 {

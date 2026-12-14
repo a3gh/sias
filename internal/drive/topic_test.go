@@ -16,7 +16,7 @@ func TestTopicClusters(t *testing.T) {
 	share := make([]float64, len(p.Bereiche))
 	const sessions, entries = 4000, 12
 	inTopic, total := 0, 0
-	// Anteile folgen den Gewichten mit Drift (F-P3) zu einem festen Zeitpunkt.
+	// Shares follow the weights with drift (F-P3) at a fixed point in time.
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	want := areaWeights(p, at)
 	var sum float64
@@ -186,7 +186,7 @@ func TestWantPage(t *testing.T) {
 	if m := float64(pages) / float64(starts); m < 3.5 || m > 4.5 {
 		t.Errorf("mittlere Lauflänge %.2f", m)
 	}
-	// Ergebnisseiten: selten, immer nur eine Seite.
+	// Results pages: rarely, always only one page.
 	sp := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=x"}, Links: []link{
 		{"https://search.brave.com/search?q=x&offset=1", "Next", "", ""},
 	}}
@@ -218,7 +218,7 @@ func TestNoRepeatedQuery(t *testing.T) {
 	}
 }
 
-// Nach dem Ende eines Laufs beginnt auf derselben Folge nicht gleich der nächste (heise ?p=2…18).
+// After a run ends, the next one does not start right away on the same series (heise ?p=2…18).
 func TestWantPageRunEnds(t *testing.T) {
 	p, f, _ := setup(t)
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/WebGames/?page=1"}, Links: []link{

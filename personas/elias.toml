@@ -15,7 +15,7 @@ abdriften = 0.1
 max_tiefe = 15
 pdf = true              # Papers, Spezifikationen
 
-# Wie bei Karim: nur Positivliste, Kategorien der Plattform, Filter F-X1b.
+# As with Karim: allow list only, the platform's categories, filter F-X1b.
 [[bereich]]
 name = "erwachsen"
 art = "fokus"
