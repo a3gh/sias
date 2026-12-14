@@ -29,6 +29,7 @@ func cmdPageTime(args []string) error {
 	fs := flag.NewFlagSet("seitenzeit", flag.ExitOnError)
 	days := fs.Int("days", 7, "Zeitraum in Tagen")
 	alias(fs, "tage", "days")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 	sd, err := state.Dir()
 	if err != nil {
@@ -38,7 +39,7 @@ func cmdPageTime(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(es) == 0 {
+	if len(es) == 0 && !asJSON {
 		fmt.Println("Noch keine Zeiten – sie entstehen in echten Sitzungen ab Build 38.")
 		return nil
 	}
@@ -49,6 +50,29 @@ func cmdPageTime(args []string) error {
 			ss = append(ss, es[a:i])
 			a = i
 		}
+	}
+	if asJSON {
+		out := struct {
+			Sessions []pageTimeStats `json:"sessions"`
+			Together *pageTimeStats  `json:"together,omitempty"`
+			Aborts   []pageAbort     `json:"aborts"`
+		}{Sessions: []pageTimeStats{}, Aborts: []pageAbort{}}
+		for _, s := range ss {
+			st := computePageTime(s)
+			t := s[0].T
+			st.Start = &t
+			out.Sessions = append(out.Sessions, st)
+		}
+		if len(ss) > 0 {
+			st := computePageTime(es)
+			out.Together = &st
+		}
+		for _, e := range es {
+			if e.Timing.Abort != "" {
+				out.Aborts = append(out.Aborts, pageAbort{e.T, e.Timing.Kind, e.Timing.Total.Seconds(), e.Timing.Abort})
+			}
+		}
+		return printJSON(out)
 	}
 	fmt.Printf("%-13s%7s%7s%8s%8s%9s%7s%9s%8s%7s%6s%8s%8s%10s\n", "Beginn", "Seiten", "Plan", "gelesen", "Über", "Über>5s", "Laden", "Einlesen", "Banner", "Video", "Weg", "Spiele", "Pausen", "Ansichten")
 	for _, s := range ss {
@@ -94,9 +118,36 @@ func readPageTimes(dir string, since time.Time) ([]pageTimeEntry, error) {
 	return out, nil
 }
 
-func pageTimeLine(name string, es []pageTimeEntry) {
+// pageTimeStats: one line of sias pagetime as numbers (medians in s, null without values).
+type pageTimeStats struct {
+	Start     *time.Time `json:"start,omitempty"`
+	Pages     int        `json:"pages"`
+	PlanSec   *float64   `json:"plan_sec"`
+	ReadSec   *float64   `json:"read_sec"`
+	OverSec   *float64   `json:"over_sec"`
+	OverLong  *float64   `json:"over_5s_share"`
+	LoadSec   *float64   `json:"load_sec"`
+	ReadInSec *float64   `json:"read_in_sec"`
+	BannerSec *float64   `json:"banner_sec"`
+	VideoSec  *float64   `json:"video_sec"`
+	GapSec    *float64   `json:"gap_sec"`
+	Games     int        `json:"games"`
+	Pauses    int        `json:"pauses"`
+	Views     int        `json:"views"`
+}
+
+// pageAbort: a page on which a session broke off.
+type pageAbort struct {
+	T        time.Time `json:"t"`
+	Kind     string    `json:"kind"`
+	AfterSec float64   `json:"after_sec"`
+	Reason   string    `json:"reason"`
+}
+
+func computePageTime(es []pageTimeEntry) pageTimeStats {
 	var plan, total, over, loading, readIn, ban, vid, weg []float64
-	games, pauses, lang, views := 0, 0, 0, 0
+	r := pageTimeStats{Pages: len(es)}
+	lang := 0
 	for _, e := range es {
 		z := e.Timing
 		if z.Loading >= 0 {
@@ -108,13 +159,13 @@ func pageTimeLine(name string, es []pageTimeEntry) {
 		}
 		switch z.Kind {
 		case "spiel":
-			games++
+			r.Games++
 		case "lesen", "ansicht":
 			if z.Kind == "ansicht" {
-				views++
+				r.Views++
 			}
 			if z.Pause > 0 {
-				pauses++
+				r.Pauses++
 			}
 			if z.Abort != "" {
 				continue
@@ -127,17 +178,30 @@ func pageTimeLine(name string, es []pageTimeEntry) {
 			}
 		}
 	}
-	share := "–"
 	if len(over) > 0 {
-		share = fmt.Sprintf("%.0f %%", 100*float64(lang)/float64(len(over)))
+		x := float64(lang) / float64(len(over))
+		r.OverLong = &x
 	}
-	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, len(es), med(plan), med(total), med(over), share, med(loading), med(readIn), med(ban), med(vid), med(weg), games, pauses, views)
+	r.PlanSec, r.ReadSec, r.OverSec, r.LoadSec = median(plan), median(total), median(over), median(loading)
+	r.ReadInSec, r.BannerSec, r.VideoSec, r.GapSec = median(readIn), median(ban), median(vid), median(weg)
+	return r
 }
 
-// med: median with one decimal, "–" without values.
-func med(xs []float64) string {
+func pageTimeLine(name string, es []pageTimeEntry) {
+	r := computePageTime(es)
+	share := "–"
+	if r.OverLong != nil {
+		share = fmt.Sprintf("%.0f %%", 100**r.OverLong)
+	}
+	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, r.Pages, medText(r.PlanSec), medText(r.ReadSec),
+		medText(r.OverSec), share, medText(r.LoadSec), medText(r.ReadInSec), medText(r.BannerSec), medText(r.VideoSec),
+		medText(r.GapSec), r.Games, r.Pauses, r.Views)
+}
+
+// median of xs, nil without values.
+func median(xs []float64) *float64 {
 	if len(xs) == 0 {
-		return "–"
+		return nil
 	}
 	s := append([]float64(nil), xs...)
 	sort.Float64s(s)
@@ -145,5 +209,13 @@ func med(xs []float64) string {
 	if len(s)%2 == 0 {
 		m = (s[len(s)/2-1] + s[len(s)/2]) / 2
 	}
-	return strings.TrimSuffix(fmt.Sprintf("%.1f", m), ".0")
+	return &m
+}
+
+// medText: median with one decimal, "–" without values.
+func medText(m *float64) string {
+	if m == nil {
+		return "–"
+	}
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", *m), ".0")
 }

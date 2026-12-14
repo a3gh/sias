@@ -16,6 +16,7 @@ func cmdMetrics(args []string) error {
 	fs := flag.NewFlagSet("messung", flag.ExitOnError)
 	days := fs.Int("days", 30, "Zeitraum der Stichproben in Tagen")
 	alias(fs, "tage", "days")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 	sd, err := state.Dir()
 	if err != nil {
@@ -26,6 +27,15 @@ func cmdMetrics(args []string) error {
 		return err
 	}
 	r := metrics.Evaluate(ps)
+	if asJSON {
+		if err := printJSON(metricsJSON(r)); err != nil {
+			return err
+		}
+		if r.Bandwidth() == "überschritten" {
+			return errors.New("Abnahme 10.5 nicht erfüllt: Datenvolumen über der Grenze")
+		}
+		return nil
+	}
 	gb := func(b int64) string { return fmt.Sprintf("%.2f GB", float64(b)/(1<<30)) }
 	gbk := func(kb int64) string { return fmt.Sprintf("%.2f GB", float64(kb)/(1<<20)) }
 	fmt.Println("Abnahme 10.5: Bandbreite und Arbeitsspeicher über", metrics.OperatingDays, "Betriebstage (Pflichtenheft 7.1/7.2)")
@@ -75,4 +85,54 @@ func cmdMetrics(args []string) error {
 		fmt.Println("\nErgebnis: Datenvolumen erfüllt; Arbeitsspeicher nicht entscheidbar (Obergrenze über dem Ziel).")
 	}
 	return nil
+}
+
+// verdict: German result words of metrics.Report → stable English values for programs.
+var verdict = map[string]string{"erfüllt": "met", "überschritten": "exceeded", "läuft": "running", "nicht entscheidbar": "undecidable"}
+
+// metricsJSON: acceptance 10.5 for programs (bytes and KiB as numbers, results in English).
+func metricsJSON(r metrics.Report) any {
+	type day struct {
+		Date     string `json:"date"`
+		Bytes    int64  `json:"bytes"`
+		Sessions bool   `json:"sessions"`
+		OverDay  bool   `json:"over_day_limit"`
+	}
+	type ses struct {
+		Start   time.Time `json:"start"`
+		DeltaKB int64     `json:"delta_kib"`
+	}
+	out := struct {
+		Samples           int       `json:"samples"`
+		From              time.Time `json:"from"`
+		Until             time.Time `json:"until"`
+		OperatingDays     int       `json:"operating_days"`
+		OperatingDaysGoal int       `json:"operating_days_goal"`
+		Days              []day     `json:"days"`
+		MonthMaxBytes     int64     `json:"month_max_bytes"`
+		DayLimitBytes     int64     `json:"day_limit_bytes"`
+		MonthLimitBytes   int64     `json:"month_limit_bytes"`
+		Bandwidth         string    `json:"bandwidth"`
+		DaemonMaxKB       int64     `json:"daemon_max_kib"`
+		Sessions          []ses     `json:"sessions"`
+		SessionsGoal      int       `json:"sessions_goal"`
+		NoBaseline        int       `json:"sessions_without_baseline"`
+		RAMMedianKB       int64     `json:"ram_median_kib"`
+		RAMMaxKB          int64     `json:"ram_max_kib"`
+		RAMTargetKB       int64     `json:"ram_target_kib"`
+		RAMHardKB         int64     `json:"ram_hard_kib"`
+		RAM               string    `json:"ram"`
+	}{Samples: r.Samples, From: r.From, Until: r.Until, OperatingDays: r.OperatingDays,
+		OperatingDaysGoal: metrics.OperatingDays, Days: []day{}, MonthMaxBytes: r.MonthMax,
+		DayLimitBytes: metrics.DayLimit, MonthLimitBytes: metrics.MonthLimit, Bandwidth: verdict[r.Bandwidth()],
+		DaemonMaxKB: r.DaemonMaxKB, Sessions: []ses{}, SessionsGoal: metrics.MinSessions, NoBaseline: r.NoBase,
+		RAMMedianKB: r.RAMMedianKB, RAMMaxKB: r.RAMMaxKB, RAMTargetKB: metrics.RAMTargetKB, RAMHardKB: metrics.RAMHardKB,
+		RAM: verdict[r.RAM()]}
+	for _, d := range r.Days {
+		out.Days = append(out.Days, day{d.Date, d.Bytes, d.Sessions, d.Bytes > metrics.DayLimit})
+	}
+	for _, x := range r.Sessions {
+		out.Sessions = append(out.Sessions, ses{x.Start, x.DeltaKB})
+	}
+	return out
 }

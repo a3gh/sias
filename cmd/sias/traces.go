@@ -21,13 +21,29 @@ import (
 // cmdTraces (P3, adversary G3): what does a program with your rights see of sias? Read-only,
 // no network requests. Only traits of sias itself are printed – never processes, windows,
 // addresses or titles of the user; from the noise profiles only counts.
-func cmdTraces() error {
+func cmdTraces(args []string) error {
+	asJSON, _ := jsonFlag(args)
 	reveals, neutral := 0, 0
-	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); reveals++ }
-	ok := func(f string, a ...any) { fmt.Printf("  ✓ "+f+"\n", a...); neutral++ }
+	section := ""
+	var results []checkResult
+	add := func(status, mark, f string, a ...any) {
+		t := fmt.Sprintf(f, a...)
+		results = append(results, checkResult{section, status, t})
+		if !asJSON {
+			fmt.Printf("  %s %s\n", mark, t)
+		}
+	}
+	bad := func(f string, a ...any) { add("reveals", "✗", f, a...); reveals++ }
+	ok := func(f string, a ...any) { add("neutral", "✓", f, a...); neutral++ }
+	head := func(h string) {
+		section = h
+		if !asJSON {
+			fmt.Println(h)
+		}
+	}
 	tell := func(s string) bool { return strings.Contains(strings.ToLower(s), "sias") }
 
-	fmt.Println("Prozesse (/proc, eigene)")
+	head("Prozesse (/proc, eigene)")
 	procs := 0
 	self := ancestors() // the shell this command runs from names it, of course
 	ents, _ := os.ReadDir("/proc")
@@ -59,10 +75,10 @@ func cmdTraces() error {
 		}
 	}
 	if procs == 0 {
-		fmt.Println("  · gerade kein Prozess von sias (Messung bei laufender Sitzung aussagekräftiger)")
+		add("hint", "·", "gerade kein Prozess von sias (Messung bei laufender Sitzung aussagekräftiger)")
 	}
 
-	fmt.Println("Dateien und Namen")
+	head("Dateien und Namen")
 	if exe, err := os.Executable(); err == nil {
 		if tell(exe) {
 			bad("Programm: %s", exe)
@@ -127,7 +143,7 @@ func cmdTraces() error {
 		}
 	}
 
-	fmt.Println("Protokolle")
+	head("Protokolle")
 	if out, err := exec.Command("journalctl", "--user", "-u", state.ServiceUnit(), "--no-pager", "-o", "cat").Output(); err == nil {
 		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 		n, s := 0, 0
@@ -153,6 +169,13 @@ func cmdTraces() error {
 				bad("%s: %d Erwähnungen von sias", h, n)
 			}
 		}
+	}
+	if asJSON {
+		return printJSON(struct {
+			Reveals int           `json:"reveals"`
+			Neutral int           `json:"neutral"`
+			Checks  []checkResult `json:"checks"`
+		}{reveals, neutral, results})
 	}
 	fmt.Printf("\n%d Merkmal(e) verraten sias, %d neutral. Grenze laut Pflichtenheft: Wer gezielt nach sias\n", reveals, neutral)
 	fmt.Println("sucht, findet es; Ziel ist, dass Rauschen und echtes Surfen in den Profildaten nicht zu trennen sind.")

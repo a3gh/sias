@@ -118,7 +118,7 @@ func missingCommits(dir, rev, head string) int {
 // checkResult is one line of the self test, as -json gives it to programs.
 type checkResult struct {
 	Section string `json:"section"`
-	Status  string `json:"status"` // ok | problem | hint
+	Status  string `json:"status"` // selftest: ok | problem | hint; traces: reveals | neutral | hint
 	Text    string `json:"text"`
 }
 

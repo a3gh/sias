@@ -24,10 +24,10 @@ type visit struct {
 
 // checkCounts: check pages in a history, counted the same way for all profiles.
 type checkCounts struct {
-	Visits int // history entries in the period
-	Events int // check pages (entries of the same host in quick succession count once)
-	Stayed int // of which not let through by themselves
-	Google int // of which Google's check page (/sorry, also in front of YouTube)
+	Visits int `json:"visits"` // history entries in the period
+	Events int `json:"events"` // check pages (entries of the same host in quick succession count once)
+	Stayed int `json:"stayed"` // of which not let through by themselves
+	Google int `json:"google"` // of which Google's check page (/sorry, also in front of YouTube)
 }
 
 func (z *checkCounts) add(o checkCounts) {
@@ -115,6 +115,7 @@ func cmdCaptchas(args []string) error {
 	fs := flag.NewFlagSet("captchas", flag.ContinueOnError)
 	days := fs.Int("days", 30, "Zeitraum in Tagen (für alle Zeilen gleich)")
 	alias(fs, "tage", "days")
+	asJSON, args := jsonFlag(args)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -131,7 +132,9 @@ func cmdCaptchas(args []string) error {
 	for _, d := range noise {
 		z, err := readCheckPages(filepath.Join(dd, d), since)
 		if err != nil {
-			fmt.Printf("  · Profil %s nicht lesbar: %v\n", d, err)
+			if !asJSON {
+				fmt.Printf("  · Profil %s nicht lesbar: %v\n", d, err)
+			}
 			continue
 		}
 		si.add(z)
@@ -141,6 +144,31 @@ func cmdCaptchas(args []string) error {
 		return err
 	}
 	test, testErr := readCheckPages(filepath.Join(sd, "test-brave", testProfile), since)
+	if asJSON {
+		out := struct {
+			Days         int          `json:"days"`
+			You          checkCounts  `json:"you"`
+			Noise        checkCounts  `json:"noise"`
+			TestInstance *checkCounts `json:"test_instance,omitempty"`
+			BudgetMonth  int          `json:"budget_month_captchas"`
+			Verdict      string       `json:"verdict"` // too_few | more_than_you | not_more
+		}{Days: *days, You: you, Noise: si}
+		if testErr == nil && test.Visits > 0 {
+			out.TestInstance = &test
+		}
+		if u, err := budget.Load(sd); err == nil {
+			_, out.BudgetMonth = u.MonthRate(time.Now())
+		}
+		switch {
+		case si.Visits < 500:
+			out.Verdict = "too_few"
+		case float64(si.Stayed)/float64(si.Visits) > 2*float64(you.Stayed+1)/float64(max(you.Visits, 1)):
+			out.Verdict = "more_than_you"
+		default:
+			out.Verdict = "not_more"
+		}
+		return printJSON(out)
+	}
 
 	per := func(n, of int) string {
 		if of == 0 {

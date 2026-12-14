@@ -119,7 +119,7 @@ Phase P0 (Testaufbau S1):
   sias probe compare <echt.json> <test.json>
 
 -json (status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest,
-setup, config) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
+setup, config, sessions, pagetime, captchas, metrics, traces) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
 an beliebiger Stelle stehen (sias pause 2h -json).
 
 Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
@@ -209,7 +209,7 @@ func main() {
 	case "testinstance":
 		err = cmdTestInstance(args)
 	case "traces":
-		err = cmdTraces()
+		err = cmdTraces(args)
 	case "move":
 		err = cmdMove(args)
 	case "sessions":

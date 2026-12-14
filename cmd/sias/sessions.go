@@ -24,6 +24,7 @@ func cmdSessions(args []string) error {
 	minB := fs.Int("min", 2, "Mindestzahl Besuche je Sitzung")
 	test := fs.Bool("test", false, "Sitzungen der Test-Instanz statt der echten zeigen")
 	alias(fs, "seit", "since", "tage", "days")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 
 	since, err := parseSince(*sinceS)
@@ -48,10 +49,14 @@ func cmdSessions(args []string) error {
 	}
 
 	var ss [][]calibrate.Visit
+	var warnings []string
 	for _, d := range dirs {
 		vs, err := calibrate.ReadHistory(d, since)
 		if err != nil {
-			fmt.Printf("  · Profil %s nicht lesbar: %v\n", filepath.Base(d), err)
+			warnings = append(warnings, fmt.Sprintf("Profil %s nicht lesbar: %v", filepath.Base(d), err))
+			if !asJSON {
+				fmt.Printf("  · Profil %s nicht lesbar: %v\n", filepath.Base(d), err)
+			}
 			continue
 		}
 		ss = append(ss, calibrate.Sessions(vs, *minB)...)
@@ -62,6 +67,27 @@ func cmdSessions(args []string) error {
 		return fmt.Errorf("dein Profil: %w", err)
 	}
 
+	if asJSON {
+		out := sessionsReport{Test: *test, Since: since, Sessions: []sessionRow{}, Warnings: warnings}
+		var all []calibrate.Visit
+		for _, s := range ss {
+			t := s[0].Time
+			out.Sessions = append(out.Sessions, newSessionRow(&t, calibrate.Compute(s), mapsStats(s)))
+			all = append(all, s...)
+		}
+		if len(ss) > 0 {
+			r := newSessionRow(nil, calibrate.Compute(all), mapsStats(all))
+			out.Together = &r
+		}
+		var yours []calibrate.Visit
+		for _, s := range calibrate.Sessions(you, *minB) {
+			yours = append(yours, s...)
+		}
+		r := newSessionRow(nil, calibrate.Compute(yours), -1)
+		out.You = &r
+		out.PauseFromMin = calibrate.PauseFrom.Minutes()
+		return printJSON(out)
+	}
 	fmt.Printf("%s seit %s: %d", source, since.Format("02.01.2006 15:04"), len(ss))
 	fmt.Printf("\n\n%-13s%5s%7s%9s%8s%7s%13s%13s%8s%9s%6s\n", "Beginn", "Min.", "Seiten", "Abstand", "Pausen", "Lesen", "Tab gleiche", "Tab andere", "Suchen", "Treffer", "Maps")
 	var all []calibrate.Visit
@@ -91,6 +117,59 @@ Maps           Kartenansichten; bei „du“ Anteil der Sitzungen mit Maps
 		fmt.Println("\nEinzelne Sitzungen schwanken stark – ein Vergleich lohnt sich ab etwa 5.")
 	}
 	return nil
+}
+
+// sessionsReport: sias sessions -json. Only numbers, like the text form.
+type sessionsReport struct {
+	Test         bool         `json:"test"`
+	Since        time.Time    `json:"since"`
+	Sessions     []sessionRow `json:"sessions"`
+	Together     *sessionRow  `json:"together,omitempty"` // all noise sessions as one sample
+	You          *sessionRow  `json:"you"`                // your sessions (your profile, -days)
+	PauseFromMin float64      `json:"pause_from_min"`     // gaps above this count as pauses
+	Warnings     []string     `json:"warnings,omitempty"`
+}
+
+// sessionRow: one line of sias sessions as numbers (shares 0–1, null where nothing to count).
+type sessionRow struct {
+	Start       *time.Time `json:"start,omitempty"`
+	Sessions    int        `json:"sessions"`
+	DurationMin float64    `json:"duration_min"`  // median
+	Pages       float64    `json:"pages"`         // new pages per session (mean)
+	GapSec      float64    `json:"gap_sec"`       // median between two new pages
+	PauseShare  *float64   `json:"pause_share"`   // gaps above pause_from_min
+	ReadSec     float64    `json:"read_sec"`      // median in the foreground
+	NewTabSame  *float64   `json:"new_tab_same"`  // links opened in a new tab, same site
+	LinksSame   int        `json:"links_same"`    //
+	NewTabOther *float64   `json:"new_tab_other"` // … other site
+	LinksOther  int        `json:"links_other"`   //
+	SearchShare *float64   `json:"search_share"`  // searches among the new pages
+	SearchHit   *float64   `json:"search_hit"`    // searches with an opened result
+	MapsViews   *int       `json:"maps_views"`    // noise: map views
+	MapsShare   *float64   `json:"maps_sessions"` // you: share of sessions with Maps
+}
+
+func newSessionRow(start *time.Time, st calibrate.Stats, maps int) sessionRow {
+	share := func(x float64, n int) *float64 {
+		if n == 0 {
+			return nil
+		}
+		return &x
+	}
+	r := sessionRow{Start: start, Sessions: st.Sessions, DurationMin: st.SessionDurationMin.P50,
+		GapSec: st.GapNewSec.P50, PauseShare: share(st.PausesShare, st.NewPages-1), ReadSec: st.ReadTimePage.P50,
+		NewTabSame: share(st.NewTabSame, st.LinksSame), LinksSame: st.LinksSame,
+		NewTabOther: share(st.NewTabOther, st.LinksOther), LinksOther: st.LinksOther,
+		SearchShare: share(st.SearchShare, st.NewPages), SearchHit: share(st.SearchHit, st.SearchN)}
+	if st.Sessions > 0 {
+		r.Pages = float64(st.NewPages) / float64(st.Sessions)
+	}
+	if maps < 0 {
+		r.MapsShare = share(st.MapSessions, st.Sessions)
+	} else {
+		r.MapsViews = &maps
+	}
+	return r
 }
 
 // mapsStats counts the map views.

@@ -60,7 +60,9 @@ Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
 
 **Für Programme (`-json`):** `status`, `enable`, `kill`, `pause`, `resume`, `mode`, `persona` (auch
 `use`/`mix`), `personas`, `profiles`, `discovery` (auch `on`/`off`/`check`/`show`), `selftest`
-(`doctor`), `setup` und `config` geben mit `-json` dasselbe maschinenlesbar aus: englische, stabile
+(`doctor`), `setup`, `config` und die Auswertungen `sessions`, `pagetime`, `captchas`, `metrics`,
+`traces` geben mit `-json` dasselbe maschinenlesbar aus (Auswertungen: nur Zahlen, Anteile 0–1,
+`null` wo nichts zu zählen ist): englische, stabile
 Schlüssel, Modi als `parallel`/`autonomous`/`mixed`, Zeiten in RFC 3339, Dienst-Aktivität als
 `waiting`/`session`, Persona-Wahl als `mix`/`single`/`default` mit Anteilen 0–1. Fehler: Exit-Code
 1, Meldung auf stderr. `enable`, `pause`, `resume` und `mode` antworten mit dem neuen Status, `kill`
