@@ -1051,6 +1051,15 @@ func cmdDrive(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *virt && !daemonRunning() {
+		// Without the service nobody else keeps the mouse and your windows off the area.
+		b, err := wm.BlockVirt()
+		if err != nil {
+			logf("Mausgrenze zum virtuellen Monitor: %v", err)
+		}
+		defer b.Close()
+		go wm.WatchVirt(ctx, b, 2*time.Second, logf)
+	}
 	var disc *discover.Store
 	if st, err := state.Load(); err == nil {
 		disc = daemon.PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, logf)
@@ -1469,4 +1478,10 @@ func alias(fs *flag.FlagSet, pairs ...string) {
 		f := fs.Lookup(pairs[i+1])
 		fs.Var(f.Value, pairs[i], "wie -"+pairs[i+1])
 	}
+}
+
+// daemonRunning: the service is running (and guards the virtual monitor itself).
+func daemonRunning() bool {
+	_, ok := daemon.ReadStatus()
+	return ok
 }

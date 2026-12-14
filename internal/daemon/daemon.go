@@ -334,6 +334,16 @@ func Run(ctx context.Context, c Config) error {
 			}
 		}()
 	}
+	// Keep your mouse and your windows off it (15.12.2026: windows opened on the invisible
+	// workspace while the pointer was beyond the right screen edge).
+	if wm.VirtReady() {
+		b, err := wm.BlockVirt()
+		if err != nil {
+			logf("Mausgrenze zum virtuellen Monitor: %v", err)
+		}
+		defer b.Close()
+		go wm.WatchVirt(ctx, b, 2*time.Second, logf)
+	}
 
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
 	// Samples for acceptance 10.5 (data volume, memory) – local only, no network traffic.

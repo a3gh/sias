@@ -14,6 +14,7 @@ import (
 )
 
 type node struct {
+	ID               int64  `json:"id"` // i3 container id
 	Type             string `json:"type"`
 	Window           *int64 `json:"window"`
 	WindowProperties struct {
@@ -321,8 +322,9 @@ func workspaces() []workspace {
 }
 
 // SetupVirt creates the virtual monitor to the right of all real monitors and the workspace
-// VirtWorkspace on it (result P0: there the window counts as visible and is not throttled; the
-// mouse pointer does not reach the area). The focus stays where it is: i3 itself creates a
+// VirtWorkspace on it (result P0: there the window counts as visible and is not throttled). The
+// X screen grows by the area, so the mouse pointer could reach it: BlockVirt (guard.go) keeps it
+// out, WatchVirt rescues windows that land there anyway. The focus stays where it is: i3 itself creates a
 // workspace on the new output, which is only renamed.
 // The i3 bar must be limited to the real outputs (output/tray_output), otherwise e.g. the tray
 // ends up on the virtual monitor. Returns true if something was created.

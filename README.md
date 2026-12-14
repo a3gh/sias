@@ -183,7 +183,15 @@ Start beim Anmelden – Zeile für `~/.config/i3/config`:
 `exec --no-startup-id systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user start sias.service`.
 
 **Virtueller Monitor:** Der Daemon legt `rh-virt` beim Start an und entfernt ihn beim Beenden
-(auch `sias kill` räumt ihn ab). Die i3-Bar muss auf die echten Ausgänge beschränkt sein, sonst
+(auch `sias kill` räumt ihn ab). Er liegt rechts neben den echten Monitoren, die X-Bildfläche wird
+dafür breiter. Damit Maus und eigene Fenster dort nicht landen (15.12.2026: GIMP und ein Terminal
+öffneten unsichtbar auf `rh`, weil der Zeiger über den rechten Rand gewandert war und i3 den Fokus
+der Maus folgen ließ), setzt der Daemon eine Zeigerbarriere (XFixes) am rechten Rand der echten
+Monitore. Zusätzlich holt er alle 2 s Fenster anderer Programme von `rh` auf deinen sichtbaren
+Workspace zurück und den Zeiger aus dem Bereich, falls er doch hinkam (Journal: „fremde(s) Fenster …
+zurückgeholt“). Brave-Fenster bleiben dort, weil sich Rausch-Fenster und eigene Brave-Fenster an
+dieser Stelle nicht unterscheiden lassen. `sias drive -virt` ohne laufenden Dienst macht dasselbe,
+`sias virt setup` allein nicht. Die i3-Bar muss auf die echten Ausgänge beschränkt sein, sonst
 landen Bar und Tray auf dem unsichtbaren Monitor (besonders, wenn der primäre Ausgang abgeschaltet ist):
 
 ```
