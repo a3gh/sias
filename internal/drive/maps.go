@@ -101,5 +101,9 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		}
 	}
 	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse (geplant %d)", moved, done, n)
+	// Die Karte steht jetzt: Ab hier läuft die Lesezeit der Kartenseite. Sonst zählte der ganze
+	// Ausflug als Laden, und readingSince rechnete davon vorgaben.MaxLoadCredit auf die Lesezeit
+	// an – die Persona verließ die Karte direkt nach der letzten Bewegung (13.12.2026: 91 s).
+	s.arrived = time.Now()
 	return true
 }

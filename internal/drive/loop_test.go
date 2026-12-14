@@ -458,3 +458,28 @@ func TestAnsichtKurz(t *testing.T) {
 		}
 	}
 }
+
+// Nach einem Ausflug zu Google Maps zählt die Zeit der Kartenbewegungen nicht als Laden der
+// Kartenseite (13.12.2026: 91 s „Laden“), und die Lesezeit beginnt nach der letzten Bewegung.
+func TestMapsNichtAlsLaden(t *testing.T) {
+	var zs []Zeit
+	s, x := testSession(t, seiteA, Options{Steps: 2, MapsTest: true, OnZeit: func(z Zeit) { zs = append(zs, z) }}, nil)
+	s.o.Mix = DefaultMix
+	s.o.Mix.KarteAnsichten = 3
+	t0 := time.Now()
+	if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if n := x.aufrufe(); len(n) < 1 || !strings.Contains(n[len(n)-1].ziel, "/maps/") {
+		t.Fatalf("kein Ausflug zu Maps: %v", n)
+	}
+	if len(zs) != 2 {
+		t.Fatalf("Zeiten: %+v", zs)
+	}
+	if time.Since(t0) < 3*time.Second {
+		t.Fatalf("Ausflug zu kurz für den Test (%s)", time.Since(t0))
+	}
+	if zs[1].Laden > time.Second {
+		t.Errorf("Kartenbewegungen als Laden gezählt: %s", zs[1].Laden)
+	}
+}
