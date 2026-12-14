@@ -205,6 +205,15 @@ func cmdSelbsttest() error {
 				default:
 					bad("Erweiterung in %s: altes Skript trotz gleicher Build-Nummer %s – BUILD erhöhen oder in brave://extensions neu laden", d, build)
 				}
+				// A popup exception left behind by clickNew is visible to G3 (also in sias spuren).
+				switch n, err := popupAusnahmen(filepath.Join(dd, d)); {
+				case err != nil:
+					hint("Popup-Ausnahmen in %s nicht lesbar", d)
+				case n > 0:
+					bad("%d Popup-Ausnahme(n) in %s stehen geblieben – bei beendetem Brave im Profil unter brave://settings/content/popups entfernen", n, d)
+				default:
+					ok("keine Popup-Ausnahmen in %s", d)
+				}
 			}
 		}
 	}

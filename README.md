@@ -26,7 +26,7 @@ go test ./...
 | Befehl | Zweck |
 |--------|-------|
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
-| `sias selbsttest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
+| `sias selbsttest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
@@ -458,7 +458,7 @@ Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen au
 unsichtbaren Link): nur so trägt Brave den Opener ein. `target=_blank`, `window.open` oder
 `chrome.tabs.create` liefern keinen Opener bzw. die Kennung „von einer Erweiterung“. Weil ein
 synthetischer Klick als Popup gilt, erlaubt die Erweiterung Popups für die Quellseite für höchstens
-3 s (Berechtigung `contentSettings`) und entfernt die Ausnahme danach wieder; `sias spuren` prüft,
+3 s (Berechtigung `contentSettings`) und entfernt die Ausnahme danach wieder; `sias selbsttest` und `sias spuren` prüfen,
 dass keine zurückbleibt. Den neuen Tab ordnet sie über die normalisierte Adresse zu und setzt seine
 Positivlisten-Regel; solange sie wartet, blockiert eine Regel für das ganze Profil jede andere
 Navigation. Test in der Test-Instanz am 11.12.2026: 14 Link-Besuche, keiner mit der Kennung „von

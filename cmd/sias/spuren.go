@@ -157,6 +157,29 @@ func cmdSpuren() error {
 	return nil
 }
 
+// popupAusnahmen counts the popup exceptions in the Preferences of profile folder dir. The popup
+// permission of clickNew (new tab like Ctrl+click) lasts only seconds; if it stays (crash in the
+// middle of a click), it shows in the profile's settings.
+func popupAusnahmen(dir string) (int, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "Preferences"))
+	if err != nil {
+		return 0, err
+	}
+	var m struct {
+		Profile struct {
+			ContentSettings struct {
+				Exceptions struct {
+					Popups map[string]json.RawMessage `json:"popups"`
+				} `json:"exceptions"`
+			} `json:"content_settings"`
+		} `json:"profile"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return 0, err
+	}
+	return len(m.Profile.ContentSettings.Exceptions.Popups), nil
+}
+
 // spurenProfile checks the noise profiles: path of the extension and history traits (numbers only).
 func spurenProfile(dd string, bad, ok func(string, ...any)) {
 	ps, err := persona.LoadDir(persona.DirFromEnv())
@@ -203,24 +226,11 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 				}
 			}
 		}
-		// The popup permission of clickNew (new tab like Ctrl+click) lasts only seconds; if it stays
-		// (crash in the middle of a click), it would show in the profile's settings.
-		if b, err := os.ReadFile(filepath.Join(dir, "Preferences")); err == nil {
-			var m struct {
-				Profile struct {
-					ContentSettings struct {
-						Exceptions struct {
-							Popups map[string]json.RawMessage `json:"popups"`
-						} `json:"exceptions"`
-					} `json:"content_settings"`
-				} `json:"profile"`
-			}
-			if json.Unmarshal(b, &m) == nil {
-				if n := len(m.Profile.ContentSettings.Exceptions.Popups); n > 0 {
-					bad("Profil „%s“: %d Popup-Ausnahme(n) in den Einstellungen", pr.Name, n)
-				} else {
-					ok("Profil „%s“: keine Popup-Ausnahmen", pr.Name)
-				}
+		if n, err := popupAusnahmen(dir); err == nil {
+			if n > 0 {
+				bad("Profil „%s“: %d Popup-Ausnahme(n) in den Einstellungen", pr.Name, n)
+			} else {
+				ok("Profil „%s“: keine Popup-Ausnahmen", pr.Name)
 			}
 		}
 		_ = calibrate.WithHistory(dir, func(db *sql.DB) error {

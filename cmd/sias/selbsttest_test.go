@@ -46,3 +46,22 @@ func TestFehlend(t *testing.T) {
 		}
 	}
 }
+
+// popupAusnahmen counts the popup exceptions in Preferences (selbsttest and spuren).
+func TestPopupAusnahmen(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := popupAusnahmen(dir); err == nil {
+		t.Error("fehlende Preferences ohne Fehler")
+	}
+	for want, prefs := range map[int]string{
+		0: `{"profile":{"content_settings":{"exceptions":{}}}}`,
+		2: `{"profile":{"content_settings":{"exceptions":{"popups":{"https://a.example:443,*":{"setting":1},"https://b.example:443,*":{"setting":1}}}}}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "Preferences"), []byte(prefs), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := popupAusnahmen(dir); err != nil || n != want {
+			t.Errorf("%d erwartet: %d, %v", want, n, err)
+		}
+	}
+}
