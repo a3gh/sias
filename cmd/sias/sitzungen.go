@@ -139,7 +139,7 @@ func sitzungsZeile(name string, st calibrate.Stats, maps int) {
 // letzteAenderung: installation of the last behaviour change (extension build 39: short views
 // in web apps, no entries in a new tab after a search, swallowed clicks not repeated). Older
 // sessions show old behaviour; they can still be evaluated with -seit.
-const letzteAenderung = "2026-12-14 16:55"
+const letzteAenderung = "2026-12-14 18:23"
 
 // echtUndRausch: Brave folder, your profile and the noise profiles in it.
 func echtUndRausch() (dd, echt string, rausch []string, err error) {
