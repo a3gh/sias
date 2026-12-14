@@ -3,6 +3,12 @@
 Erzeugt Web-Traffic mit echtem Brave, der von menschlichem Browsen nicht zu unterscheiden sein soll.
 Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [personas/](personas/README.md) · Weg zum Open-Source-Projekt: [OPEN-SOURCE.md](OPEN-SOURCE.md)
 
+**Messwerte:** Zahlen mit „beim Entwickler“ und Datum stammen vom Rechner und Verlauf des Entwicklers.
+Sie begründen Vorgaben und zeigen, wie gut sias trifft, gelten aber nicht allgemein. sias rechnet
+mit den Werten der eigenen Installation: `sias calibrate` misst deinen Verlauf, `sias sitzungen`
+und `sias captchas` vergleichen sias mit dir. Beispiele wie Ausgangsnamen (`HDMI-A-0`) oder
+Profilnamen („Freizeit“) sind ebenfalls die des Entwicklers.
+
 **Stand 08.12.2026: P1–P3 umgesetzt, P4 (Validierung) läuft.** Ein Daemon surft als
 systemd-User-Dienst (`reading-helper.service`) nach deinem kalibrierten Tagesprofil mit der Persona
 Jonas im Rausch-Profil „Freizeit“. Einen 24-h-Dauertest gibt es nicht: Der Rechner ist nachts aus
@@ -130,16 +136,16 @@ aus deinem Wochenprofil, geglättet über ±1 h; keine festen Takte, keine volle
 **Rate je Betriebsstunde** (seit 13.12.2026): Aus der Bootliste des Journals (`internal/uptime`)
 kennt sias, wann dein Rechner in den 90 Tagen lief; je Wochentag und Stunde ist die Rate deine Zahl
 an Sitzungsstarts (an diesem Rechner, ohne Sync) geteilt durch die Laufzeit, zur Gesamtrate hin
-geglättet. Bei dir 0,61 Sitzungen je Betriebsstunde, in Sitzungen 51 % der Laufzeit. Vorher verteilte
+geglättet. Beim Entwickler (13.12.2026) 0,61 Sitzungen je Betriebsstunde, in Sitzungen 51 % der Laufzeit. Vorher verteilte
 das Wochenprofil deine Sitzungen auf alle Stunden, in denen du je gesurft hast – bei wenigen Stunden
-Laufzeit am Tag kam sias so auf halb so viele Sitzungen wie du (11 gegen 24 vom 8. bis 13.12.).
+Laufzeit am Tag kam sias so auf halb so viele Sitzungen wie der Entwickler (11 gegen 24 vom 8. bis 13.12.2026).
 Ohne Bootliste oder unter 20 h Laufzeit gilt wieder das Wochenprofil.
 Sitzungsdauer: gezogen durch die Quantile deiner Sitzungsdauern (3–150 min). Modi:
 `autonom` folgt nur der Rate, `gemischt` (Standard) surft während deiner Aktivität häufiger,
 `parallel` beginnt nur, solange du aktiv bist (X11-Leerlauf < 5 min, Bildschirm nicht gesperrt), und
-gleicht das mit 1/Anteil deiner Surfzeit aus (bei dir knapp 2×). Eine laufende Sitzung endet bei
+gleicht das mit 1/Anteil deiner Surfzeit aus (beim Entwickler knapp 2×). Eine laufende Sitzung endet bei
 Sperre sofort, ohne Eingabe aber erst nach 15 min: Wer liest oder ein Video sieht, tippt minutenlang
-nichts (mit 5 min endeten Sitzungen im Median nach 15 statt nach geplanten 31 min).
+nichts (mit 5 min endeten Sitzungen beim Entwickler im Median nach 15 statt nach geplanten 31 min, 13.12.2026).
 Läuft Brave nicht oder fehlt der virtuelle Monitor, fällt die Sitzung aus – sias startet Brave nie
 selbst. Nur eine Sitzung gleichzeitig (Sperre, auch gegen `sias drive`).
 
@@ -178,27 +184,27 @@ Verlauf (Profil `Default`, 90 Tage) neu aus.
 neuen Tab öffnest (siehe Tabs). Verweildauer und Abstände im
 Verlauf sind durch Tabs, Weiterleitungen und Reloads verzerrt (Median 2–4 s) und werden nicht
 übernommen. Stattdessen zählt seit 12.12.2026 die **Lesezeit**: Brave merkt sich je Besuch, wie lange
-die Seite wirklich vorn war. Daraus kommen Median und Streuung (Log-Normal) je Seitentyp (F-N2); bei dir
-6,4 s auf Ergebnisseiten, 22,5 s auf Startseiten, 9 s auf übrigen Seiten. Artikel, Threads und
+die Seite wirklich vorn war. Daraus kommen Median und Streuung (Log-Normal) je Seitentyp (F-N2); beim
+Entwickler (12.12.2026) 6,4 s auf Ergebnisseiten, 22,5 s auf Startseiten, 9 s auf übrigen Seiten. Artikel, Threads und
 Buchseiten (tiefer Pfad, sprechender Titel) liest die Persona etwas länger als andere (1,1 gegen 0,9),
-wie du. Das Scrollen ist
-eingerechnet. Dazu kommen **Pausen**: Vor 12 % deiner neuen Seiten vergehen mehr als 2 Minuten (Median
-4,5 min), im Mittel rufst du deshalb nur 0,6 neue Seiten pro Minute auf. Die Persona macht nach 9 % der
+wie der Entwickler (tiefe Seiten 1,2-mal so lange vorn). Das Scrollen ist
+eingerechnet. Dazu kommen **Pausen**: Beim Entwickler vergehen vor 12 % der neuen Seiten mehr als 2 Minuten
+(Median 4,5 min), im Mittel kommen deshalb nur 0,6 neue Seiten pro Minute. Die Persona macht nach 9 % der
 Seiten eine solche Pause (2–20 min, höchstens bis zum Sitzungsende); der Rest steckt schon in langen
 Lesezeiten. Unter 50 Seiten je Typ gelten die alten Vorgaben: Median 9 s, 15 s, 25 s (Artikel 35 s).
 **Ansichten** (13.12.2026): Wechselt eine Web-App nur die Ansicht (neue Adresse, kein neues Laden),
 rechnet Brave deren Zeit dem ersten Besuch zu. Mit einer vollen Lesezeit je Ansicht kamen Seiten mit
-Ansichten bei sias auf 58 s, bei dir auf 18 s. Die Erweiterung meldet deshalb das Dokument der Seite
+Ansichten bei sias auf 58 s, beim Entwickler auf 18 s. Die Erweiterung meldet deshalb das Dokument der Seite
 (`performance.timeOrigin`); ist es dasselbe wie zuvor im Tab, verweilt die Persona nur so lange wie
-du auf einer Ansicht (Abstand zwischen zwei Ansichten ab 1 s, bei dir Median 4 s). Kürzere Abstände
+du auf einer Ansicht (Abstand zwischen zwei Ansichten ab 1 s, beim Entwickler Median 4 s). Kürzere Abstände
 sind Adressänderungen per Skript. Die Lesezeit der Seiten bleibt die ganze Vordergrundzeit: Viele
 Seiten ändern ihre Adresse nach Sekunden von selbst, bis zur ersten Ansicht gemessen fiele die
-Startseite von 22 s auf 7 s.
+Startseite beim Entwickler von 22 s auf 7 s.
 Die Lesezeit läuft ab dem Erscheinen der Seite (Laden zählt mit, höchstens 8 s); wer schnell
 weiterklickt, scrollt nicht. Fehlt noch Mindestabstand beim selben Host (4 s), wartet die Persona genau
-den Rest. Auch das **Suchverhalten** kommt aus deinem Verlauf: wie oft gesucht wird (17 % der neuen
-Seiten), wie oft ein Treffer folgt (ein Drittel) und wie oft sonst gleich die nächste Suche (knapp die
-Hälfte). Gespeichert werden nur diese Anteile, keine Begriffe.
+den Rest. Auch das **Suchverhalten** kommt aus deinem Verlauf: wie oft gesucht wird (beim Entwickler 17 % der
+neuen Seiten), wie oft ein Treffer folgt (ein Drittel) und wie oft sonst gleich die nächste Suche (knapp
+die Hälfte; 12.12.2026). Gespeichert werden nur diese Anteile, keine Begriffe.
 
 **Linkauswahl:** Links zu Themen der Persona zählen stark (aktueller Bereich 12, übrige 4, ohne Bezug
 1); kurze Themen wie „git“ nur als ganzes Wort. Menüs (0,4) sind gedämpft, Fußzeile und Hilfe-,
@@ -432,15 +438,15 @@ Jeder Tab bekommt vor dem ersten Laden seine eigene Positivlisten-Regel in der E
 sich ein Tab, den die Erweiterung nicht angelegt hat, gilt wie bisher das ganze Fenster als deins.
 `sias drive … -tabtest` macht all das für Tests viel häufiger.
 
-**Neue Tabs wie bei dir (11.12.2026):** Ein Link öffnet sich so oft in einem neuen Tab, wie du es
+**Neue Tabs wie bei dir (seit 11.12.2026):** Ein Link öffnet sich so oft in einem neuen Tab, wie du es
 tust, getrennt nach Links auf derselben Seite und auf eine andere. `sias calibrate` misst dafür,
 ob Opener- bzw. Vorgänger-Besuch auf derselben Seite lagen; der Vergleich läuft nur im Speicher,
-gespeichert wird nur der Anteil. Bei dir (90 Tage): derselbe Host 43 %, ein anderer 64 %. Ein neuer
+gespeichert wird nur der Anteil. Beim Entwickler (90 Tage bis 12.12.2026): derselbe Host 43 %, ein anderer 64 %. Ein neuer
 Tab zählt nur, wenn der Opener laut Tab-Kennung (`context_annotations`) in einem anderen Tab liegt:
 Brave setzt den Opener auch, wenn eine Web-App im selben Tab nur ihre Adresse ändert (Maps). Bis
 12.12.2026 fehlte diese Prüfung, gemessen wurden deshalb fälschlich 88 % auf derselben Seite. Einstiege
 und Suchen öffnen einen neuen Tab im Verhältnis „andere Seite im neuen Tab“ zu „Link ohne Herkunft“
-(bei dir 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab soll ein Einstieg ohne
+(beim Entwickler 23 %) – getippte Aufrufe tragen nie einen Opener, und im selben Tab soll ein Einstieg ohne
 Herkunft in der History stehen. Bis Build 37 stand dort die vorige Seite als Herkunft, weil der Aufruf
 ihren Referrer trug: Einstiege zählten als Link auf eine andere Website im selben Tab und nach einer
 Suche als geöffneter Treffer. Seit Build 38 gehen sie ohne Referrer hinaus. Direkt nach einer
@@ -457,7 +463,7 @@ dass keine zurückbleibt. Den neuen Tab ordnet sie über die normalisierte Adres
 Positivlisten-Regel; solange sie wartet, blockiert eine Regel für das ganze Profil jede andere
 Navigation. Test in der Test-Instanz am 11.12.2026: 14 Link-Besuche, keiner mit der Kennung „von
 einer Erweiterung“, 7 % ohne Herkunft. Vergleichswerte ohne Adressänderungen innerhalb einer Seite:
-bei dir 21 %, im Rausch-Profil (alle Sitzungen bis 11.12.) 44 %.
+beim Entwickler 21 %, im Rausch-Profil (alle Sitzungen bis 11.12.2026) 44 %.
 
 **Speicher (7.2):** Gemessen am 07.12.2026 in der Test-Instanz mit `-tabtest -virt` (bis zu
 3 Tabs, Proportional Set Size aller Prozesse der Instanz alle 5 s): im Mittel ≈ 500 MB, Spitze
@@ -466,20 +472,20 @@ Ziel von höchstens 1,5 GB zusätzlich hält damit deutlich.
 
 ## Maps-Ausflüge (P4)
 
-In deinem Verlauf steht Google Maps für 14 % aller Besuche: Jede neue Kartenansicht ist ein eigener
-Besuch, 1–2 s nach dem vorigen, mit diesem als Opener. Diese Ketten machten den größten Teil deiner
-kurzen Abstände aus, die das Rauschen nicht hatte (Klassifikator, 11.12.2026). Deshalb sucht eine
+Im Verlauf des Entwicklers steht Google Maps für 14 % aller Besuche (11.12.2026): Jede neue
+Kartenansicht ist ein eigener Besuch, 1–2 s nach dem vorigen, mit diesem als Opener. Diese Ketten
+machten dort den größten Teil der kurzen Abstände aus, die das Rauschen nicht hatte (Klassifikator, 11.12.2026). Deshalb sucht eine
 Persona mit `orte` ab und zu einen Ort auf Google Maps und bewegt die Karte: ziehen oder mit dem
 Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, meist 2–3 s je Bewegung, manchmal länger.
 
-- **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (bei dir 25 %
+- **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (beim Entwickler 25 %
   der Sitzungen), Vorgabe 15 %.
 - **Wie lange:** Maps schreibt je Bewegung etwa 1,2 Ansichten in die History; die Zahl der
-  Bewegungen streut log-normal um deinen Median (bei dir 18 Ansichten je Ausflug), 2–50.
+  Bewegungen streut log-normal um deinen Median (beim Entwickler 18 Ansichten je Ausflug), 2–50.
 - **Orte:** Suchen mit „in der Nähe“ – Maps bezieht sie auf den Standort der IP-Adresse; in den
   Personas steht keine Stadt.
 - Test in der Test-Instanz am 11.12.2026: 15 von 16 Bewegungen änderten die Kartenansicht; in der
-  History stehen sie wie bei dir (Opener auf den vorigen Besuch, Parameter `entry`/`g_ep`).
+  History stehen sie wie echte Maps-Besuche (Opener auf den vorigen Besuch, Parameter `entry`/`g_ep`).
   `sias drive … -mapstest` macht gleich zu Beginn und danach oft einen Ausflug.
 
 ## Browser-Games (F-N7)
@@ -539,8 +545,8 @@ Prüfaufrufe). Dein Verlauf wird wie bei der Kalibrierung lokal aus einer Kopie 
 werden nur Summen. Dein Wert ist eher zu niedrig: Der Verlauf speichert je Adresse nur den letzten
 Titel, gelöste Prüfseiten tragen danach den Titel der eigentlichen Seite.
 
-Messung vom 13.12.2026 (30 Tage, Rechner des Entwicklers): Prüfseiten je 1000 Besuche du 10,6,
-sias 11,8, Test-Instanz 8,3; geblieben du 1,5, sias 1,5 (1 Fall: Googles Prüfseite vor YouTube nach
+Messung vom 13.12.2026 (30 Tage, Rechner des Entwicklers): Prüfseiten je 1000 Besuche Entwickler 10,6,
+sias 11,8, Test-Instanz 8,3; geblieben Entwickler 1,5, sias 1,5 (1 Fall: Googles Prüfseite vor YouTube nach
 rund 40 min Video), Test-Instanz 6,4. Vorher meldete `sias captchas` „deutlich mehr als du“, weil
 es den Zähler samt Test-Instanz mit einer anders gezählten Rate aus deinem Verlauf verglich.
 
@@ -574,12 +580,13 @@ Qualität über die Player-Schnittstelle auf 480p, ab halb verbrauchtem Tagesbud
 
 ## Suchen und Tippen
 
-Zwei Suchwege im Verhältnis aus deiner Kalibrierung (bei dir etwa 44 : 56):
+Zwei Suchwege im Verhältnis aus deiner Kalibrierung (beim Entwickler etwa 44 : 56):
 
 - **Adressleiste:** Ergebnisseite direkt, in der Form, die Brave aus der Adressleiste aufruft
   (Google: `q, oq, sourceid=chrome, ie=UTF-8` wie in deinem Verlauf; Brave Search
-  `&source=desktop`; DuckDuckGo `&t=brave`). Keine Vorschlags-Anfragen – wie bei dir, denn du
-  hast Vorschläge in der Adressleiste aus (wird ins Rausch-Profil übernommen).
+  `&source=desktop`; DuckDuckGo `&t=brave`). Keine Vorschlags-Anfragen – passend, wenn die
+  Vorschläge in der Adressleiste aus sind wie beim Entwickler (die Einstellung wird ins Rausch-Profil
+  übernommen).
 - **Suchfeld der Seite:** siehe unten.
 
 Suchanfragen im Suchfeld werden auf der Startseite der Suchmaschine Zeichen für Zeichen getippt

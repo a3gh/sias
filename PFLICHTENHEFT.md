@@ -2,6 +2,10 @@
 
 Stand: 2026-11-29 · Status: Entwurf v0.6 · Offene Fragen: Abschnitt 14
 
+**Messwerte:** „Du“ ist der Nutzer, für den sias geschrieben wurde. Zahlen aus „deinem“ Verlauf
+und Befunde zu „deinem“ Rechner (X11, Profile, Sitzungen) in den Stand-Einträgen sind Messungen
+auf dem Rechner des Entwicklers mit Datum; sie gelten nicht allgemein.
+
 **Änderungen gegenüber v0.5:** Seiten- und Suchlisten pro Persona (`personas/`) · selbstständiges
 Browsing über die Listen hinaus (5.8) · Profilnamen bestätigt.
 
@@ -64,7 +68,7 @@ offen dokumentiert.
 
 ### 2.2 Wichtiger Befund zum aktuellen System: X11 + i3
 
-Dein Rechner läuft unter **X11**. Unter X11 kann *jedes* Programm mit Nutzerrechten ohne Root
+Der Rechner des Entwicklers läuft unter **X11** (Stand 12/2026). Unter X11 kann *jedes* Programm mit Nutzerrechten ohne Root
 **alle Tastatureingaben mitlesen und Screenshots machen** (z. B. per XInput/XRecord). Damit kann ein Trojaner:
 - echte Navigationen an Tastatur-/Mauseingaben erkennen (Input-Korrelation),
 - deine Passwörter mitschneiden (unabhängig von sias).

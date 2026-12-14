@@ -283,7 +283,9 @@ Nötig:
   Nachtrag auch die zufälligen Wartezeiten (Scrollen, Tippen, Innehalten, Laden) und die Pausen nach
   Fehlern. Bewusst im Code bleiben feste Wartezeiten auf Programme; die Paketbeschreibung nennt, was
   nicht dazugehört.
-- Persönliche Messwerte und Datumsangaben in der Doku als solche kennzeichnen.
+- Persönliche Messwerte und Datumsangaben in der Doku als solche kennzeichnen. **Erledigt
+  14.12.2026:** README nennt sie „beim Entwickler“ mit Datum, Hinweis am Anfang von README und
+  Pflichtenheft. Die Stand-Einträge im Pflichtenheft bleiben als Verlauf unverändert.
 
 ### 9.2 Nach der Testphase (der eigentliche Umbau)
 
