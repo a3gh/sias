@@ -538,7 +538,7 @@ für den Vergleich mit dir.
 
 `sias captchas` (Abnahme 10.7, umgebaut 13.12.2026) zählt beide Seiten gleich: aus dem Verlauf, im
 selben Zeitraum (Vorgabe 30 Tage), mit Weiterleitungen, denn Prüfseiten sind fast immer welche.
-Einträge desselben Hosts binnen einer Minute sind ein Ereignis. „Geblieben“ heißt: Der Host kam
+Einträge desselben Hosts (mit oder ohne „www.“) binnen einer Minute sind ein Ereignis. „Geblieben“ heißt: Der Host kam
 nicht binnen 20 s ohne Prüfmerkmal, die Prüfung ging also nicht von selbst durch. Für sias zählen
 nur die Rausch-Profile, die Test-Instanz steht in einer eigenen Zeile (frisches Profil, gezielte
 Prüfaufrufe). Dein Verlauf wird wie bei der Kalibrierung lokal aus einer Kopie gelesen, ausgegeben

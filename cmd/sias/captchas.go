@@ -45,6 +45,10 @@ func hostOf(raw string) string {
 	return strings.ToLower(u.Hostname())
 }
 
+// pruefHost: host for grouping check pages, without "www." – a redirect from www.example.org to
+// example.org is one event (07.12.2026: one block page counted twice).
+func pruefHost(raw string) string { return strings.TrimPrefix(hostOf(raw), "www.") }
+
 // pruefseiten counts check-page events. Entries with a check marker (drive.CaptchaKind) on
 // the same host that are less than vorgaben.PruefGruppe apart are one event (Cloudflare
 // writes several). An event was let through if the same host appears in the history without
@@ -64,7 +68,7 @@ func pruefseiten(vs []besuch) pruefZahlen {
 		if k == "" {
 			continue
 		}
-		h := hostOf(v.url)
+		h := pruefHost(v.url)
 		if n := len(es); n > 0 && es[n-1].host == h && v.t.Sub(es[n-1].bis) < vorgaben.PruefGruppe {
 			es[n-1].bis, es[n-1].i = v.t, i
 			es[n-1].google = es[n-1].google || k == "Google"
@@ -83,7 +87,7 @@ func pruefseiten(vs []besuch) pruefZahlen {
 			if d > vorgaben.PruefDurch {
 				break
 			}
-			if d > 0 && hostOf(v.url) == e.host && drive.CaptchaKind(v.url, v.titel) == "" {
+			if d > 0 && pruefHost(v.url) == e.host && drive.CaptchaKind(v.url, v.titel) == "" {
 				durch = true
 				break
 			}

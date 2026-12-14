@@ -24,11 +24,15 @@ func TestPruefseiten(t *testing.T) {
 		// same host after more than a minute: new event, let through
 		{at(300), "https://cf.example/y?__cf_chl_tk=3", "Just a moment..."},
 		{at(305), "https://cf.example/y", "Artikel"},
+		// redirect from www. to the bare host, both block pages: one event, stayed
+		{at(400), "https://www.gov.example/", "Attention Required! | Cloudflare"},
+		{at(400), "https://gov.example/", "Attention Required! | Cloudflare"},
+		{at(410), "https://news.example/d", "Nachrichten"},
 	}
 	// passed unordered: the evaluation sorts by itself
 	vs[0], vs[5] = vs[5], vs[0]
 	z := pruefseiten(vs)
-	want := pruefZahlen{Besuche: 11, Ereignisse: 4, Stehen: 2, Google: 1}
+	want := pruefZahlen{Besuche: 14, Ereignisse: 5, Stehen: 3, Google: 1}
 	if z != want {
 		t.Fatalf("%+v, erwartet %+v", z, want)
 	}
