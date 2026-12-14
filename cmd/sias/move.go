@@ -165,7 +165,11 @@ func cmdMove(args []string) error {
 	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json"), p.prog)
 	fmt.Printf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
 	fmt.Printf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
-	if hs := moveObstacles(p, p.moved); len(hs) > 0 {
+	hs := moveObstacles(p, p.moved)
+	if err := needIdentity(); err != nil {
+		hs = append(hs, err.Error())
+	}
+	if len(hs) > 0 {
 		fmt.Println("\nGeht gerade nicht:")
 		for _, h := range hs {
 			fmt.Println("  ✗ " + h)

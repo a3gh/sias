@@ -1018,6 +1018,9 @@ func cmdBridge(args []string) error {
 	if len(args) != 1 || args[0] != "install" {
 		return fmt.Errorf("Aufruf: sias bridge install")
 	}
+	if err := needIdentity(); err != nil {
+		return err
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err

@@ -115,9 +115,20 @@ func Generate() (Identity, error) {
 		ExtensionID: ext,
 		Name:        n.name,
 		Description: n.desc,
-		HostName:    pick(hostPrefixes) + "." + n.host + "." + pick(hostSuffixes),
+		HostName:    pick(hostPrefixes) + "." + n.host + randomPart(4) + "." + pick(hostSuffixes),
 	}
 	return id, id.Check()
+}
+
+// randomPart: n random characters a–z0–9, so that host names do not come from a small fixed list
+// (nobody sees them, a list in the public repo would be a signature).
+func randomPart(n int) string {
+	const abc = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = pick([]byte(abc))
+	}
+	return string(b)
 }
 
 func pick[T any](xs []T) T {

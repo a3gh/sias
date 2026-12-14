@@ -52,8 +52,17 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   Name = Fenstertitel, Beschreibung, Host-Name; ID aus dem Schlüssel wie Chromium, privater Schlüssel
   wird verworfen), `extension.Render` setzt sie in Manifest, `background.js` und `park.html` ein,
   `bridge.HostName()/ExtensionID()/ParkTitle()` lesen sie. Ohne Datei gilt die bisherige Identität,
-  Render ist dann byte-identisch zum Repo (weiter Build 40). Namen aus einem Pool von 20 unauffälligen
-  Erweiterungsnamen; selbst wählen ist noch offen. **Offen:** die bestehende Installation des
+  Render ist dann byte-identisch zum Repo (weiter Build 40). Neue Installationen müssen zuerst
+  `sias setup run identity` ausführen; `bridge install`, `move -apply` und die anderen `setup`-Schritte
+  verweigern vorher, damit die öffentliche Standardidentität nicht hängen bleibt (bestehend = Umzugsmarke).
+  Host-Name mit Zufallsanteil (`com.pagesaver<4 Zeichen>.connector`). **Vorbehalte:**
+  - Der Erweiterungsname kommt aus einem Pool von 20 Namen im öffentlichen Repo. Das ist selbst eine
+    (längere) Signatur, bis der Nutzer den Namen selbst wählt oder er anders entsteht. Übergangslösung.
+  - Die i3-Regel prüft nur den Titelanfang (`title="^…"`). Bei allgemeinen Namen („Read Later“, „Tab
+    Notes“) würde auch eine eigene Seite mit so beginnendem Titel ins Scratchpad wandern. Vor dem
+    ersten echten Einsatz einer neuen Identität: Regel am Ende verankern oder den Fenstertitel vom
+    Erweiterungsnamen trennen (`wm.RuleInstalled` muss dann beide Formen kennen), in der Test-Instanz
+    prüfen, wie der Titel der Park-Seite genau aussieht und ob i3 bei Titeländerungen neu auswertet. **Offen:** die bestehende Installation des
   Entwicklers auf eine eigene Identität umstellen (neue Erweiterung für Brave: `chrome.storage` weg,
   i3-Regel mit neuem Titel, Rausch-Profile werden über die ID erkannt). Vor einer Veröffentlichung
   nötig, weil die bisherige Identität im Quelltext steht; erst in der Test-Instanz erproben (die

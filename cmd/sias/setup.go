@@ -178,21 +178,21 @@ func setupSteps() []setupStep {
 	return steps
 }
 
-// existingInstall: sias already ran here with the built-in identity (move marker, calibration
-// or a registered host under the old name). Then setup adopts it instead of generating one.
-func existingInstall() bool {
-	if state.Moved() {
-		return true
+// existingInstall: an installation from before 14.12.2026, recognised by the move marker. It
+// keeps the built-in identity. Nothing else counts (a calibration or a registered host could
+// come from a new installation that skipped the identity step).
+func existingInstall() bool { return state.Moved() }
+
+// needIdentity refuses steps that write the identity into files (host registration, extension)
+// as long as a new installation has none: otherwise the public default identity would stick.
+func needIdentity() error {
+	if existingInstall() {
+		return nil
 	}
-	if _, err := daemon.LoadCalibration(); err == nil {
-		return true
+	if _, exists, err := identity.Load(); err != nil || !exists {
+		return errors.New("zuerst die eigene Identität erzeugen: sias setup run identity")
 	}
-	if dd, err := brave.UserDataDir(); err == nil {
-		if _, err := os.Stat(filepath.Join(dd, "NativeMessagingHosts", identity.Default.HostName+".json")); err == nil {
-			return true
-		}
-	}
-	return false
+	return nil
 }
 
 func activePersonas() []string {
@@ -291,6 +291,11 @@ func cmdSetup(args []string) error {
 			return nil
 		case !s.Auto || s.run == nil:
 			return fmt.Errorf("%s geht nicht automatisch: %s", s.Title, s.Howto)
+		}
+		if s.ID != "identity" {
+			if err := needIdentity(); err != nil {
+				return err
+			}
 		}
 		if err := s.run(); err != nil {
 			return err
