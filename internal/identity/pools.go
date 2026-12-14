@@ -28,6 +28,17 @@ var names = []nameEntry{
 	{"Startpage Helper", "Open your favourite pages", "startpage"},
 }
 
+// FromPool reports whether name is one of the pool names (public, so a weaker disguise than a
+// name of one's own).
+func FromPool(name string) bool {
+	for _, n := range names {
+		if n.name == name {
+			return true
+		}
+	}
+	return false
+}
+
 var hostPrefixes = []string{"com", "org", "net", "io", "app", "dev"}
 
 var hostSuffixes = []string{"host", "native", "bridge", "helper", "connector", "app"}

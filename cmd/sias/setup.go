@@ -23,14 +23,15 @@ import (
 // and runs the automatic ones one at a time (sias setup run <id>); manual ones carry the
 // instruction for the person. The list is computed fresh each time from the system.
 type setupStep struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Done    bool   `json:"done"`
-	Auto    bool   `json:"auto"`              // sias setup run <id> does it
-	Detail  string `json:"detail"`            // state or what is missing
-	Howto   string `json:"howto,omitempty"`   // instruction for manual steps
-	Command string `json:"command,omitempty"` // equivalent single command
-	run     func() error
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Done     bool   `json:"done"`
+	Auto     bool   `json:"auto"`               // sias setup run <id> does it
+	Optional bool   `json:"optional,omitempty"` // recommended, may be skipped
+	Detail   string `json:"detail"`             // state or what is missing
+	Howto    string `json:"howto,omitempty"`    // instruction for manual steps
+	Command  string `json:"command,omitempty"`  // equivalent single command
+	run      func() error
 }
 
 func setupSteps() []setupStep {
@@ -60,6 +61,27 @@ func setupSteps() []setupStep {
 				}
 				return identity.Save(nid)
 			}})
+	}
+
+	// 1b. Name of the extension: one's own instead of one from the public pool.
+	switch {
+	case err != nil:
+	case !exists && existingInstall():
+		add(setupStep{ID: "name", Title: "Name der Erweiterung", Done: true,
+			Detail: "„" + identity.Default.Name + "“ (bisherige Installation)"})
+	case !exists:
+		add(setupStep{ID: "name", Title: "Name der Erweiterung", Optional: true,
+			Detail: "nach der Identität: eigenen Namen wählen (sias setup name <name>)"})
+	case !identity.FromPool(id.Name):
+		add(setupStep{ID: "name", Title: "Name der Erweiterung", Done: true, Detail: "„" + id.Name + "“ (selbst gewählt)"})
+	case extensionInUse() != "":
+		add(setupStep{ID: "name", Title: "Name der Erweiterung", Done: true,
+			Detail: "„" + id.Name + "“ aus der Liste im Quelltext; die Erweiterung ist schon geladen, ein Wechsel geht erst später"})
+	default:
+		add(setupStep{ID: "name", Title: "Name der Erweiterung", Optional: true,
+			Command: "sias setup name <name> [beschreibung]",
+			Detail:  "„" + id.Name + "“ stammt aus einer Liste im öffentlichen Quelltext; ein eigener Name tarnt besser",
+			Howto:   "Eigenen Namen wählen, bevor die Erweiterung in Brave geladen wird, z. B.: sias setup name \"Lesezeichen Plus\" (überspringen: Name bleibt „" + id.Name + "“)"})
 	}
 
 	// 2. Browser.
@@ -250,11 +272,15 @@ func cmdSetup(args []string) error {
 		}
 		open := 0
 		for i, s := range steps {
-			mark := "✓"
-			if !s.Done {
+			mark, opt := "✓", ""
+			switch {
+			case s.Done:
+			case s.Optional:
+				mark, opt = "○", " (empfohlen, kann übersprungen werden)"
+			default:
 				mark, open = "○", open+1
 			}
-			fmt.Printf("%s %d. %s – %s\n", mark, i+1, s.Title, s.Detail)
+			fmt.Printf("%s %d. %s%s – %s\n", mark, i+1, s.Title, opt, s.Detail)
 			if !s.Done {
 				switch {
 				case s.Auto:

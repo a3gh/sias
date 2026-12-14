@@ -118,3 +118,14 @@ func TestRename(t *testing.T) {
 		t.Fatalf("%+v / %+v", got, read)
 	}
 }
+
+func TestFromPool(t *testing.T) {
+	if !FromPool(names[0].name) || FromPool("Lesezeichen Plus") || FromPool(Default.Name) {
+		t.Fatal("FromPool falsch")
+	}
+	for _, n := range names {
+		if err := CheckName(n.name); err != nil {
+			t.Errorf("Pool-Name %q ungültig: %v", n.name, err)
+		}
+	}
+}

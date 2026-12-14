@@ -59,7 +59,7 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   - Der Erweiterungsname kommt aus einem Pool von 20 Namen im öffentlichen Repo. Das ist selbst eine
     (längere) Signatur. **Seit 14.12.2026 selbst wählbar:** `sias setup name <name> [beschreibung]`
     (geprüft, vor dem Laden in Brave; die Standard-Beschreibung bleibt sonst englisch aus dem Pool).
-    `sias setup` sollte die Wahl künftig von sich aus anbieten, der Pool ist nur noch Rückfall.
+    `sias setup` bietet die Wahl als eigenen, überspringbaren Schritt an (`optional` im JSON); der Pool ist nur noch Rückfall.
   - Die i3-Regel prüft nur den Titelanfang (`title="^…"`). Bei allgemeinen Namen („Read Later“, „Tab
     Notes“) würde auch eine eigene Seite mit so beginnendem Titel ins Scratchpad wandern. Vor dem
     ersten echten Einsatz einer neuen Identität: Regel am Ende verankern oder den Fenstertitel vom

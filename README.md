@@ -69,7 +69,7 @@ mit der Zahl beendeter Prozesse. Grundlage für eine spätere grafische Oberflä
 ## Einrichtung und Identität
 
 `sias setup` zeigt die Einrichtung als Liste von Schritten, jeweils mit Stand und dem, was fehlt:
-Identität, Brave, Native Messaging, Erweiterung bereitlegen, Rausch-Profil mit Erweiterung je
+Identität, Name der Erweiterung (empfohlen, überspringbar), Brave, Native Messaging, Erweiterung bereitlegen, Rausch-Profil mit Erweiterung je
 aktiver Persona, Fensterregel (i3), Kalibrierung, Sperrlisten, Dienst. `sias setup run <schritt>`
 erledigt einen automatischen Schritt; für die übrigen (Erweiterung in Brave laden, i3-Regel) steht
 die Anleitung dabei. Ohne `run` ändert `setup` nichts. `-json` liefert die Liste für Programme.
