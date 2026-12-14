@@ -215,6 +215,11 @@ func TestBuild(t *testing.T) {
 	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
 		t.Errorf("Rechte %v", fi.Mode().Perm())
 	}
+	if b, _ := os.ReadFile(path); true {
+		if old, err := compat.TOMLUsesAliases(string(b), &persona.Persona{}); err != nil || old {
+			t.Errorf("Basis-Persona mit alten Schlüsseln geschrieben (%v)", err)
+		}
+	}
 	ps, err := persona.LoadDir(filepath.Join("..", "..", "testdata", "personas"))
 	if err != nil {
 		t.Fatal(err)
