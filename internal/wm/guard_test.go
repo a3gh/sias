@@ -46,3 +46,29 @@ func TestTarget(t *testing.T) {
 		t.Fatalf("ohne echten Monitor: %q", got)
 	}
 }
+
+func TestBarrierLine(t *testing.T) {
+	hdmi := monitor{name: "HDMI-A-0", w: 1920, h: 1080}
+	virt := monitor{name: VirtOutput, x: 1920, w: 1366, h: 768}
+	if x, h, ok := barrierLine([]monitor{hdmi, virt}); !ok || x != 1920 || h != 1080 {
+		t.Fatalf("ein Monitor: %d %d %v", x, h, ok)
+	}
+	// A second real monitor appears where the virtual one is: no barrier, it would lock you out.
+	dp := monitor{name: "DP-1", x: 1920, w: 1920, h: 1080}
+	if _, _, ok := barrierLine([]monitor{hdmi, dp, virt}); ok {
+		t.Fatal("Barriere trotz echtem Monitor im Bereich")
+	}
+	// Virtual monitor moved to the right of both: barrier at the new edge.
+	virt.x = 3840
+	if x, _, ok := barrierLine([]monitor{hdmi, dp, virt}); !ok || x != 3840 {
+		t.Fatalf("zwei Monitore: %d %v", x, ok)
+	}
+	if _, _, ok := barrierLine([]monitor{hdmi}); ok {
+		t.Fatal("Barriere ohne virtuellen Monitor")
+	}
+	// Taller real monitor than the virtual one: full height of the real one.
+	tall := monitor{name: "HDMI-A-0", w: 1080, h: 1920}
+	if _, h, ok := barrierLine([]monitor{tall, {name: VirtOutput, x: 1080, w: 1366, h: 768}}); !ok || h != 1920 {
+		t.Fatalf("Höhe %d", h)
+	}
+}

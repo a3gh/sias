@@ -9,7 +9,10 @@ package wm
 //   - Barrier: an XFixes pointer barrier at the right edge of the real monitors lets the pointer
 //     move left but not right. It lives as long as the X connection of the process holding it.
 //   - WatchVirt: a safety net that moves windows of other programs from "rh" back onto your
-//     visible workspace and pulls the pointer back if it got there anyway (warp, other tools).
+//     visible workspace. It never moves the pointer (no input on your behalf, same line as the
+//     ban on XTEST); if the pointer is in the area anyway it only notes that in the journal.
+//     WatchVirt also follows monitor changes: a new real monitor to the right must not end up
+//     behind the barrier.
 
 import (
 	"context"
@@ -32,32 +35,37 @@ const NoiseClass = "Brave-browser"
 
 // Barrier blocks the pointer at the right edge of the real monitors.
 type Barrier struct {
-	mu    sync.Mutex
-	conn  *xgb.Conn
-	root  xproto.Window
-	id    xfixes.Barrier
-	right int // first pixel column of the virtual area
+	mu     sync.Mutex
+	conn   *xgb.Conn
+	root   xproto.Window
+	id     xfixes.Barrier
+	active bool
+	right  int // x of the barrier = first pixel column of the virtual area
+	height int
 }
 
-// BlockVirt creates the barrier at the right edge of the real monitors. Needs the virtual
-// monitor to exist (otherwise there is nothing to keep the pointer out of).
+// barrierLine decides where the barrier goes for the monitor layout ms: at the right edge of the
+// real monitors over the full height, as long as the virtual monitor lies completely to the right
+// of them. ok false: no virtual monitor, or a real monitor reaches into its area (then a barrier
+// would cut you off from your own screen).
+func barrierLine(ms []monitor) (x, height int, ok bool) {
+	right, bottom := realExtent(ms)
+	var virt *monitor
+	for i := range ms {
+		if ms[i].name == VirtOutput {
+			virt = &ms[i]
+		}
+	}
+	if right == 0 || virt == nil || virt.x < right {
+		return 0, 0, false
+	}
+	return right, max(bottom, virt.y+virt.h), true
+}
+
+// BlockVirt opens an X connection and sets the barrier for the current layout.
 func BlockVirt() (*Barrier, error) {
 	if os.Getenv("DISPLAY") == "" {
 		return nil, errors.New("DISPLAY nicht gesetzt")
-	}
-	ms, err := monitors()
-	if err != nil {
-		return nil, err
-	}
-	right, bottom := realExtent(ms)
-	height := bottom
-	for _, m := range ms {
-		if m.name == VirtOutput {
-			height = max(height, m.y+m.h)
-		}
-	}
-	if right == 0 || height == 0 {
-		return nil, errors.New("kein echter Monitor gefunden")
 	}
 	c, err := xgb.NewConn()
 	if err != nil {
@@ -73,20 +81,49 @@ func BlockVirt() (*Barrier, error) {
 		c.Close()
 		return nil, errors.New("XFixes 5 (Zeigerbarrieren) fehlt")
 	}
-	id, err := xfixes.NewBarrierId(c)
-	if err != nil {
-		c.Close()
+	b := &Barrier{conn: c, root: xproto.Setup(c).DefaultScreen(c).Root}
+	if _, err := b.Refresh(); err != nil {
+		b.Close()
 		return nil, err
 	}
-	root := xproto.Setup(c).DefaultScreen(c).Root
-	// Vertical line at x = right over the whole height; permeable only towards negative x, so a
-	// pointer that is already on the right can come back.
-	if err := xfixes.CreatePointerBarrierChecked(c, id, root, uint16(right), 0, uint16(right), uint16(height),
-		xfixes.BarrierDirectionsNegativeX, 0, nil).Check(); err != nil {
-		c.Close()
-		return nil, fmt.Errorf("Zeigerbarriere: %w", err)
+	return b, nil
+}
+
+// Refresh moves the barrier to the current monitor layout (or lifts it, see barrierLine).
+// Reports what changed ("" = nothing).
+func (b *Barrier) Refresh() (string, error) {
+	if b == nil {
+		return "", nil
 	}
-	return &Barrier{conn: c, root: root, id: id, right: right}, nil
+	ms, err := monitors()
+	if err != nil {
+		return "", err
+	}
+	x, h, ok := barrierLine(ms)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.conn == nil || (b.active == ok && (!ok || x == b.right && h == b.height)) {
+		return "", nil
+	}
+	if b.active {
+		_ = xfixes.DeletePointerBarrierChecked(b.conn, b.id).Check()
+		b.active = false
+	}
+	if !ok {
+		return "Mausgrenze aufgehoben (Monitore geändert, kein freier Bereich rechts)", nil
+	}
+	id, err := xfixes.NewBarrierId(b.conn)
+	if err != nil {
+		return "", err
+	}
+	// Vertical line over the whole height; permeable only towards negative x, so a pointer that
+	// is already on the right can come back.
+	if err := xfixes.CreatePointerBarrierChecked(b.conn, id, b.root, uint16(x), 0, uint16(x), uint16(h),
+		xfixes.BarrierDirectionsNegativeX, 0, nil).Check(); err != nil {
+		return "", fmt.Errorf("Zeigerbarriere: %w", err)
+	}
+	b.id, b.active, b.right, b.height = id, true, x, h
+	return fmt.Sprintf("Mausgrenze bei x=%d", x), nil
 }
 
 // Close removes the barrier.
@@ -97,29 +134,26 @@ func (b *Barrier) Close() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.conn != nil {
-		_ = xfixes.DeletePointerBarrierChecked(b.conn, b.id).Check()
+		if b.active {
+			_ = xfixes.DeletePointerBarrierChecked(b.conn, b.id).Check()
+		}
 		b.conn.Close()
 		b.conn = nil
 	}
 }
 
-// PullBack moves the pointer back onto the real monitors if it is in the virtual area. Reports
-// whether it did.
-func (b *Barrier) PullBack() bool {
+// PointerInside reports whether the pointer is in the virtual area. Read only: sias never moves it.
+func (b *Barrier) PointerInside() bool {
 	if b == nil {
 		return false
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.conn == nil {
+	if b.conn == nil || !b.active {
 		return false
 	}
 	p, err := xproto.QueryPointer(b.conn, b.root).Reply()
-	if err != nil || int(p.RootX) < b.right {
-		return false
-	}
-	_ = xproto.WarpPointerChecked(b.conn, 0, b.root, 0, 0, 0, 0, int16(b.right-2), p.RootY).Check()
-	return true
+	return err == nil && int(p.RootX) >= b.right
 }
 
 // stray is a window on the virtual workspace that does not belong there.
@@ -201,11 +235,13 @@ func RescueStrays() []string {
 	return moved
 }
 
-// WatchVirt runs the safety net until ctx ends: every interval it pulls the pointer back (if b is
-// set) and rescues windows of other programs from the virtual workspace.
+// WatchVirt runs the safety net until ctx ends: every interval it follows monitor changes with the
+// barrier (if b is set), notes a pointer in the virtual area and rescues windows of other
+// programs from the virtual workspace.
 func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf func(string, ...any)) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
+	inside := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -215,8 +251,16 @@ func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf fun
 		if !VirtReady() {
 			continue
 		}
-		if b.PullBack() {
-			logf("Mauszeiger aus dem unsichtbaren Bereich zurückgeholt")
+		if what, err := b.Refresh(); err != nil {
+			logf("Mausgrenze: %v", err)
+		} else if what != "" {
+			logf("%s", what)
+		}
+		if now := b.PointerInside(); now != inside {
+			inside = now
+			if now {
+				logf("Mauszeiger im unsichtbaren Bereich (nach links kommt er zurück)")
+			}
 		}
 		if moved := RescueStrays(); len(moved) > 0 {
 			logf("%d fremde(s) Fenster vom unsichtbaren Monitor zurückgeholt (%v)", len(moved), moved)

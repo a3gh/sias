@@ -188,8 +188,9 @@ dafür breiter. Damit Maus und eigene Fenster dort nicht landen (15.12.2026: GIM
 öffneten unsichtbar auf `rh`, weil der Zeiger über den rechten Rand gewandert war und i3 den Fokus
 der Maus folgen ließ), setzt der Daemon eine Zeigerbarriere (XFixes) am rechten Rand der echten
 Monitore. Zusätzlich holt er alle 2 s Fenster anderer Programme von `rh` auf deinen sichtbaren
-Workspace zurück und den Zeiger aus dem Bereich, falls er doch hinkam (Journal: „fremde(s) Fenster …
-zurückgeholt“). Brave-Fenster bleiben dort, weil sich Rausch-Fenster und eigene Brave-Fenster an
+Workspace zurück (Journal: „fremde(s) Fenster … zurückgeholt“). Den Mauszeiger bewegt sias nie; ist er
+doch im Bereich, steht das nur im Journal, nach links lässt die Barriere ihn durch. Ändern sich die
+Monitore, wandert die Barriere mit; reicht ein echter Monitor in den Bereich, entfällt sie. Brave-Fenster bleiben dort, weil sich Rausch-Fenster und eigene Brave-Fenster an
 dieser Stelle nicht unterscheiden lassen. `sias drive -virt` ohne laufenden Dienst macht dasselbe,
 `sias virt setup` allein nicht. Die i3-Bar muss auf die echten Ausgänge beschränkt sein, sonst
 landen Bar und Tray auf dem unsichtbaren Monitor (besonders, wenn der primäre Ausgang abgeschaltet ist):
