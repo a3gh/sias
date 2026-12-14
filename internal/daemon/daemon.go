@@ -56,7 +56,7 @@ type Config struct {
 type Status struct {
 	PID   int       `json:"pid"`
 	Since time.Time `json:"since"`
-	Phase string    `json:"phase"` // wartet | Session
+	Phase string    `json:"phase"` // wartet | Sitzung (sias status -json maps them to waiting | session)
 }
 
 // StatusFile returns the path of the status file.

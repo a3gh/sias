@@ -199,9 +199,10 @@ Nötig:
   - maschinenlesbare Ausgabe (`-json`) mit stabilen Schlüsseln, Exit-Code ≠ 0 bei Fehlern,
   - Prüfung und Erklärtexte im Kern (Schlüsseltabelle in `internal/config` mit Beschreibung, Typ,
     Standard, Herkunft), nicht erst in der Oberfläche.
-  Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`), `sias setup -json`, `sias selftest -json`. Nachzuziehen: `status`, `personas`, `profiles`, `mode`,
-  `pause` u. a. mit `-json`; `setup`/`doctor` (oben) als Schritte, die eine Oberfläche einzeln anzeigen
-  kann.
+  Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`), `sias setup -json`, `sias selftest -json`, seit 14.12.2026 auch `status`, `pause`, `resume`, `mode`,
+  `personas`, `profiles` mit `-json`. Nachzuziehen mit `-json`: `persona` (use/mix), `discovery`, `sessions`,
+  `pagetime`, `captchas`, `metrics`, `traces`, `plan`; Schreibbefehle wie `enable`/`kill` mit
+  JSON-Antwort.
 - **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
   wahlweise die Rausch-Profile.
 
@@ -366,7 +367,7 @@ Nötig:
 | 5 | Verhaltensparameter je Installation ziehen | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
 | 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
-| 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) | 1 |
+| 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) (**status, pause, resume, mode, personas, profiles, selftest, setup, config erledigt 14.12.2026**) | 1 |
 | 7b | Grafische Oberfläche für Laien über dem CLI (Sprache offen, z. B. Rust) | 2, 7a |
 | 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
 | später | Wayland-Prüfung, weitere Chromium-Browser, KDE, Firefox | Rückmeldungen |

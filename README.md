@@ -25,15 +25,15 @@ go test ./...
 
 | Befehl | Zweck |
 |--------|-------|
-| `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
+| `sias status [-json]` | AN / PAUSIERT / AUS, Zustand des Dienstes |
 | `sias selftest [-json]` (auch `sias doctor`) | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Konfiguration, Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
 | `sias inspect [id]` | Pausieren und das Rausch-Profil sichtbar mit dem Verlauf öffnen; danach `sias resume` |
 | `sias mode parallel\|autonom\|gemischt [2h \| bis 18:00]` | Betriebsmodus, dauerhaft oder befristet (F-S1; danach gilt wieder der vorige) |
-| `sias personas check` | Persona-Dateien prüfen |
-| `sias profiles` | Brave-Profile und Persona-Zuordnung |
+| `sias personas [check] [-json]` | Persona-Dateien auflisten bzw. prüfen |
+| `sias profiles [-json]` | Brave-Profile und Persona-Zuordnung |
 | `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`; steht als `browser.real_profile` in der Konfiguration) |
 | `sias setup [-json] [run <schritt>]` | Einrichtung Schritt für Schritt (siehe [Einrichtung und Identität](#einrichtung-und-identität)) |
 | `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| reset \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
@@ -57,6 +57,12 @@ go test ./...
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |
 
 Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
+
+**Für Programme (`-json`):** `status`, `pause`, `resume`, `mode`, `personas`, `profiles`, `selftest`
+(`doctor`), `setup` und `config` geben mit `-json` dasselbe maschinenlesbar aus: englische, stabile
+Schlüssel, Modi als `parallel`/`autonomous`/`mixed`, Zeiten in RFC 3339, Dienst-Aktivität als
+`waiting`/`session`. Fehler: Exit-Code 1, Meldung auf stderr. `pause`, `resume` und `mode` antworten
+mit dem neuen Status. Grundlage für eine spätere grafische Oberfläche (OPEN-SOURCE.md Kapitel 4).
 
 ## Einrichtung und Identität
 

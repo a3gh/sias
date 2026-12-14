@@ -28,7 +28,6 @@ import (
 	"sias/internal/daemon"
 	"sias/internal/discover"
 	"sias/internal/drive"
-	"sias/internal/guard"
 	"sias/internal/persona"
 	"sias/internal/probe"
 	"sias/internal/safety"
@@ -42,7 +41,7 @@ import (
 const usage = `sias – Browser-Traffic-Simulator
 
 Steuerung:
-  sias status                 Zustand anzeigen (AN / PAUSIERT / AUS) und Dienst
+  sias status [-json]         Zustand anzeigen (AN / PAUSIERT / AUS) und Dienst
   sias enable                 einschalten (startet den Dienst, falls eingerichtet)
   sias kill                   sofort alles beenden und dauerhaft ausschalten
   sias pause <dauer>          pausieren, z. B. 30m, 2h
@@ -64,8 +63,9 @@ Steuerung:
                               anzeigen und ändern; -json für Programme
 
 Personas & Brave:
-  sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
-  sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
+  sias personas [check] [-json]
+                              Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
+  sias profiles [-json]       Brave-Profile und Persona-Zuordnung anzeigen
   sias profiles real <Ordner|auto>
                               dein echtes Profil festlegen (Kalibrierung, Vorlage der Einstellungen);
                               auto = "Default"; steht in der Konfiguration (browser.real_profile)
@@ -117,6 +117,10 @@ Phase P0 (Testaufbau S1):
   sias probe fingerprint [-display xvfb|current] [-url URL]
   sias probe compare <echt.json> <test.json>
 
+-json (status, pause, resume, mode, personas, profiles, selftest, setup, config) gibt dasselbe
+maschinenlesbar aus, für Programme wie eine grafische Oberfläche; bei status, pause, resume und mode
+darf es an beliebiger Stelle stehen (sias pause 2h -json).
+
 Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
 -tage, …) funktionieren weiter.
 `
@@ -154,7 +158,7 @@ func main() {
 	}
 	switch cmd {
 	case "status":
-		err = cmdStatus()
+		err = cmdStatus(args)
 	case "enable":
 		err = cmdEnable()
 	case "kill", "disable", "stop":
@@ -162,7 +166,7 @@ func main() {
 	case "pause":
 		err = cmdPause(args)
 	case "resume":
-		err = cmdResume()
+		err = cmdResume(args)
 	case "mode":
 		err = cmdMode(args)
 	case "personas":
@@ -171,7 +175,7 @@ func main() {
 		if len(args) > 0 && args[0] == "real" {
 			err = cmdProfileReal(args[1:])
 		} else {
-			err = cmdProfiles()
+			err = cmdProfiles(args)
 		}
 	case "blocklists":
 		err = cmdBlocklists(args)
@@ -238,76 +242,12 @@ func main() {
 	}
 }
 
-func cmdStatus() error {
-	s, err := state.Load()
-	if err != nil {
-		return err
+func cmdStatus(args []string) error {
+	asJSON, args := jsonFlag(args)
+	if len(args) > 0 {
+		return fmt.Errorf("Aufruf: sias status [-json]")
 	}
-	fmt.Println("sias:", s.Describe(time.Now()))
-	switch ds, ok := daemon.ReadStatus(); {
-	case ok:
-		fmt.Printf("Dienst: läuft (PID %d, %s)\n", ds.PID, ds.Phase)
-	case service.Installed():
-		fmt.Println("Dienst: eingerichtet,", service.Active())
-	default:
-		fmt.Println("Dienst: nicht eingerichtet (sias service install)")
-	}
-	cfg, cerr := config.Load()
-	if cerr != nil {
-		fmt.Println("Konfiguration: fehlerhaft, der Dienst startet keine Sitzungen –", cerr)
-	}
-	g := &guard.Check{}
-	lim := cfg.Limits()
-	if cerr == nil {
-		g.SetLimits(&lim)
-	}
-	why, fac := g.Blocked()
-	switch {
-	case why != "":
-		fmt.Println("Wächter: keine Sitzungen –", why)
-	case fac < 1:
-		fmt.Printf("Wächter: Akkubetrieb, Sitzungen ×%.1f\n", fac)
-	default:
-		fmt.Println("Wächter: frei")
-	}
-	if sd, err := state.Dir(); err == nil {
-		if u, err := budget.Load(sd); err == nil {
-			dm, mm := u.Today(time.Now())
-			fmt.Printf("Datenvolumen (geschätzt): heute %d MB, Monat %d MB", dm, mm)
-			if cd, cm := u.Captchas(time.Now()); cm > 0 {
-				fmt.Printf(" · Captchas heute %d, Monat %d", cd, cm)
-			}
-			if n := len(daemon.AvoidNow(sd)); n > 0 {
-				fmt.Printf(" · %d Host(s) nach Captcha/Sperrseite vorerst gemieden", n)
-			}
-			if why := u.Exceeded(time.Now(), cfg.Budget.DayMB, cfg.Budget.MonthMB); why != "" {
-				fmt.Print(" – ", why)
-			}
-			fmt.Println()
-		}
-		dir := filepath.Join(sd, "blocklists")
-		if age, ok := safety.Age(dir); !ok {
-			fmt.Println("Sperrlisten: fehlen – sias blocklists update")
-		} else if age > safety.UpdateAfter {
-			fmt.Printf("Sperrlisten: %d Tage alt – sias blocklists update\n", int(age.Hours()/24))
-		}
-		if s.Discovery {
-			if _, ok := safety.UT1Age(dir); ok {
-				fmt.Println("Entdeckung: an (sias discovery zeigt Einzelheiten)")
-			} else {
-				fmt.Println("Entdeckung: an, aber UT1-Listen fehlen – nichts wird neu zugelassen (sias blocklists update)")
-			}
-		} else {
-			fmt.Println("Entdeckung neuer Domains: aus · Suchbegriffe lernen: an (F-P4)")
-		}
-	}
-	if g, err := persona.GeneratedFile(); err == nil {
-		if fi, err := os.Stat(g); err == nil {
-			fmt.Printf("Basis-Persona: erzeugt am %s\n", fi.ModTime().Format("2006-01-02"))
-		}
-	}
-	printProfileDiffs(false)
-	return nil
+	return showStatus(asJSON)
 }
 
 func cmdBlocklists(args []string) error {
@@ -512,7 +452,7 @@ func cmdEnable() error {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return cmdStatus()
+	return showStatus(false)
 }
 
 func cmdKill() error {
@@ -536,6 +476,7 @@ func cmdKill() error {
 }
 
 func cmdPause(args []string) error {
+	asJSON, args := jsonFlag(args)
 	if len(args) != 1 {
 		return fmt.Errorf("Aufruf: sias pause <dauer>, z. B. 2h")
 	}
@@ -551,10 +492,11 @@ func cmdPause(args []string) error {
 	if err := state.Save(s); err != nil {
 		return err
 	}
-	return cmdStatus()
+	return showStatus(asJSON)
 }
 
-func cmdResume() error {
+func cmdResume(args []string) error {
+	asJSON, _ := jsonFlag(args)
 	s, err := state.Load()
 	if err != nil {
 		return err
@@ -563,10 +505,11 @@ func cmdResume() error {
 	if err := state.Save(s); err != nil {
 		return err
 	}
-	return cmdStatus()
+	return showStatus(asJSON)
 }
 
 func cmdMode(args []string) error {
+	asJSON, args := jsonFlag(args)
 	modes := map[string]bool{"parallel": true, "autonom": true, "gemischt": true}
 	if len(args) > 0 {
 		if m, ok := modeNames[args[0]]; ok {
@@ -594,7 +537,7 @@ func cmdMode(args []string) error {
 	if err := state.Save(s); err != nil {
 		return err
 	}
-	return cmdStatus()
+	return showStatus(asJSON)
 }
 
 // modeUntil: "2h" or "bis 18:00" (today, otherwise tomorrow) → point in time.
@@ -619,34 +562,36 @@ func modeUntil(args []string, now time.Time) (time.Time, error) {
 }
 
 func cmdPersonas(args []string) error {
-	ps, err := persona.LoadDir(persona.DirFromEnv())
+	asJSON, args := jsonFlag(args)
+	check := len(args) > 0 && args[0] == "check"
+	r, ps, err := collectPersonas()
 	if err != nil {
 		return err
 	}
-	check := len(args) > 0 && args[0] == "check"
-	fault := 0
-	for _, e := range persona.ValidateSet(ps) {
-		fmt.Println("  ✗", e)
-		fault++
-	}
-	for _, p := range ps {
-		errs := p.Validate()
-		mark := "✓"
-		if len(errs) > 0 {
-			mark = "✗"
+	if asJSON {
+		if err := printJSON(r); err != nil {
+			return err
 		}
-		fmt.Printf("%s %-8s Profil %-11q Bereiche %d  Startseiten %3d  Sprachen %s  Erwachsen %.0f%%\n",
-			mark, p.Persona.ID, p.Persona.Profile, len(p.Areas), p.PageCount(),
-			langs(p.Persona.Languages), p.Persona.Adult*100)
-		for _, e := range errs {
-			fmt.Println("    ✗", e)
+	} else {
+		for _, e := range r.SetErrors {
+			fmt.Println("  ✗", e)
 		}
-		fault += len(errs)
+		for i, e := range r.Personas {
+			mark := "✓"
+			if !e.Valid {
+				mark = "✗"
+			}
+			fmt.Printf("%s %-8s Profil %-11q Bereiche %d  Startseiten %3d  Sprachen %s  Erwachsen %.0f%%\n",
+				mark, e.ID, e.Profile, e.Areas, e.StartPages, langs(ps[i].Persona.Languages), e.Adult*100)
+			for _, x := range e.Errors {
+				fmt.Println("    ✗", x)
+			}
+		}
 	}
-	if fault > 0 {
-		return fmt.Errorf("%d Fehler in den Persona-Dateien", fault)
+	if r.Problems > 0 {
+		return fmt.Errorf("%d Fehler in den Persona-Dateien", r.Problems)
 	}
-	if check {
+	if check && !asJSON {
 		fmt.Println("Alle Personas gültig.")
 	}
 	return nil
@@ -662,100 +607,20 @@ func langs(m map[string]float64) string {
 	return strings.Join(parts, "/")
 }
 
-func cmdProfiles() error {
-	bin, err := brave.Binary()
+func cmdProfiles(args []string) error {
+	asJSON, args := jsonFlag(args)
+	if len(args) > 0 {
+		return fmt.Errorf("Aufruf: sias profiles [-json] | sias profiles real <Ordner|auto>")
+	}
+	r, err := collectProfiles()
 	if err != nil {
 		return err
 	}
-	ver, _ := brave.Version(bin)
-	dd, err := brave.UserDataDir()
-	if err != nil {
-		return err
+	if asJSON {
+		return printJSON(r)
 	}
-	fmt.Printf("Brave: %s (%s)\nDaten: %s\n\n", ver, bin, dd)
-	if dir, err := filepath.Abs(persona.DirFromEnv()); err == nil {
-		if changed, _ := daemon.RestoreStartProfile(dir); changed {
-			fmt.Println("Startprofil auf dein Profil zurückgesetzt (Brave lief nicht).")
-		}
-	}
-	profs, last, err := brave.Profiles(dd)
-	if err != nil {
-		return err
-	}
-	byName := map[string]string{}
-	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
-		for _, p := range ps {
-			byName[p.Persona.Profile] = p.Persona.ID
-		}
-	}
-	realProf := daemon.RealProfileDir()
-	fmt.Println("Vorhandene Brave-Profile:")
-	for _, p := range profs {
-		who := "eigenes Profil"
-		if p.Dir == realProf {
-			who = "dein echtes Profil (Kalibrierung)"
-		}
-		if id, ok := byName[p.Name]; ok {
-			who = "Persona " + id
-		}
-		mark := ""
-		if p.Dir == last {
-			mark = "  (zuletzt genutzt)"
-		}
-		fmt.Printf("  %-12s %-16q %s%s\n", p.Dir, p.Name, who, mark)
-	}
-	fmt.Println("\nGeplante Rausch-Profile (noch nicht angelegt, falls oben nicht aufgeführt):")
-	existing := map[string]bool{}
-	for _, p := range profs {
-		existing[p.Name] = true
-	}
-	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
-		for _, p := range ps {
-			st := "fehlt"
-			if existing[p.Persona.Profile] {
-				st = "vorhanden"
-			}
-			fmt.Printf("  %-12q → %-8s %s\n", p.Persona.Profile, p.Persona.ID, st)
-		}
-	}
-	printProfileDiffs(true)
+	printProfiles(r)
 	return nil
-}
-
-// printProfileDiffs compares your privacy settings with the noise profiles (F-B5) and aligns
-// them while Brave is not running. DNS (F-B7) is shared by all profiles in Brave.
-func printProfileDiffs(verbose bool) {
-	dir, err := filepath.Abs(persona.DirFromEnv())
-	if err != nil {
-		return
-	}
-	if n, err := daemon.SyncProfileSettings(dir); err == nil && n > 0 {
-		fmt.Printf("\nEinstellungen in %d Rausch-Profil(en) angeglichen (dein Profil, Sprachen der Persona).\n", n)
-	}
-	diffs, err := daemon.ProfileDiffs(dir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Einstellungsvergleich:", err)
-		return
-	}
-	total := 0
-	for _, d := range diffs {
-		total += len(d)
-	}
-	if total == 0 {
-		fmt.Println("\nEinstellungen: Rausch-Profile gleich wie dein Profil (Shields, Cookies, DNS), Sprachen wie ihre Persona.")
-		return
-	}
-	fmt.Printf("\nEinstellungen: %d Abweichung(en).", total)
-	if !verbose {
-		fmt.Println(" Details: sias profiles")
-		return
-	}
-	fmt.Println(" Werden beim nächsten Beenden von Brave angeglichen (Erweiterungen bitte selbst installieren):")
-	for dir, ds := range diffs {
-		for _, d := range ds {
-			fmt.Printf("  %s: %s\n", dir, d)
-		}
-	}
 }
 
 func cmdBasis(args []string) error {
