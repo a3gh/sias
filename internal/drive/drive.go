@@ -604,7 +604,9 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			continue
 		}
 		// watch a video or read (scroll and dwell)
-		t0 := s.readingSince(time.Now()) // loading, reading in and the video check count towards the reading time
+		// Loading, reading in, the banner check and the video check count towards the reading time:
+		// the page is in front all the while (14.12.2026: 30 s banner check before 19 s of reading).
+		t0 := s.readingSince(mark)
 		view := s.view(page)
 		mark = time.Now()
 		// If the session ends in the middle of the page, the started part counts (13.12.2026: a page

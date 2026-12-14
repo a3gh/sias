@@ -483,3 +483,39 @@ func TestMapsNichtAlsLaden(t *testing.T) {
 		t.Errorf("Kartenbewegungen als Laden gezählt: %s", zs[1].Laden)
 	}
 }
+
+// The banner check counts towards the reading time, and a hanging check ends after
+// consentTimeout (14.12.2026: 30 s check, then a full reading time on top).
+func TestBannerZaehltZurLesezeit(t *testing.T) {
+	langsam := func(d time.Duration) func(*ext, ruf) map[string]any {
+		return func(x *ext, c ruf) map[string]any {
+			if c.cmd == "consent" {
+				time.Sleep(d)
+			}
+			return nil
+		}
+	}
+	var zs []Zeit
+	s, _ := testSession(t, seiteA, Options{Steps: 1, OnZeit: func(z Zeit) { zs = append(zs, z) }}, langsam(time.Second))
+	if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if len(zs) != 1 || zs[0].Banner < time.Second {
+		t.Fatalf("Zeiten: %+v", zs)
+	}
+	if zs[0].Gesamt < zs[0].Banner {
+		t.Errorf("Banner-Prüfung nicht in der Lesezeit: gesamt %s, Banner %s", zs[0].Gesamt, zs[0].Banner)
+	}
+
+	old := consentTimeout
+	consentTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { consentTimeout = old })
+	zs = nil
+	s, _ = testSession(t, seiteA, Options{Steps: 1, OnZeit: func(z Zeit) { zs = append(zs, z) }}, langsam(time.Second))
+	if _, err := s.loop(context.Background(), func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	if len(zs) != 1 || zs[0].Banner > 600*time.Millisecond {
+		t.Errorf("hängende Banner-Prüfung nicht begrenzt: %+v", zs)
+	}
+}

@@ -559,6 +559,8 @@ bzw. „Alle akzeptieren“, „Accept all“ …), mit Cookie-Bezug im Umfeld (
 privacy …). **Nie auf Seiten mit Altersabfrage** (18+, volljährig, age verification …): die werden
 nicht umgangen (F-X1c). Das ist neben Suchformularen der einzige Knopf, den sias drückt (F-N9);
 bei Google/YouTube (`consent.youtube.com`) schickt er deren Zustimmungsformular ab.
+Die Suche nach dem Banner zählt zur Lesezeit und endet nach höchstens 5 s (beim Entwickler hing sie
+am 14.12.2026 einmal 30 s, danach kam noch die volle Lesezeit, die Seite war rund 50 s vorn).
 
 **„Zustimmen oder Abo“** (PUR, contentpass): Gibt es keinen Knopf zum Ablehnen, nur „Zustimmen“
 und daneben ein Bezahlangebot, verlässt eine Persona, die ablehnt, die Seite und meidet den Host

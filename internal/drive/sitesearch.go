@@ -151,6 +151,11 @@ func navWeight(href, cur string) float64 {
 	return 1
 }
 
+// consentTimeout: the banner check normally takes well under a second. On 14.12.2026 it hung once
+// until the old limit of 30 s, and the page stayed in front for about 50 s. A human does not look
+// for a banner that long.
+var consentTimeout = 5 * time.Second
+
 // consent answers a cookie banner on the host of page once per session, as the persona does
 // (cookies = ablehnen | akzeptieren). true: clicked, the page has changed.
 func (s *session) consent(page string) bool {
@@ -171,7 +176,7 @@ func (s *session) consent(page string) bool {
 		mode = "ablehnen"
 	}
 	s.wall = false
-	r, err := s.srv.Call("consent", map[string]any{"tabId": s.tab, "mode": mode}, 30*time.Second)
+	r, err := s.srv.Call("consent", map[string]any{"tabId": s.tab, "mode": mode}, consentTimeout)
 	if err == nil && r["payOrOk"] == true {
 		s.wall = true
 	}
