@@ -47,7 +47,7 @@ go test ./...
 | `sias messung [-tage 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias seitenzeit [-tage 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
-| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (13.12.2026 19:47) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
+| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`letzteAenderung` in `cmd/sias/sitzungen.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
