@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Paging (F-N8): a human reads forum threads, books in libraries, article series and results
@@ -134,7 +134,7 @@ func calendarLike(u *url.URL) bool {
 // runLength: length of a paging run, geometric with mean mean, at least 1.
 func runLength(rng *rand.Rand, mean float64) int {
 	n := 1
-	for n < vorgaben.PageMax && rng.Float64() < 1-1/mean {
+	for n < defaults.PageMax && rng.Float64() < 1-1/mean {
 		n++
 	}
 	return n

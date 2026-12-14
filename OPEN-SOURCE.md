@@ -127,7 +127,7 @@ Was heute fest auf diesen Rechner passt, muss hinter Schnittstellen. Schnitt nac
 | **Anzeige** | X11: virtueller Monitor per `xrandr --setmonitor`, Leerlauf per `xgb` | `internal/wm/i3.go:165–219`, `internal/activity/activity.go:13` | Wayland: Sway kann headless outputs anlegen (`swaymsg create_output`), Leerlauf über `ext-idle-notify`. Ob Chromium dort `visibilityState: visible` meldet, **ist zu prüfen** (P0-Test aus 3.3 wiederholen). |
 | **Xvfb** | 1920×1080 fest | `internal/xvfb/xvfb.go:32` | Auflösung aus dem echten Bildschirm übernehmen (sonst Fingerprint-Abweichung). |
 | **Browser** | nur Brave; Programmnamen (Datenverzeichnis seit 13.12.2026 nur noch in `standardDataDir`, `internal/brave/brave.go`) | `internal/brave/brave.go:17`, Profilordner `internal/brave/brave.go:50,114` | Andere Chromium-Browser (Chrome, Chromium, Edge, Vivaldi) wären mit demselben Ansatz möglich: Profilpfade, `Local State`-Schlüssel und Shields-Abgleich (`brave.SyncKeys`) sind Brave-spezifisch. Firefox bräuchte eine eigene Erweiterung (WebExtensions, `nativeMessaging` geht). Flatpak/Snap-Installationen haben andere Pfade und Sandbox-Grenzen für Native Messaging. |
-| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles echt` (`state.EchtesProfil`, `brave.RealProfile`, `daemon.EchtesProfil`) | – | Später in die Konfigurationsdatei (Kapitel 5) |
+| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles echt` (`state.RealProfileDir`, `brave.RealProfile`, `daemon.RealProfileDir`) | – | Später in die Konfigurationsdatei (Kapitel 5) |
 | **Tastatur** | QWERTZ-Nachbartasten für Tippfehler | `internal/typing/typing.go:92` | Layout aus dem System lesen (`setxkbmap -query`/XKB) oder konfigurieren; QWERTY, AZERTY, arabisches Layout. |
 | **Wächter** | `/proc/asound`, `/sys/class/power_supply` | `internal/guard/guard.go:74,99` | Für Linux allgemein brauchbar. PipeWire-Erkennung von Mikrofonnutzung wäre robuster. |
 | **Netz** | Ping zum Standard-Gateway | `internal/netwatch/netwatch.go:22,105` | Manche Router antworten nicht auf Ping → Rückfall auf ein anderes Ziel oder Wächter abschaltbar. |
@@ -277,7 +277,7 @@ Nötig:
   `testdata/personas/` (siehe `testdata/README.md`); auf `personas/` bleiben nur die Tests, die die
   ausgelieferten Personas selbst prüfen.
 - Konstanten mit Verhaltenswirkung (Wahrscheinlichkeiten, Verteilungen) an einer Stelle sammeln, damit
-  sie später je Installation gezogen werden können. **Erledigt 13.12.2026:** `internal/vorgaben`
+  sie später je Installation gezogen werden können. **Erledigt 13.12.2026:** `internal/defaults` (bis 14.12.2026 `internal/vorgaben`)
   (Anwesenheit, Planung, Dienst, Volumen, Auswertung, Lese- und Pausenverteilungen, plausible
   Bereiche der Kalibrierung, Tabs, Linkgewichte, Suchen, Blättern, Videos, Karten, Spiele). Seit dem
   Nachtrag auch die zufälligen Wartezeiten (Scrollen, Tippen, Innehalten, Laden) und die Pausen nach

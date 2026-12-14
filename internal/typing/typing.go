@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Backspace is the backspace key in the plan.
@@ -31,43 +31,43 @@ type Options struct {
 }
 
 // Default corresponds to a practised touch typist with occasional errors.
-var Default = Options{MedianMs: vorgaben.TypeMedianMs, TypoRate: vorgaben.TypeError, ThinkRate: vorgaben.TypeThinkPause}
+var Default = Options{MedianMs: defaults.TypeMedianMs, TypoRate: defaults.TypeError, ThinkRate: defaults.TypeThinkPause}
 
 // Plan generates the key sequence for text. After playback the result is exactly text.
 func Plan(rng *rand.Rand, text string, o Options) []Key {
 	var out []Key
 	gap := func(scale float64) int {
-		ms := math.Exp(math.Log(o.MedianMs)+vorgaben.TypeSigma*rng.NormFloat64()) * scale
-		return int(math.Max(vorgaben.TypeMinMs, math.Min(ms, vorgaben.TypeMaxMs)))
+		ms := math.Exp(math.Log(o.MedianMs)+defaults.TypeSigma*rng.NormFloat64()) * scale
+		return int(math.Max(defaults.TypeMinMs, math.Min(ms, defaults.TypeMaxMs)))
 	}
 	runes := []rune(text)
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
 		d := gap(1)
 		if i == 0 {
-			d = gap(vorgaben.TypeFirstKey)
+			d = gap(defaults.TypeFirstKey)
 		} else if runes[i-1] == ' ' {
-			d = gap(vorgaben.TypeWordStart)
+			d = gap(defaults.TypeWordStart)
 			if rng.Float64() < o.ThinkRate {
-				d += vorgaben.TypeThinkMs + rng.IntN(vorgaben.TypeThinkSpanMs)
+				d += defaults.TypeThinkMs + rng.IntN(defaults.TypeThinkSpanMs)
 			}
 		}
 		if n, ok := neighbor(rng, r); ok && rng.Float64() < o.TypoRate {
 			// Wrong character, then 0–2 further correct characters until the error is noticed.
 			out = append(out, Key{string(n), d})
-			extra := rng.IntN(vorgaben.TypeOnMax + 1)
+			extra := rng.IntN(defaults.TypeOnMax + 1)
 			if i+extra >= len(runes) {
 				extra = len(runes) - 1 - i
 			}
 			for j := 1; j <= extra; j++ {
 				out = append(out, Key{string(runes[i+j]), gap(1)})
 			}
-			pause := vorgaben.TypeNoticeMs + rng.IntN(vorgaben.TypeNoticeSpanMs) // noticing
+			pause := defaults.TypeNoticeMs + rng.IntN(defaults.TypeNoticeSpanMs) // noticing
 			for j := 0; j <= extra; j++ {
 				out = append(out, Key{Backspace, pause})
-				pause = gap(vorgaben.TypeDelete)
+				pause = gap(defaults.TypeDelete)
 			}
-			d = gap(vorgaben.TypeAfterError)
+			d = gap(defaults.TypeAfterError)
 		}
 		out = append(out, Key{string(r), d})
 	}

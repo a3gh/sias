@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Maps trips (P4, 11.12.2026): in your history most fast visit chains (1–2 s apart, an opener
@@ -29,16 +29,16 @@ func (s *session) wantMaps() bool {
 			s.mapsPlan = 1
 		}
 	}
-	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < vorgaben.MapsTrip
+	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < defaults.MapsTrip
 }
 
 // mapsMoves: number of map moves. Maps writes about 1.2 views per move into the history (tests
 // 11.12.2026: 37 views from 31 moves); spread log-normal as for you (median 18, 10 % at 2,
 // 90 % at 79), capped at the top.
 func (s *session) mapsMoves() int {
-	med := max(s.o.Mix.MapsViews, vorgaben.MapsViewsMin) / 1.2 // views per move (Maps)
-	n := int(math.Round(med * math.Exp(vorgaben.MapsSigma*s.rng.NormFloat64())))
-	return min(max(n, vorgaben.MapsMovesMin), vorgaben.MapsMovesMax)
+	med := max(s.o.Mix.MapsViews, defaults.MapsViewsMin) / 1.2 // views per move (Maps)
+	n := int(math.Round(med * math.Exp(defaults.MapsSigma*s.rng.NormFloat64())))
+	return min(max(n, defaults.MapsMovesMin), defaults.MapsMovesMax)
 }
 
 // mapsTrip searches a place on Google Maps and moves the map a few times (drag, zoom).
@@ -56,7 +56,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 	if !s.navigateNew(target) {
 		return false
 	}
-	if err := sleep(ctx, time.Duration(vorgaben.MapsLoadMs+s.rng.IntN(vorgaben.MapsLoadSpanMs))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(defaults.MapsLoadMs+s.rng.IntN(defaults.MapsLoadSpanMs))*time.Millisecond, s.checkStop); err != nil {
 		return true // stopped: visit nothing more, the main loop ends
 	}
 	if pg, err := s.page(); err == nil {
@@ -77,7 +77,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			break // the session end applies here too
 		}
 		kind := "drag"
-		if s.rng.Float64() < vorgaben.MapsZoom {
+		if s.rng.Float64() < defaults.MapsZoom {
 			kind = "zoom"
 		}
 		r, err := s.srv.Call("mapPan", map[string]any{"tabId": s.tab, "kind": kind}, 30*time.Second)
@@ -92,9 +92,9 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
 		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view for you), sometimes the
 		// persona takes a closer look.
-		look := vorgaben.MapsGlanceMs + s.rng.IntN(vorgaben.MapsGlanceSpanMs)
-		if s.rng.Float64() < vorgaben.MapsClose {
-			look = vorgaben.MapsCloseMs + s.rng.IntN(vorgaben.MapsCloseSpanMs)
+		look := defaults.MapsGlanceMs + s.rng.IntN(defaults.MapsGlanceSpanMs)
+		if s.rng.Float64() < defaults.MapsClose {
+			look = defaults.MapsCloseMs + s.rng.IntN(defaults.MapsCloseSpanMs)
 		}
 		if err := sleep(ctx, time.Duration(look)*time.Millisecond, s.checkStop); err != nil {
 			return true
@@ -102,7 +102,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 	}
 	s.trace("    Karte: %d von %d Bewegungen änderten die Adresse (geplant %d)", moved, done, n)
 	// The map is still now: from here on the map page's reading time runs. Otherwise the whole
-	// trip counted as loading, and readingSince credited vorgaben.MaxLoadCredit of it to the
+	// trip counted as loading, and readingSince credited defaults.MaxLoadCredit of it to the
 	// reading time – the persona left the map right after the last move (13.12.2026: 91 s).
 	s.arrived = time.Now()
 	return true

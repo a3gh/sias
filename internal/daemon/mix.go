@@ -10,9 +10,9 @@ import (
 	"sias/internal/brave"
 	"sias/internal/bridge"
 	"sias/internal/budget"
+	"sias/internal/defaults"
 	"sias/internal/persona"
 	"sias/internal/state"
-	"sias/internal/vorgaben"
 )
 
 // Several personas (F-P2): weights in state.json, switch per session, each in its own profile.
@@ -20,7 +20,7 @@ import (
 // AdultMax: personas with a higher adult share stay out of the mix as long as safety filter v1
 // blocks adult content for everyone (allow list F-X1a missing) – otherwise only a small,
 // untypical remainder of them would be left.
-const AdultMax = vorgaben.AdultMax
+const AdultMax = defaults.AdultMax
 
 // Eligible checks whether p can browse in the daemon and returns the profile folder.
 func Eligible(p *persona.Persona) (string, error) {

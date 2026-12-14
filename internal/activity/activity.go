@@ -14,11 +14,11 @@ import (
 	"github.com/jezek/xgb/screensaver"
 	"github.com/jezek/xgb/xproto"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // IdleLimit: whoever has made no input for longer counts as away.
-const IdleLimit = vorgaben.IdleLimit
+const IdleLimit = defaults.IdleLimit
 
 // Monitor queries the X server; the connection stays open.
 type Monitor struct {
@@ -84,7 +84,7 @@ func (m *Monitor) UserActive() bool { return m.present(IdleLimit) }
 func (m *Monitor) StillThere() bool { return m.present(AfterIdle) }
 
 // AfterIdle: how long a running session may continue without your input.
-const AfterIdle = vorgaben.AfterIdle
+const AfterIdle = defaults.AfterIdle
 
 func (m *Monitor) present(limit time.Duration) bool {
 	if m == nil {

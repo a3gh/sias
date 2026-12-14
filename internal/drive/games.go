@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Browser games (spec F-N7). If the extension detects a large play area, the persona stays
@@ -19,13 +19,13 @@ import (
 // GameBytes: estimated traffic of a running browser game (bytes/s) for the budget (7.1).
 const GameBytes = 30 << 10
 
-// gameTime: log-normal (vorgaben.Game*), median 2.5 min, 40 s to 12 min.
+// gameTime: log-normal (defaults.Game*), median 2.5 min, 40 s to 12 min.
 func gameTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := math.Exp(math.Log(vorgaben.GameMedian) + vorgaben.GameSigma*rng.NormFloat64())
-	sec = math.Min(math.Max(sec, vorgaben.GameMin), vorgaben.GameMax) * scale
+	sec := math.Exp(math.Log(defaults.GameMedian) + defaults.GameSigma*rng.NormFloat64())
+	sec = math.Min(math.Max(sec, defaults.GameMin), defaults.GameMax) * scale
 	return time.Duration(sec * float64(time.Second))
 }
 
@@ -56,8 +56,8 @@ func (s *session) play(ctx context.Context, start time.Time) error {
 		d = min(d, max(s.o.Duration-time.Since(start), 3*time.Second))
 	}
 	s.trace("    Spielseite: %s im Leerlauf", d.Round(time.Second))
-	if s.srv != nil && s.rng.Float64() < vorgaben.GameScroll {
-		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": vorgaben.ScrollGameMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 30*time.Second)
+	if s.srv != nil && s.rng.Float64() < defaults.GameScroll {
+		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": defaults.ScrollGameMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 30*time.Second)
 	}
 	t0 := time.Now()
 	err := sleep(ctx, d, s.checkStop)

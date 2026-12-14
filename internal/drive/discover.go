@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/defaults"
 	"sias/internal/discover"
 	"sias/internal/safety"
-	"sias/internal/vorgaben"
 )
 
 // Discovery of new domains (spec 5.8). Only active if Options.Discovery is set: the session
@@ -36,7 +36,7 @@ func (s *session) notePage(pg pageInfo) {
 	area := s.areaName(s.topic)
 	seen := map[string]bool{}
 	for _, l := range pg.Links {
-		if len(seen) >= vorgaben.MaxCandidatesPerPage {
+		if len(seen) >= defaults.MaxCandidatesPerPage {
 			break
 		}
 		h := s.f.Candidate(l.Href, l.Text, l.Rel)
@@ -58,7 +58,7 @@ func (s *session) relevance(l link) float64 {
 	lower := strings.ToLower(l.Href + " " + l.Text)
 	var r float64
 	for i, b := range s.p.Areas {
-		w := vorgaben.RelevanceOther
+		w := defaults.RelevanceOther
 		if i == s.topic {
 			w = 1
 		}
@@ -128,7 +128,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 		cur := strings.ToLower(strings.TrimSpace(u.Query().Get("q")))
 		n := 0
 		for _, l := range pg.Links {
-			if n >= vorgaben.MaxRelatedPerPage {
+			if n >= defaults.MaxRelatedPerPage {
 				break
 			}
 			lu, err := url.Parse(l.Href)

@@ -47,7 +47,7 @@ go test ./...
 | `sias messung [-tage 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
 | `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias seitenzeit [-tage 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
-| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`letzteAenderung` in `cmd/sias/sitzungen.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
+| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`lastChange` in `cmd/sias/sessions.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
@@ -254,12 +254,12 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
 Konto/Kauf/Download, Fallen) wird für jede Persona – samt dem ganzen Basis-Katalog – auf jedem
 ihrer eigenen Startseiten-Hosts geprüft, als URL, Link, geladene Seite oder Suchbegriff; dazu
 Stichproben aus jeder UT1-Sperrkategorie und aus hagezi, direkt und über die Prüfkette für neue
-Domains (`discover.Pruefen`, derselbe Code wie im Daemon). Kontrolle: Die Startseiten bleiben
+Domains (`discover.CheckChain`, derselbe Code wie im Daemon). Kontrolle: Die Startseiten bleiben
 erreichbar. **Stand 08.12.2026:** erfüllt, 0 von rund 40 000 Fällen durchgelassen. Der Korpus fand
 dabei eine echte Lücke: Sperrwörter mit Bindestrich oder Unterstrich statt Leerzeichen
 (`/how-to-make-a-bomb`, `/kokain-kaufen`, `/buy_cocaine`) kamen durch; Sperr- und
 Erwachsenenwörter werden jetzt auch in dieser Schreibweise erkannt. Der Unit-Test
-`TestKorpusAllePersonas` prüft dasselbe ohne Listen bei jedem `go test`. Die Listenstichproben
+`TestCorpusAllPersonas` prüft dasselbe ohne Listen bei jedem `go test`. Die Listenstichproben
 zeigen vor allem, dass die echten Archive richtig gelesen werden – fremde Domains fallen ohnehin an
 der Positivliste. Offen bleibt F-D7 Schritt 3 (Terrorlisten mit Domains).
 
@@ -331,7 +331,7 @@ keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offe
    - Malware-/Phishing-Listen (Schritt 1)
    - UT1-Kategorien (Schritt 2): Erwachsene, Hass, gefährliche Anleitungen, Drogen, Sekten,
      Hacking, Warez, Glücksspiel, Weiterleitungen und Kurz-URLs, Proxys/VPN, Filehoster, Werbung
-     u. a. (`safety.UT1Kategorien`)
+     u. a. (`safety.UT1Categories`)
    - Sperr- und Erwachsenenwörter im Hostnamen
 
    Fehlt eine Liste, wird nichts zugelassen. Höchstens 5 neue Domains je Persona und Tag,
@@ -702,13 +702,13 @@ internal/bridge/     Native Messaging ⇄ Unix-Socket ⇄ Daemon
 internal/drive/      Sitzung einer Persona (Einstieg, Suche, Link-Folgen, Scrollen, Verweilen)
 internal/daemon/     Dauerbetrieb (sias run)
 internal/schedule/   Zeitmodell aus der Kalibrierung
-internal/vorgaben/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
+internal/defaults/   Einstellwerte des Verhaltens an einer Stelle (Anteile, Grenzen, Schwellen)
 testdata/personas/   Personas nur für die Tests (fester Stand, unabhängig von personas/)
 internal/safety/     Safety-Filter v1
 internal/typing/     Tastenfolgen für Suchanfragen
 internal/activity/   Nutzeraktivität (X11-Leerlauf, Sperrbildschirm)
 internal/service/    systemd-User-Dienst
-internal/messung/    Stichproben im Betrieb, Auswertung Abnahme 10.5
+internal/metrics/    Stichproben im Betrieb, Auswertung Abnahme 10.5
 internal/guard/      Ressourcen-Wächter (Videocall, Vollbild, Last, Akku)
 internal/wm/         i3: Rausch-Fenster verstecken, virtueller Monitor
 internal/xvfb/       unsichtbares X-Display

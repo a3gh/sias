@@ -6,15 +6,15 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/defaults"
 	"sias/internal/typing"
-	"sias/internal/vorgaben"
 )
 
 // Search within pages (F-N8, F-D1): on YouTube, Wikipedia, Fandom, Reddit, in forums and
 // libraries the persona searches with its search terms in the page's search field. Typing only
 // happens in a plain GET search form of the same host (the extension checks that). If there is
 // no field, sias uses the search address of known sites – as after submitting.
-// Shares: vorgaben.SiteSearch*.
+// Shares: defaults.SiteSearch*.
 
 // siteSearchURL: results page of the search for q on site u, for known sites; otherwise "".
 func siteSearchURL(u *url.URL, q string) string {
@@ -65,7 +65,7 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	if err := s.f.Take(pg.URL, time.Now()); err != nil {
 		return false
 	}
-	if s.rng.Float64() < vorgaben.SiteSearchType {
+	if s.rng.Float64() < defaults.SiteSearchType {
 		keys := typing.Plan(s.rng, q, typing.Default)
 		tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true, "site": true}, 120*time.Second)
 		s.arrived = time.Now()
@@ -139,14 +139,14 @@ func navWeight(href, cur string) float64 {
 	p := strings.Trim(u.Path, "/")
 	if u.Hostname() == c.Hostname() {
 		if p == "" && u.RawQuery == "" {
-			return vorgaben.LinkHome
+			return defaults.LinkHome
 		}
 		if cp := strings.Trim(c.Path, "/"); p != "" && strings.HasPrefix(cp, p+"/") && u.RawQuery == "" {
-			return vorgaben.LinkParent
+			return defaults.LinkParent
 		}
 	}
 	if h := u.Hostname(); (h == "www.youtube.com" || h == "youtube.com") && p == "watch" {
-		return vorgaben.LinkVideo
+		return defaults.LinkVideo
 	}
 	return 1
 }

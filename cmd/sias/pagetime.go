@@ -13,7 +13,7 @@ import (
 
 	"sias/internal/calibrate"
 	"sias/internal/drive"
-	"sias/internal/messung"
+	"sias/internal/metrics"
 	"sias/internal/state"
 )
 
@@ -33,7 +33,7 @@ func cmdPageTime(args []string) error {
 	if err != nil {
 		return err
 	}
-	es, err := readPageTimes(messung.PageTimeDir(sd), time.Now().AddDate(0, 0, -*days))
+	es, err := readPageTimes(metrics.PageTimeDir(sd), time.Now().AddDate(0, 0, -*days))
 	if err != nil {
 		return err
 	}

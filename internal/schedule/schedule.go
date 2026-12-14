@@ -20,13 +20,13 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Limits of the session duration.
 const (
-	MinSession = vorgaben.MinSession
-	MaxSession = vorgaben.MaxSession
+	MinSession = defaults.MinSession
+	MaxSession = defaults.MaxSession
 )
 
 // Model is the time model.
@@ -45,10 +45,10 @@ type Model struct {
 }
 
 // MinUptime: below this many hours of uptime sias plans by the weekly profile.
-const MinUptime = vorgaben.MinUptime
+const MinUptime = defaults.MinUptime
 
-// smooth: see vorgaben.Smooth.
-const smooth = vorgaben.Smooth
+// smooth: see defaults.Smooth.
+const smooth = defaults.Smooth
 
 type point struct{ p, v float64 }
 
@@ -126,7 +126,7 @@ func (m *Model) perUptimeHour(st calibrate.Stats) {
 		}
 	}
 	m.PerUptimeHour = true
-	m.Active = clamp(st.InSessionHours/run, vorgaben.ActiveMin, vorgaben.ActiveMax)
+	m.Active = clamp(st.InSessionHours/run, defaults.ActiveMin, defaults.ActiveMax)
 	m.Boost = math.Max(Boost, 1/m.Active)
 }
 
@@ -148,9 +148,9 @@ func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time 
 	}
 	h := rng.ExpFloat64() / lam
 	d := time.Duration(h * float64(time.Hour))
-	d += time.Duration(rng.Int64N(int64(vorgaben.WakeNoise)))
-	if d < vorgaben.WakeMin {
-		d = vorgaben.WakeMin + time.Duration(rng.Int64N(int64(vorgaben.WakeSpan)))
+	d += time.Duration(rng.Int64N(int64(defaults.WakeNoise)))
+	if d < defaults.WakeMin {
+		d = defaults.WakeMin + time.Duration(rng.Int64N(int64(defaults.WakeSpan)))
 	}
 	return now.Add(d)
 }
@@ -189,7 +189,7 @@ func (m Model) Duration(rng *rand.Rand) time.Duration {
 		}
 	}
 	d := time.Duration(min * float64(time.Minute))
-	d += time.Duration(rng.Int64N(int64(vorgaben.DurationNoise)))
+	d += time.Duration(rng.Int64N(int64(defaults.DurationNoise)))
 	return max(MinSession, min2(d, MaxSession))
 }
 
@@ -209,7 +209,7 @@ const (
 
 // Boost: factor during activity without uptime data (weekly profile); with uptime see
 // Model.Boost.
-const Boost = vorgaben.Boost
+const Boost = defaults.Boost
 
 // ModeFactor weights the rate depending on mode and user activity.
 func (m Model) ModeFactor(mode string, userActive bool) float64 {

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"sias/internal/bridge"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Start page check (test instance only): visits every start page of the persona once and
@@ -67,7 +67,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	if s.o.OnPage != nil {
 		s.o.OnPage()
 	}
-	_ = sleep(ctx, time.Duration(vorgaben.CheckLoadMs+s.rng.IntN(vorgaben.CheckLoadSpanMs))*time.Millisecond, s.checkStop)
+	_ = sleep(ctx, time.Duration(defaults.CheckLoadMs+s.rng.IntN(defaults.CheckLoadSpanMs))*time.Millisecond, s.checkStop)
 	pg, err := s.page()
 	consented := ""
 	// Answer the consent page as in operation (7.4), then read again.

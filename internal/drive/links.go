@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Link choice: the persona's interests before chance (12.12.2026: "Freizeit" clicked its way to
@@ -50,14 +50,14 @@ func placeWeight(l link) float64 {
 	w := 1.0
 	switch l.Place {
 	case "fuss":
-		w = vorgaben.LinkFooter
+		w = defaults.LinkFooter
 	case "nav":
-		w = vorgaben.LinkNav
+		w = defaults.LinkNav
 	}
 	if u, err := url.Parse(l.Href); err == nil {
 		for _, p := range strings.Split(strings.ToLower(u.Path), "/") {
 			if metaParts[p] {
-				return min(w, vorgaben.LinkFooter)
+				return min(w, defaults.LinkFooter)
 			}
 		}
 	}

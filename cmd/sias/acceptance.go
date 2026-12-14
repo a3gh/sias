@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"sias/internal/messung"
+	"sias/internal/metrics"
 	"sias/internal/state"
 )
 
@@ -20,14 +20,14 @@ func cmdMetrics(args []string) error {
 	if err != nil {
 		return err
 	}
-	ps, err := messung.Read(sd, time.Now().AddDate(0, 0, -*days))
+	ps, err := metrics.Read(sd, time.Now().AddDate(0, 0, -*days))
 	if err != nil {
 		return err
 	}
-	r := messung.Evaluate(ps)
+	r := metrics.Evaluate(ps)
 	gb := func(b int64) string { return fmt.Sprintf("%.2f GB", float64(b)/(1<<30)) }
 	gbk := func(kb int64) string { return fmt.Sprintf("%.2f GB", float64(kb)/(1<<20)) }
-	fmt.Println("Abnahme 10.5: Bandbreite und Arbeitsspeicher über", messung.OperatingDays, "Betriebstage (Pflichtenheft 7.1/7.2)")
+	fmt.Println("Abnahme 10.5: Bandbreite und Arbeitsspeicher über", metrics.OperatingDays, "Betriebstage (Pflichtenheft 7.1/7.2)")
 	if r.Samples == 0 {
 		fmt.Println("  Noch keine Stichproben – der Dienst sammelt sie jede Minute, solange sias an ist.")
 		return nil
@@ -38,7 +38,7 @@ func cmdMetrics(args []string) error {
 	fmt.Println("Datenvolumen (geschätzt: Seiten × 3 MB plus Videorate, kein Mitschnitt) – Grenze 10 GB/Tag, 200 GB/Monat:")
 	for _, t := range r.Days {
 		m := "✓"
-		if t.Bytes > messung.DayLimit {
+		if t.Bytes > metrics.DayLimit {
 			m = "✗"
 		}
 		s := ""
@@ -67,7 +67,7 @@ func cmdMetrics(args []string) error {
 		return errors.New("Abnahme 10.5 nicht erfüllt: Datenvolumen über der Grenze")
 	case r.Bandwidth() == "läuft" || r.RAM() == "läuft":
 		fmt.Printf("\nErgebnis: läuft noch – %d von %d Betriebstagen, %d von mindestens %d Sitzungen mit Ausgangswert.\n",
-			r.OperatingDays, messung.OperatingDays, len(r.Sessions), messung.MinSessions)
+			r.OperatingDays, metrics.OperatingDays, len(r.Sessions), metrics.MinSessions)
 	case r.RAM() == "erfüllt":
 		fmt.Println("\nErgebnis: Abnahme 10.5 (Datenvolumen, Arbeitsspeicher) erfüllt.")
 	default:

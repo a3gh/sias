@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // PageBytes: assumed volume per page visit (deliberately generous).
@@ -19,8 +19,8 @@ const PageBytes = 3 << 20
 
 // Default limits (proposal from 7.1).
 const (
-	DefaultDayMB   = vorgaben.DefaultDayMB
-	DefaultMonthMB = vorgaben.DefaultMonthMB
+	DefaultDayMB   = defaults.DefaultDayMB
+	DefaultMonthMB = defaults.DefaultMonthMB
 )
 
 // Usage is the counter state.

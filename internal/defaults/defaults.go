@@ -1,4 +1,4 @@
-// Package vorgaben collects the values that determine how sias browses and plans
+// Package defaults collects the values that determine how sias browses and plans
 // (OPEN-SOURCE.md 9.1): probabilities, limits of reading, video and session times, thresholds
 // for your presence. Every value is here exactly once; the packages read it from here. Later
 // they are to be adjustable per installation – this is the one place for that.
@@ -19,7 +19,7 @@
 //
 // Measurements in comments come from the developer's computer (with date); they justify the
 // default but do not hold in general.
-package vorgaben
+package defaults
 
 import "time"
 

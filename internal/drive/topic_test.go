@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"sias/internal/defaults"
 	"sias/internal/safety"
-	"sias/internal/vorgaben"
 )
 
 func TestTopicClusters(t *testing.T) {
@@ -153,7 +153,7 @@ func TestRunLength(t *testing.T) {
 	const n = 20000
 	for i := 0; i < n; i++ {
 		l := runLength(rng, 4)
-		if l < 1 || l > vorgaben.PageMax {
+		if l < 1 || l > defaults.PageMax {
 			t.Fatal(l)
 		}
 		sum += float64(l)
@@ -180,8 +180,8 @@ func TestWantPage(t *testing.T) {
 			pages++
 		}
 	}
-	if r := float64(starts) / 2000; math.Abs(r-vorgaben.PageStart) > 0.04 {
-		t.Errorf("Beginn eines Laufs %.2f statt %.2f", r, vorgaben.PageStart)
+	if r := float64(starts) / 2000; math.Abs(r-defaults.PageStart) > 0.04 {
+		t.Errorf("Beginn eines Laufs %.2f statt %.2f", r, defaults.PageStart)
 	}
 	if m := float64(pages) / float64(starts); m < 3.5 || m > 4.5 {
 		t.Errorf("mittlere Lauflänge %.2f", m)
@@ -200,7 +200,7 @@ func TestWantPage(t *testing.T) {
 			}
 		}
 	}
-	if r := float64(n) / 2000; math.Abs(r-vorgaben.PageStartSearch) > 0.03 {
+	if r := float64(n) / 2000; math.Abs(r-defaults.PageStartSearch) > 0.03 {
 		t.Errorf("Seite 2 der Ergebnisse %.2f", r)
 	}
 }

@@ -5,14 +5,14 @@ import (
 	"time"
 
 	"sias/internal/calibrate"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Tabs (spec F-N4): people open links in the background (Ctrl+click), read on and switch there
 // later; they sometimes reload and abort when a page takes too long to load. At most
-// vorgaben.MaxBgTabs extra tabs (7.2: RAM). Every tab gets its own allow list rule in the
+// defaults.MaxBgTabs extra tabs (7.2: RAM). Every tab gets its own allow list rule in the
 // extension before the first load.
-// Shares and limits: vorgaben.MaxBgTabs, BgOpenRate, BgSwitch, BgKeepOld, ReloadRate, Patience*.
+// Shares and limits: defaults.MaxBgTabs, BgOpenRate, BgSwitch, BgKeepOld, ReloadRate, Patience*.
 
 // tabRates: probabilities for background tab, switch and reload; Options.TabTest raises them
 // for test sessions.
@@ -20,7 +20,7 @@ func (s *session) tabRates() (open, sw, reload float64) {
 	if s.o.TabTest {
 		return 0.6, 0.6, 0.15
 	}
-	return vorgaben.BgOpenRate, vorgaben.BgSwitch, vorgaben.ReloadRate
+	return defaults.BgOpenRate, defaults.BgSwitch, defaults.ReloadRate
 }
 
 type bgTab struct {
@@ -31,7 +31,7 @@ type bgTab struct {
 // openBackground opens another suitable link of the page in the background. Visits nothing the
 // filter does not allow; true on success.
 func (s *session) openBackground(pg pageInfo, onSearch bool) bool {
-	if len(s.bg) >= vorgaben.MaxBgTabs || s.srv == nil {
+	if len(s.bg) >= defaults.MaxBgTabs || s.srv == nil {
 		return false
 	}
 	next := chooseLink(s.rng, s.p, s.topic, s.f, pg, onSearch)
@@ -76,7 +76,7 @@ func (s *session) switchBackground() bool {
 	s.tab = next.id
 	s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
 	s.skipCount = true
-	if len(s.bg) < vorgaben.MaxBgTabs && s.rng.Float64() < vorgaben.BgKeepOld {
+	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < defaults.BgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
 		s.trace("    zum Hintergrund-Tab gewechselt (alter Tab bleibt offen)")
 	} else {
@@ -100,7 +100,7 @@ func (s *session) reloadPage() {
 
 // patience: how long the persona waits for a clicked page to load (ms).
 func (s *session) patience() int {
-	return int((vorgaben.PatienceLo + time.Duration(s.rng.Int64N(int64(vorgaben.PatienceHi-vorgaben.PatienceLo)))).Milliseconds())
+	return int((defaults.PatienceLo + time.Duration(s.rng.Int64N(int64(defaults.PatienceHi-defaults.PatienceLo)))).Milliseconds())
 }
 
 // inBackground: next is already open in a background tab – do not click it again.
@@ -154,7 +154,7 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	s.tab = id
 	// follow only increases the depth afterwards; entry and search set both values to 0.
 	s.tabRoot = s.depth + 1
-	if len(s.bg) < vorgaben.MaxBgTabs && s.rng.Float64() < vorgaben.BgKeepOld {
+	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < defaults.BgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
 	} else {
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": old}, 10*time.Second)

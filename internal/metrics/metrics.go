@@ -1,7 +1,7 @@
-// Package messung collects samples during operation for acceptance 10.5 (bandwidth and memory
+// Package metrics collects samples during operation for acceptance 10.5 (bandwidth and memory
 // over 7 operating days, spec 7.1/7.2) and evaluates them. Measurement is local only (/proc,
 // the daemon's counters) – no extra network traffic.
-package messung
+package metrics
 
 import (
 	"bufio"

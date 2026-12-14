@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 func TestWatchPlan(t *testing.T) {
@@ -47,8 +47,8 @@ func TestWatchPlan(t *testing.T) {
 		if d := watchPlan(rng, 7200, 3*time.Minute); d > 3*time.Minute {
 			t.Fatalf("über das Sitzungsende hinaus: %s", d)
 		}
-		if d := watchPlan(rng, 7200, 5*time.Hour); d > vorgaben.VideoMax {
-			t.Fatalf("über vorgaben.VideoMax: %s", d)
+		if d := watchPlan(rng, 7200, 5*time.Hour); d > defaults.VideoMax {
+			t.Fatalf("über defaults.VideoMax: %s", d)
 		}
 	}
 	if watchPlan(rng, -1, time.Hour) != 0 {

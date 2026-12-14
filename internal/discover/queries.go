@@ -8,8 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"sias/internal/defaults"
 	"sias/internal/safety"
-	"sias/internal/vorgaben"
 )
 
 // Growing search terms (spec F-D2). Fixed search lists repeat over weeks and are easy to spot
@@ -243,12 +243,12 @@ func Vary(rng *rand.Rand, q, lang string, rate float64, now time.Time) string {
 	}
 	words := strings.Fields(q)
 	switch x := rng.Float64(); {
-	case x < vorgaben.VaryExtra && len(extras[lang]) > 0:
+	case x < defaults.VaryExtra && len(extras[lang]) > 0:
 		z := extras[lang][rng.IntN(len(extras[lang]))]
 		if !strings.Contains(q, z) && len(words) < maxWords {
 			return q + " " + z
 		}
-	case x < vorgaben.VaryExtra+vorgaben.VaryYear && lang != "ar":
+	case x < defaults.VaryExtra+defaults.VaryYear && lang != "ar":
 		y := now.Format("2006")
 		if !strings.Contains(q, y) {
 			return q + " " + y

@@ -9,33 +9,33 @@ import (
 	"time"
 
 	"sias/internal/budget"
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Video (F-N6): on a page with a large video (YouTube, news videos) the persona mostly watches
 // for a while: some abort after seconds, others watch part or the whole video. Playback muted
 // (the tab is muted) and in low quality; the estimated volume goes into the budget (7.1).
-// Shares and limits: vorgaben.Video*.
+// Shares and limits: defaults.Video*.
 
 // watchPlan: how long a persona watches a video of length length (seconds), at most left.
 // 0: do not watch.
 func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration {
-	if length < vorgaben.VideoMinLen || rng.Float64() >= vorgaben.VideoWatch {
+	if length < defaults.VideoMinLen || rng.Float64() >= defaults.VideoWatch {
 		return 0
 	}
 	var sec float64
-	if rng.Float64() < vorgaben.VideoBounce {
-		sec = vorgaben.VideoShortMin + rng.Float64()*vorgaben.VideoShortSpan // peeked in, gone
+	if rng.Float64() < defaults.VideoBounce {
+		sec = defaults.VideoShortMin + rng.Float64()*defaults.VideoShortSpan // peeked in, gone
 	} else {
 		// Part or whole: share uniform between 20 % and 100 %, a quarter to the end.
-		f := vorgaben.VideoPartMin + vorgaben.VideoPartSpan*rng.Float64()
-		if rng.Float64() < vorgaben.VideoWhole {
+		f := defaults.VideoPartMin + defaults.VideoPartSpan*rng.Float64()
+		if rng.Float64() < defaults.VideoWhole {
 			f = 1
 		}
 		sec = f * length
 	}
 	d := time.Duration(math.Min(sec, length) * float64(time.Second))
-	return min(d, vorgaben.VideoMax, max(left, 0))
+	return min(d, defaults.VideoMax, max(left, 0))
 }
 
 // videoPage: the page is about a video (address of a video or video portal).
@@ -99,7 +99,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	if length == 0 {
 		s.trace("    Video: Länge nicht geladen – übersprungen")
 	}
-	left := vorgaben.VideoMax
+	left := defaults.VideoMax
 	if s.o.Duration > 0 {
 		left = s.o.Duration - time.Since(s.start)
 	}
@@ -112,7 +112,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	}
 	// Video on a start page (lead item): only take a short look.
 	if u, err := url.Parse(page); err == nil && strings.Trim(u.Path, "/") == "" {
-		plan = min(plan, time.Duration(vorgaben.VideoShortMin+s.rng.IntN(vorgaben.VideoShortSpan))*time.Second)
+		plan = min(plan, time.Duration(defaults.VideoShortMin+s.rng.IntN(defaults.VideoShortSpan))*time.Second)
 	}
 	quality, rate := "large", float64(budget.Video480)
 	if s.o.LowVideo != nil && s.o.LowVideo() {
@@ -142,7 +142,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	end := time.Duration(float64(plan) * scale)
 	retried := false
 	for watched() < end {
-		step := vorgaben.VideoCheckMin + time.Duration(s.rng.Int64N(int64(vorgaben.VideoCheckMax-vorgaben.VideoCheckMin)))
+		step := defaults.VideoCheckMin + time.Duration(s.rng.Int64N(int64(defaults.VideoCheckMax-defaults.VideoCheckMin)))
 		step = min(step, end-watched())
 		if err := sleep(ctx, step, s.checkStop); err != nil {
 			return true, err

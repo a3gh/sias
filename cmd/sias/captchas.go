@@ -11,9 +11,9 @@ import (
 
 	"sias/internal/budget"
 	"sias/internal/calibrate"
+	"sias/internal/defaults"
 	"sias/internal/drive"
 	"sias/internal/state"
-	"sias/internal/vorgaben"
 )
 
 // visit: a history entry as the captcha evaluation needs it.
@@ -50,9 +50,9 @@ func hostOf(raw string) string {
 func checkHost(raw string) string { return strings.TrimPrefix(hostOf(raw), "www.") }
 
 // checkPages counts check-page events. Entries with a check marker (drive.CaptchaKind) on
-// the same host that are less than vorgaben.CheckGroup apart are one event (Cloudflare
+// the same host that are less than defaults.CheckGroup apart are one event (Cloudflare
 // writes several). An event was let through if the same host appears in the history without
-// a check marker within vorgaben.CheckPass afterwards.
+// a check marker within defaults.CheckPass afterwards.
 func checkPages(vs []visit) checkCounts {
 	sort.SliceStable(vs, func(i, j int) bool { return vs[i].t.Before(vs[j].t) })
 	z := checkCounts{Visits: len(vs)}
@@ -69,7 +69,7 @@ func checkPages(vs []visit) checkCounts {
 			continue
 		}
 		h := checkHost(v.url)
-		if n := len(es); n > 0 && es[n-1].host == h && v.t.Sub(es[n-1].until) < vorgaben.CheckGroup {
+		if n := len(es); n > 0 && es[n-1].host == h && v.t.Sub(es[n-1].until) < defaults.CheckGroup {
 			es[n-1].until, es[n-1].i = v.t, i
 			es[n-1].google = es[n-1].google || k == "Google"
 			continue
@@ -84,7 +84,7 @@ func checkPages(vs []visit) checkCounts {
 		passed := false
 		for _, v := range vs[e.i+1:] {
 			d := v.t.Sub(e.until)
-			if d > vorgaben.CheckPass {
+			if d > defaults.CheckPass {
 				break
 			}
 			if d > 0 && checkHost(v.url) == e.host && drive.CaptchaKind(v.url, v.title) == "" {
@@ -159,8 +159,8 @@ func cmdCaptchas(args []string) error {
 	}
 	fmt.Println()
 	fmt.Println("Prüfseiten  Captchas und Wartesperren („Just a moment …“); Einträge desselben Hosts binnen")
-	fmt.Printf("            %s zählen einmal\n", vorgaben.CheckGroup)
-	fmt.Printf("geblieben   nicht binnen %s von selbst durchgelassen – das, was ein Mensch lösen müsste\n", vorgaben.CheckPass)
+	fmt.Printf("            %s zählen einmal\n", defaults.CheckGroup)
+	fmt.Printf("geblieben   nicht binnen %s von selbst durchgelassen – das, was ein Mensch lösen müsste\n", defaults.CheckPass)
 	fmt.Println("Google      Googles Prüfseite („ungewöhnlicher Datenverkehr“), auch vor YouTube; trifft deine IP")
 	fmt.Println("sias        nur die Rausch-Profile; die Test-Instanz (frisches Profil) steht getrennt")
 	fmt.Println("Dein Wert ist eher zu niedrig: Der Verlauf speichert je Adresse nur den letzten Titel.")

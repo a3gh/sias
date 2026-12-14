@@ -20,12 +20,12 @@ import (
 
 	"sias/internal/bridge"
 	"sias/internal/calibrate"
+	"sias/internal/defaults"
 	"sias/internal/discover"
 	"sias/internal/persona"
 	"sias/internal/safety"
 	"sias/internal/state"
 	"sias/internal/typing"
-	"sias/internal/vorgaben"
 	"sias/internal/wm"
 )
 
@@ -134,49 +134,49 @@ func MixFromStats(st calibrate.Stats) Mix {
 		return m
 	}
 	u := st.Transitions
-	m.Search = clamp(u["formular"]+u["suche_adressleiste"], vorgaben.SearchMin, vorgaben.SearchMax)
-	m.Entry = clamp(u["getippt"]+u["lesezeichen"], vorgaben.EntryMin, vorgaben.EntryMax)
+	m.Search = clamp(u["formular"]+u["suche_adressleiste"], defaults.SearchMin, defaults.SearchMax)
+	m.Entry = clamp(u["getippt"]+u["lesezeichen"], defaults.EntryMin, defaults.EntryMax)
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
-		m.Omnibox = clamp(u["suche_adressleiste"]/t, vorgaben.OmniboxMin, vorgaben.OmniboxMax)
+		m.Omnibox = clamp(u["suche_adressleiste"]/t, defaults.OmniboxMin, defaults.OmniboxMax)
 	}
 	// New tabs (12.12.2026, your history): links to the same site 43 % in a new tab, to another
 	// site 64 %.
-	if st.LinksSame >= vorgaben.MinLinksTab {
-		m.NewTabSame = clamp(st.NewTabSame, vorgaben.NewTabSameMin, vorgaben.NewTabMax)
+	if st.LinksSame >= defaults.MinLinksTab {
+		m.NewTabSame = clamp(st.NewTabSame, defaults.NewTabSameMin, defaults.NewTabMax)
 	}
-	if st.LinksOther >= vorgaben.MinLinksTab {
-		m.NewTabOther = clamp(st.NewTabOther, vorgaben.NewTabMin, vorgaben.NewTabMax)
+	if st.LinksOther >= defaults.MinLinksTab {
+		m.NewTabOther = clamp(st.NewTabOther, defaults.NewTabMin, defaults.NewTabMax)
 	}
-	if st.LinksNoOrigin >= vorgaben.MinLinksTab {
-		m.NewTabEntry = clamp(st.NewTabEntry, vorgaben.NewTabMin, vorgaben.NewTabMax)
+	if st.LinksNoOrigin >= defaults.MinLinksTab {
+		m.NewTabEntry = clamp(st.NewTabEntry, defaults.NewTabMin, defaults.NewTabMax)
 	}
 	// Reading time from the foreground time. Start pages often simply stay open for you (90 %:
 	// 396 s) – median and spread are therefore limited.
 	for kind, q := range map[int]calibrate.Quantile{calibrate.TypePage: st.ReadTimePage, calibrate.TypeSearch: st.ReadTimeSearch, calibrate.TypeStart: st.ReadTimeStart} {
-		if st.ReadTimeN[kind] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-			m.ReadTime[kind] = ReadTime{Median: clamp(q.P50, vorgaben.ReadTimeMedianMin, vorgaben.ReadTimeMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.ReadTimeSigmaMin, vorgaben.ReadTimeSigmaMax)}
+		if st.ReadTimeN[kind] >= defaults.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+			m.ReadTime[kind] = ReadTime{Median: clamp(q.P50, defaults.ReadTimeMedianMin, defaults.ReadTimeMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, defaults.ReadTimeSigmaMin, defaults.ReadTimeSigmaMax)}
 		}
 	}
 	// views within a page (13.12.2026, your history: median 4 s, 90 % below 2 min).
-	if q := st.View; st.ViewN >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-		m.View = ReadTime{Median: clamp(q.P50, vorgaben.ViewMedianMin, vorgaben.ViewMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.ViewSigmaMin, vorgaben.ViewSigmaMax)}
+	if q := st.View; st.ViewN >= defaults.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+		m.View = ReadTime{Median: clamp(q.P50, defaults.ViewMedianMin, defaults.ViewMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, defaults.ViewSigmaMin, defaults.ViewSigmaMax)}
 	}
 	if m.ReadTime[calibrate.TypePage].Median > 0 && st.PausesSec.P50 > 0 {
-		m.Pause = clamp(vorgaben.PauseShare*st.PausesShare, 0, vorgaben.PauseMax)
-		m.PauseSec = clamp(st.PausesSec.P50, calibrate.PauseFrom.Seconds(), vorgaben.PauseMedianMax)
+		m.Pause = clamp(defaults.PauseShare*st.PausesShare, 0, defaults.PauseMax)
+		m.PauseSec = clamp(st.PausesSec.P50, calibrate.PauseFrom.Seconds(), defaults.PauseMedianMax)
 	}
 	// Searches (12.12.2026, your history): Search applies to pages that are not results pages;
 	// follow-up searches come in via Again and are taken out here.
-	if st.SearchN >= vorgaben.MinLinksTab && st.SearchShare < 1 {
-		m.Hits, m.Again = clamp(st.SearchHit, vorgaben.HitsMin, vorgaben.HitsMax), clamp(st.SearchAgain, 0, vorgaben.AgainMax)
+	if st.SearchN >= defaults.MinLinksTab && st.SearchShare < 1 {
+		m.Hits, m.Again = clamp(st.SearchHit, defaults.HitsMin, defaults.HitsMax), clamp(st.SearchAgain, 0, defaults.AgainMax)
 		streak := (1 - m.Hits) * m.Again
-		m.Search = clamp(st.SearchShare*(1-streak)/(1-st.SearchShare), vorgaben.SearchMin, vorgaben.SearchMax)
+		m.Search = clamp(st.SearchShare*(1-streak)/(1-st.SearchShare), defaults.SearchMin, defaults.SearchMax)
 	}
 	// Maps (11.12.2026, your history): 26 % of sessions, median 21 views per trip.
-	if st.Sessions >= vorgaben.MinSessionsMaps {
-		m.MapsShare = clamp(st.MapSessions, 0, vorgaben.MapsShareMax)
+	if st.Sessions >= defaults.MinSessionsMaps {
+		m.MapsShare = clamp(st.MapSessions, 0, defaults.MapsShareMax)
 		if st.MapViews.P50 > 0 {
-			m.MapsViews = clamp(st.MapViews.P50, vorgaben.MapsViewsMin, vorgaben.MapsViewsMax)
+			m.MapsViews = clamp(st.MapViews.P50, defaults.MapsViewsMin, defaults.MapsViewsMax)
 		}
 	}
 	return m
@@ -632,7 +632,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		} else if watched {
 			z.Kind = "video"
 			// afterwards scroll briefly below the video (comments, recommendations)
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": vorgaben.ScrollVideoMin + s.rng.IntN(vorgaben.ScrollVideoSpan), "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": defaults.ScrollVideoMin + s.rng.IntN(defaults.ScrollVideoSpan), "minDelay": defaults.ScrollMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 60*time.Second)
 		} else {
 			// Scrolling is part of the reading time: short glances barely scroll, long ones up to seven
 			// times.
@@ -642,10 +642,10 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				z.Kind = "ansicht"
 			}
 			// If the time is almost up, the persona does not scroll at all (quick click onwards).
-			if rest := d - time.Since(t0) - time.Second; rest > vorgaben.ScrollFrom {
-				steps := min(max(int(rest.Seconds()/vorgaben.ScrollEverySec), 1), vorgaben.ScrollMaxMin+s.rng.IntN(vorgaben.ScrollMaxSpan))
+			if rest := d - time.Since(t0) - time.Second; rest > defaults.ScrollFrom {
+				steps := min(max(int(rest.Seconds()/defaults.ScrollEverySec), 1), defaults.ScrollMaxMin+s.rng.IntN(defaults.ScrollMaxSpan))
 				mark = time.Now()
-				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
+				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": defaults.ScrollMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 60*time.Second)
 				z.Scrolling = time.Since(mark)
 			}
 			// A good second still passes until the next click (pageClick, new tab).
@@ -683,7 +683,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		// search within the page (mostly the YouTube start page, otherwise occasionally).
 		if pu, err := url.Parse(page.URL); err == nil {
-			if y := s.rng.Float64(); (searchFirst(pu) && y < vorgaben.SiteSearchStart) || y < vorgaben.SiteSearchRate {
+			if y := s.rng.Float64(); (searchFirst(pu) && y < defaults.SiteSearchStart) || y < defaults.SiteSearchRate {
 				if s.siteSearch(ctx, page) {
 					continue
 				}
@@ -793,7 +793,7 @@ func (s *session) page() (pageInfo, error) {
 	// Play areas (F-N7) change their size while loading: once detected, the page counts as a game.
 	game := pi.Game
 	for i := 0; i < 2; i++ {
-		time.Sleep(time.Duration(vorgaben.GameCheckMs+s.rng.IntN(vorgaben.GameCheckSpanMs)) * time.Millisecond)
+		time.Sleep(time.Duration(defaults.GameCheckMs+s.rng.IntN(defaults.GameCheckSpanMs)) * time.Millisecond)
 		p2, err := s.readPage()
 		if err != nil {
 			break
@@ -916,7 +916,7 @@ func (s *session) load(target string, fresh bool) {
 // recover: pause briefly (like a human in front of an error page), then a new entry. The pause
 // keeps repeated errors from causing rapid follow-up visits.
 func (s *session) recover(ctx context.Context) error {
-	if err := sleep(ctx, time.Duration(vorgaben.HesitateMs+s.rng.IntN(vorgaben.HesitateSpanMs))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(defaults.HesitateMs+s.rng.IntN(defaults.HesitateSpanMs))*time.Millisecond, s.checkStop); err != nil {
 		return err
 	}
 	s.entry()
@@ -1018,24 +1018,24 @@ func (s *session) take(ctx context.Context, next string) bool {
 // stopped.
 func (s *session) settle(ctx context.Context, next string) bool {
 	d, ok := s.f.Wait(next, time.Now())
-	if !ok || d > vorgaben.MaxTakeWait {
+	if !ok || d > defaults.MaxTakeWait {
 		return false
 	}
-	return d <= 0 || sleep(ctx, d+time.Duration(vorgaben.ReactionMs+s.rng.IntN(vorgaben.ReactionSpanMs))*time.Millisecond, s.checkStop) == nil
+	return d <= 0 || sleep(ctx, d+time.Duration(defaults.ReactionMs+s.rng.IntN(defaults.ReactionSpanMs))*time.Millisecond, s.checkStop) == nil
 }
 
 // readingSince: from when the reading time of the current page runs. Your history measures
 // from the moment the page appears, i.e. including loading; until 12.12.2026 sias only counted
 // from the finished reading in and was thus several seconds too slow per page. At most
-// vorgaben.MaxLoadCredit is credited: a human also waits for a very slow page before reading.
+// defaults.MaxLoadCredit is credited: a human also waits for a very slow page before reading.
 func (s *session) readingSince(now time.Time) time.Time {
 	t := s.arrived
 	s.arrived = time.Time{}
 	if t.IsZero() || t.After(now) {
 		return now
 	}
-	if now.Sub(t) > vorgaben.MaxLoadCredit {
-		return now.Add(-vorgaben.MaxLoadCredit)
+	if now.Sub(t) > defaults.MaxLoadCredit {
+		return now.Add(-defaults.MaxLoadCredit)
 	}
 	return t
 }
@@ -1049,7 +1049,7 @@ func (s *session) clickTo(next string) bool {
 		s.load(next, false)
 		return true
 	}
-	s.arrived = time.Now().Add(vorgaben.ClickLag)
+	s.arrived = time.Now().Add(defaults.ClickLag)
 	cr, err := s.srv.Call("click", map[string]any{"tabId": s.tab, "href": next, "timeout": s.patience()}, 45*time.Second)
 	if err == nil && cr["navigated"] == true {
 		if cr["loaded"] == false {
@@ -1228,17 +1228,17 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 			scale = 1
 		}
 		sec := a.Median * math.Exp(a.Sigma*s.rng.NormFloat64())
-		return time.Duration(min(max(sec, vorgaben.ReadMin), vorgaben.ReadMax) * scale * float64(time.Second))
+		return time.Duration(min(max(sec, defaults.ReadMin), defaults.ReadMax) * scale * float64(time.Second))
 	}
 	f := s.dwellFactor(pg)
-	kind, k := calibrate.TypePage, vorgaben.ReadFactorPage
+	kind, k := calibrate.TypePage, defaults.ReadFactorPage
 	switch f {
-	case vorgaben.DwellSearch:
+	case defaults.DwellSearch:
 		kind, k = calibrate.TypeSearch, 1
-	case vorgaben.DwellHome:
+	case defaults.DwellHome:
 		kind, k = calibrate.TypeStart, 1
-	case vorgaben.DwellArticle:
-		k = vorgaben.ReadFactorArticle
+	case defaults.DwellArticle:
+		k = defaults.ReadFactorArticle
 	}
 	l := s.o.Mix.ReadTime[kind]
 	if l.Median <= 0 {
@@ -1249,7 +1249,7 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 		scale = 1
 	}
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, vorgaben.ReadMin), vorgaben.ReadMax) * scale * float64(time.Second))
+	return time.Duration(min(max(sec, defaults.ReadMin), defaults.ReadMax) * scale * float64(time.Second))
 }
 
 // view: page shows the same document as the page read last in this tab, i.e. only a new view
@@ -1278,23 +1278,23 @@ func (s *session) pause() time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := s.o.Mix.PauseSec * math.Exp(vorgaben.PauseSigma*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, calibrate.PauseFrom.Seconds()), vorgaben.PauseLenMax) * scale * float64(time.Second))
+	sec := s.o.Mix.PauseSec * math.Exp(defaults.PauseSigma*s.rng.NormFloat64())
+	return time.Duration(min(max(sec, calibrate.PauseFrom.Seconds()), defaults.PauseLenMax) * scale * float64(time.Second))
 }
 
-// dwellTime: log-normal distribution (vorgaben.Dwell*) – default without calibration. The dwell
+// dwellTime: log-normal distribution (defaults.Dwell*) – default without calibration. The dwell
 // time of the visits table is distorted by tabs, redirects and reloads and is not used.
 func dwellTime(rng *rand.Rand, scale float64) time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := math.Exp(math.Log(vorgaben.DwellMedian) + vorgaben.DwellSigma*rng.NormFloat64())
-	sec = math.Min(math.Max(sec, vorgaben.DwellMin), vorgaben.DwellMax) * scale
+	sec := math.Exp(math.Log(defaults.DwellMedian) + defaults.DwellSigma*rng.NormFloat64())
+	sec = math.Min(math.Max(sec, defaults.DwellMin), defaults.DwellMax) * scale
 	return time.Duration(sec * float64(time.Second))
 }
 
 // Page types (F-N2): results pages are skimmed, start and overview pages glanced over,
-// articles, threads and book pages read (factors: vorgaben.Dwell*).
+// articles, threads and book pages read (factors: defaults.Dwell*).
 
 // dwellFactor estimates the page type from address and title.
 func (s *session) dwellFactor(pg pageInfo) float64 {
@@ -1303,15 +1303,15 @@ func (s *session) dwellFactor(pg pageInfo) float64 {
 		return 1
 	}
 	if s.f != nil && s.f.IsSearchHost(u.Hostname()) {
-		return vorgaben.DwellSearch
+		return defaults.DwellSearch
 	}
 	path := strings.Trim(u.Path, "/")
 	if path == "" || path == "index.html" || path == "index.php" {
-		return vorgaben.DwellHome
+		return defaults.DwellHome
 	}
 	// deep paths with a meaningful title: article, thread, book page.
 	if strings.Count(path, "/") >= 1 && len([]rune(pg.Title)) >= 30 {
-		return vorgaben.DwellArticle
+		return defaults.DwellArticle
 	}
 	return 1
 }
@@ -1417,7 +1417,7 @@ func (s *session) pickQueryOnce() string {
 	}
 	// Multilingual follow-up searches (F-P9): if the search stays in the same area, it sometimes
 	// switches language – first Arabic, then the same topic in English – like multilingual people.
-	if i == prevArea && lang == prevLang && s.rng.Float64() < vorgaben.CrossLang {
+	if i == prevArea && lang == prevLang && s.rng.Float64() < defaults.CrossLang {
 		if l := s.otherLang(langs, lang); l != "" {
 			s.trace("    nachsuchen auf %s statt %s", l, lang)
 			lang = l
@@ -1427,13 +1427,13 @@ func (s *session) pickQueryOnce() string {
 	// With a term memory: sometimes a learned term, sometimes varied (F-D2, F-P4).
 	if d := s.queryStore(); d != nil {
 		now := time.Now()
-		if s.rng.Float64() < vorgaben.LearnedQueryShare {
+		if s.rng.Float64() < defaults.LearnedQueryShare {
 			if q := d.PickQuery(s.rng, b.Name, lang, now); q != "" {
-				return discover.Vary(s.rng, q, lang, vorgaben.VaryLearned, now)
+				return discover.Vary(s.rng, q, lang, defaults.VaryLearned, now)
 			}
 		}
 		if qs := b.Searches[lang]; len(qs) > 0 {
-			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, vorgaben.VaryFixed, now)
+			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, defaults.VaryFixed, now)
 		}
 		return ""
 	}
@@ -1450,7 +1450,7 @@ func (s *session) otherLang(langs []string, cur string) string {
 	var cands []string
 	var total float64
 	for _, l := range langs {
-		if w := s.p.Persona.Languages[l]; l != cur && w >= vorgaben.LangMin {
+		if w := s.p.Persona.Languages[l]; l != cur && w >= defaults.LangMin {
 			cands = append(cands, l)
 			total += w
 		}
@@ -1493,9 +1493,9 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 	}
 	var topics []topicWord
 	for i, b := range p.Areas {
-		w := vorgaben.TopicWeight
+		w := defaults.TopicWeight
 		if i == topic {
-			w = vorgaben.TopicWeightSession
+			w = defaults.TopicWeightSession
 		}
 		for _, t := range b.Topics {
 			if t != "" {
@@ -1526,8 +1526,8 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
-		if len(l.Text) > vorgaben.LinkTitleFrom {
-			w += vorgaben.LinkTitle // article/thread titles rather than icons
+		if len(l.Text) > defaults.LinkTitleFrom {
+			w += defaults.LinkTitle // article/thread titles rather than icons
 		}
 		for _, t := range topics {
 			if themeHit(lower, t.word) {
@@ -1536,7 +1536,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		w *= navWeight(l.Href, pg.URL) * placeWeight(l)
 		if !readable(l.Text, p.Persona.Languages) {
-			w *= vorgaben.LinkUnreadable // "Українська" for a German-English persona (07.12.2026)
+			w *= defaults.LinkUnreadable // "Українська" for a German-English persona (07.12.2026)
 		}
 		cs = append(cs, cand{l.Href, w})
 		total += w

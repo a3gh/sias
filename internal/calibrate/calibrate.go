@@ -17,7 +17,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // Visit is a single page visit, reduced to what the calibration needs.
@@ -55,7 +55,7 @@ const (
 
 // ViewFrom: shorter gaps between views are address changes by script, not a view anyone
 // reads.
-const ViewFrom = vorgaben.ViewFrom
+const ViewFrom = defaults.ViewFrom
 
 // Page type for the reading time.
 const (
@@ -139,7 +139,7 @@ const (
 )
 
 // SessionGap separates sessions.
-const SessionGap = vorgaben.SessionGap
+const SessionGap = defaults.SessionGap
 
 // Stats are the stored distributions.
 type Stats struct {
@@ -706,7 +706,7 @@ func copyFile(src, dst string) error {
 }
 
 // PauseFrom: from this gap on, the time before a new page counts as a pause.
-const PauseFrom = vorgaben.PauseFrom
+const PauseFrom = defaults.PauseFrom
 
 // pauses measures the gaps before new pages; new views and reloads end a pause but do not
 // count as a new page (Maps and pages that reload themselves).

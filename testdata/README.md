@@ -15,5 +15,5 @@ Persona ändert, und sie laufen auch dort, wo andere Personas liegen.
 Ändere diese Dateien nur, wenn ein Test es verlangt, und passe die Tests mit an.
 
 Weiter auf `../personas/` bleiben die Tests, die gerade die ausgelieferten Personas prüfen:
-Gültigkeit (`TestRepoPersonasValid`), Safety-Korpus für alle Personas (`TestKorpusAllePersonas`)
+Gültigkeit (`TestRepoPersonasValid`), Safety-Korpus für alle Personas (`TestCorpusAllPersonas`)
 und Sperre der Erwachsenenseiten für alle Personas (`TestAdultHostsBlocked`).

@@ -6,15 +6,15 @@ import (
 	"strconv"
 	"time"
 
+	"sias/internal/defaults"
 	"sias/internal/persona"
-	"sias/internal/vorgaben"
 )
 
 // Slow drift (spec F-P3, F-D4): a persona's interests and favourite pages shift over weeks,
 // not from session to session. Every area and every start page gets a factor from smooth
 // noise over time, derived from persona, name and calendar week – without stored state, the
 // same on every computer. The digression stays fixed.
-// Strength: vorgaben.AreaDriftAmp, vorgaben.SeedDriftAmp.
+// Strength: defaults.AreaDriftAmp, defaults.SeedDriftAmp.
 
 // smoothNoise: value in about [-1, 1], changes smoothly; one week and four weeks as periods.
 func smoothNoise(key string, t time.Time) float64 {
@@ -50,7 +50,7 @@ func areaWeights(p *persona.Persona, t time.Time) []float64 {
 	for i, b := range p.Areas {
 		w[i] = b.Weight
 		if b.Kind != "abschweifung" {
-			w[i] *= math.Exp(vorgaben.AreaDriftAmp * smoothNoise(p.Persona.ID+"|"+b.Name, t))
+			w[i] *= math.Exp(defaults.AreaDriftAmp * smoothNoise(p.Persona.ID+"|"+b.Name, t))
 		}
 	}
 	return w
@@ -58,5 +58,5 @@ func areaWeights(p *persona.Persona, t time.Time) []float64 {
 
 // seedWeight: relative weight of a start page at time t.
 func seedWeight(p *persona.Persona, area, seed string, t time.Time) float64 {
-	return math.Exp(vorgaben.SeedDriftAmp * smoothNoise(p.Persona.ID+"|"+area+"|"+seed, t))
+	return math.Exp(defaults.SeedDriftAmp * smoothNoise(p.Persona.ID+"|"+area+"|"+seed, t))
 }

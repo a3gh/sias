@@ -1,4 +1,4 @@
-package messung
+package metrics
 
 import (
 	"sort"

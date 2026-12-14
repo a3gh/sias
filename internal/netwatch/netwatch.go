@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"sias/internal/vorgaben"
+	"sias/internal/defaults"
 )
 
 // DefaultRoute returns interface and gateway of the default route from /proc/net/route.
@@ -160,7 +160,7 @@ func StartWatch(ctx context.Context, gw string, rng *rand.Rand) *Watch {
 	go func() {
 		high := 0
 		for {
-			d := time.Duration(vorgaben.NetCheckMs+rng.IntN(vorgaben.NetCheckSpanMs)) * time.Millisecond
+			d := time.Duration(defaults.NetCheckMs+rng.IntN(defaults.NetCheckSpanMs)) * time.Millisecond
 			select {
 			case <-ctx.Done():
 				return

@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"sias/internal/bridge"
+	"sias/internal/defaults"
 	"sias/internal/persona"
 	"sias/internal/safety"
-	"sias/internal/vorgaben"
 )
 
 // Topic clusters per session (spec 6): a session has a main area, drawn by the persona's
@@ -17,7 +17,7 @@ import (
 // digression only temporarily, otherwise the session's topic changes with some probability.
 // Main area, digressions and switches all follow the weights, so that over many sessions the
 // shares match the persona's weights.
-// Shares: vorgaben.TopicStay, vorgaben.TopicSwitch.
+// Shares: defaults.TopicStay, defaults.TopicSwitch.
 
 func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Server) *session {
 	s := &session{o: o, p: p, srv: srv, f: f, rng: o.Rand, badMach: map[string]bool{}, qArea: -1, qFixed: -1}
@@ -39,11 +39,11 @@ func (s *session) area(search bool) int {
 		}
 		return len(b.Pages) > 0
 	}
-	if s.topic >= 0 && ok(s.p.Areas[s.topic]) && s.rng.Float64() < vorgaben.TopicStay {
+	if s.topic >= 0 && ok(s.p.Areas[s.topic]) && s.rng.Float64() < defaults.TopicStay {
 		return s.topic
 	}
 	i := s.weighted(ok)
-	if i >= 0 && i != s.topic && s.p.Areas[i].Kind != "abschweifung" && s.rng.Float64() < vorgaben.TopicSwitch {
+	if i >= 0 && i != s.topic && s.p.Areas[i].Kind != "abschweifung" && s.rng.Float64() < defaults.TopicSwitch {
 		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Areas[i].Name)
 		s.topic = i
 	}
@@ -137,7 +137,7 @@ func (s *session) areaName(i int) string {
 }
 
 // wantPage decides after reading whether to page on to the next page, and returns its address
-// or "". A run starts with vorgaben.PageStart (results pages: vorgaben.PageStartSearch, then
+// or "". A run starts with defaults.PageStart (results pages: defaults.PageStartSearch, then
 // only one page) and lasts runLength pages.
 func (s *session) wantPage(pg pageInfo) string {
 	next := nextPage(pg)
@@ -160,12 +160,12 @@ func (s *session) wantPage(pg pageInfo) string {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
 	if onSearch {
-		if s.rng.Float64() < vorgaben.PageStartSearch {
+		if s.rng.Float64() < defaults.PageStartSearch {
 			return next
 		}
 		return ""
 	}
-	if s.rng.Float64() < vorgaben.PageStart {
+	if s.rng.Float64() < defaults.PageStart {
 		s.paging = runLength(s.rng, s.pageMean()) - 1
 		s.pageRun = true
 		return next
@@ -177,7 +177,7 @@ func (s *session) pageMean() float64 {
 	if m := s.p.Discovery.Paging; m >= 1 {
 		return m
 	}
-	return vorgaben.PageMean
+	return defaults.PageMean
 }
 
 // turnPage turns the page (click on the visible link). Paging does not count against

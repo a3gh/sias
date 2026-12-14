@@ -26,17 +26,17 @@ import (
 	"sias/internal/bridge"
 	"sias/internal/budget"
 	"sias/internal/calibrate"
+	"sias/internal/defaults"
 	"sias/internal/discover"
 	"sias/internal/drive"
 	"sias/internal/guard"
-	"sias/internal/messung"
+	"sias/internal/metrics"
 	"sias/internal/netwatch"
 	"sias/internal/persona"
 	"sias/internal/safety"
 	"sias/internal/schedule"
 	"sias/internal/state"
 	"sias/internal/uptime"
-	"sias/internal/vorgaben"
 	"sias/internal/wm"
 )
 
@@ -100,7 +100,7 @@ func ReadStatus() (Status, bool) {
 }
 
 // RecalibrateAfter: age of the calibration from which the daemon recalibrates.
-const RecalibrateAfter = vorgaben.RecalibrateAfter
+const RecalibrateAfter = defaults.RecalibrateAfter
 
 // RealProfileDir: folder of your real Brave profile (configured with sias profiles echt,
 // otherwise "Default").
@@ -218,7 +218,7 @@ func AvoidNow(dir string) map[string]time.Time {
 }
 
 // CaptchaPause: how long sias rests after a search engine demanded a captcha.
-const CaptchaPause = vorgaben.CaptchaPause
+const CaptchaPause = defaults.CaptchaPause
 
 // pauseFor pauses sias for d (extends a shorter pause, never shortens a longer one).
 func pauseFor(d time.Duration) error {
@@ -334,7 +334,7 @@ func Run(ctx context.Context, c Config) error {
 
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
 	// Samples for acceptance 10.5 (data volume, memory) – local only, no network traffic.
-	go messung.Collect(ctx, sd, func() bool { v, _ := currentPhase.Load().(string); return v == "Sitzung" })
+	go metrics.Collect(ctx, sd, func() bool { v, _ := currentPhase.Load().(string); return v == "Sitzung" })
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	logf("gestartet (Modus %s)", st.ModeAt(time.Now()))
@@ -516,7 +516,7 @@ func Run(ctx context.Context, c Config) error {
 				}
 			},
 			OnTiming: func(z drive.Timing) {
-				if err := messung.PageTime(sd, time.Now(), z); err != nil {
+				if err := metrics.PageTime(sd, time.Now(), z); err != nil {
 					logf("Seitenzeit speichern: %v", err)
 				}
 			},
@@ -560,9 +560,9 @@ func Run(ctx context.Context, c Config) error {
 		default:
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)
-			if fails >= vorgaben.FailStreak {
+			if fails >= defaults.FailStreak {
 				// Errors lead to a pause, never to endless loops (7.4).
-				back := time.Duration(vorgaben.ErrorPauseMin+rng.IntN(vorgaben.ErrorPauseSpan)) * time.Minute
+				back := time.Duration(defaults.ErrorPauseMin+rng.IntN(defaults.ErrorPauseSpan)) * time.Minute
 				logf("%d Fehlschläge in Folge — Pause %s", fails, back.Round(time.Minute))
 				if err := waitUntil(ctx, time.Now().Add(back)); err != nil {
 					return nil

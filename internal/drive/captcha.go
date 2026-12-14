@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/defaults"
 	"sias/internal/safety"
-	"sias/internal/vorgaben"
 )
 
 // Captchas (spec 7.4, acceptance 10.7). sias never solves a captcha. On an ordinary page the
@@ -97,7 +97,7 @@ func (s *session) waitChallenge(ctx context.Context) (pageInfo, bool) {
 		return pageInfo{}, false
 	}
 	for i := 0; i < 3; i++ {
-		if err := sleep(ctx, time.Duration(vorgaben.CaptchaWaitMs+s.rng.IntN(vorgaben.CaptchaWaitSpanMs))*time.Millisecond, s.checkStop); err != nil {
+		if err := sleep(ctx, time.Duration(defaults.CaptchaWaitMs+s.rng.IntN(defaults.CaptchaWaitSpanMs))*time.Millisecond, s.checkStop); err != nil {
 			return pageInfo{}, false
 		}
 		p, err := s.readPage()
