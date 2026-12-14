@@ -15,9 +15,9 @@ import (
 // of its own in the history. The noise had nothing comparable.
 
 // wantMaps: make a Maps trip now? At most one per session (usually one for you), with
-// probability Mix.Karte, at a random point in time. MapsTest: right away and more often.
+// probability Mix.MapsShare, at a random point in time. MapsTest: right away and more often.
 func (s *session) wantMaps() bool {
-	if len(s.p.Persona.Orte) == 0 {
+	if len(s.p.Persona.Places) == 0 {
 		return false
 	}
 	if s.o.MapsTest {
@@ -25,18 +25,18 @@ func (s *session) wantMaps() bool {
 	}
 	if s.mapsPlan == 0 {
 		s.mapsPlan = -1
-		if s.rng.Float64() < s.o.Mix.Karte {
+		if s.rng.Float64() < s.o.Mix.MapsShare {
 			s.mapsPlan = 1
 		}
 	}
-	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < vorgaben.MapsAusflug
+	return s.mapsPlan == 1 && s.maps == 0 && s.rng.Float64() < vorgaben.MapsTrip
 }
 
 // mapsMoves: number of map moves. Maps writes about 1.2 views per move into the history (tests
 // 11.12.2026: 37 views from 31 moves); spread log-normal as for you (median 18, 10 % at 2,
 // 90 % at 79), capped at the top.
 func (s *session) mapsMoves() int {
-	med := max(s.o.Mix.KarteAnsichten, vorgaben.KarteAnsichtenMin) / 1.2 // views per move (Maps)
+	med := max(s.o.Mix.MapsViews, vorgaben.MapsViewsMin) / 1.2 // views per move (Maps)
 	n := int(math.Round(med * math.Exp(vorgaben.MapsSigma*s.rng.NormFloat64())))
 	return min(max(n, vorgaben.MapsMovesMin), vorgaben.MapsMovesMax)
 }
@@ -46,17 +46,17 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 	if s.srv == nil {
 		return false
 	}
-	orte := s.p.Persona.Orte
-	if len(orte) == 0 {
+	places := s.p.Persona.Places
+	if len(places) == 0 {
 		return false
 	}
-	q := orte[s.rng.IntN(len(orte))]
+	q := places[s.rng.IntN(len(places))]
 	target := "https://www.google.com/maps/search/" + url.PathEscape(q) + "/"
 	s.trace("    Karte: %s", q)
 	if !s.navigateNew(target) {
 		return false
 	}
-	if err := sleep(ctx, time.Duration(vorgaben.MapsLadenMs+s.rng.IntN(vorgaben.MapsLadenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(vorgaben.MapsLoadMs+s.rng.IntN(vorgaben.MapsLoadSpanMs))*time.Millisecond, s.checkStop); err != nil {
 		return true // stopped: visit nothing more, the main loop ends
 	}
 	if pg, err := s.page(); err == nil {
@@ -92,9 +92,9 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
 		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view for you), sometimes the
 		// persona takes a closer look.
-		look := vorgaben.MapsBlickMs + s.rng.IntN(vorgaben.MapsBlickSpanneMs)
-		if s.rng.Float64() < vorgaben.MapsGenau {
-			look = vorgaben.MapsGenauMs + s.rng.IntN(vorgaben.MapsGenauSpanneMs)
+		look := vorgaben.MapsGlanceMs + s.rng.IntN(vorgaben.MapsGlanceSpanMs)
+		if s.rng.Float64() < vorgaben.MapsClose {
+			look = vorgaben.MapsCloseMs + s.rng.IntN(vorgaben.MapsCloseSpanMs)
 		}
 		if err := sleep(ctx, time.Duration(look)*time.Millisecond, s.checkStop); err != nil {
 			return true

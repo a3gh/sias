@@ -17,23 +17,23 @@ import (
 	"sias/internal/state"
 )
 
-// seitenzeitEintrag: one line of seitenzeit/*.jsonl.
-type seitenzeitEintrag struct {
-	T    time.Time  `json:"t"`
-	Zeit drive.Zeit `json:"zeit"`
+// pageTimeEntry: one line of seitenzeit/*.jsonl.
+type pageTimeEntry struct {
+	T      time.Time    `json:"t"`
+	Timing drive.Timing `json:"zeit"`
 }
 
-// cmdSeitenzeit shows per real session where the time on the pages went: planned versus
+// cmdPageTime shows per real session where the time on the pages went: planned versus
 // actual reading time, loading, reading in, banner, video. Numbers only.
-func cmdSeitenzeit(args []string) error {
+func cmdPageTime(args []string) error {
 	fs := flag.NewFlagSet("seitenzeit", flag.ExitOnError)
-	tage := fs.Int("tage", 7, "Zeitraum in Tagen")
+	days := fs.Int("tage", 7, "Zeitraum in Tagen")
 	_ = fs.Parse(args)
 	sd, err := state.Dir()
 	if err != nil {
 		return err
 	}
-	es, err := leseSeitenzeit(messung.SeitenzeitDir(sd), time.Now().AddDate(0, 0, -*tage))
+	es, err := readPageTimes(messung.PageTimeDir(sd), time.Now().AddDate(0, 0, -*days))
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func cmdSeitenzeit(args []string) error {
 		fmt.Println("Noch keine Zeiten – sie entstehen in echten Sitzungen ab Build 38.")
 		return nil
 	}
-	var ss [][]seitenzeitEintrag
+	var ss [][]pageTimeEntry
 	a := 0
 	for i := 1; i <= len(es); i++ {
 		if i == len(es) || es[i].T.Sub(es[i-1].T) > calibrate.SessionGap {
@@ -51,10 +51,10 @@ func cmdSeitenzeit(args []string) error {
 	}
 	fmt.Printf("%-13s%7s%7s%8s%8s%9s%7s%9s%8s%7s%6s%8s%8s%10s\n", "Beginn", "Seiten", "Plan", "gelesen", "Über", "Über>5s", "Laden", "Einlesen", "Banner", "Video", "Weg", "Spiele", "Pausen", "Ansichten")
 	for _, s := range ss {
-		seitenzeitZeile(s[0].T.Format("02.01. 15:04"), s)
+		pageTimeLine(s[0].T.Format("02.01. 15:04"), s)
 	}
 	if len(ss) > 1 {
-		seitenzeitZeile("zusammen", es)
+		pageTimeLine("zusammen", es)
 	}
 	fmt.Println(`
 Plan, gelesen  Median der geplanten und der tatsächlichen Lesezeit (nur gelesene Seiten, in s)
@@ -65,16 +65,16 @@ Laden ...      Median in s; Laden: vom Aufruf bis „fertig“ (oder Ladegrenze)
 Ansichten      Seiten, die nur eine neue Ansicht derselben Seite waren (Web-App, ohne neues Laden):
                kurze eigene Zeit statt voller Lesezeit; sie zählen bei Plan und gelesen mit`)
 	for _, e := range es {
-		if e.Zeit.Abbruch != "" {
-			fmt.Printf("Abgebrochen %s auf einer Seite (%s, nach %.0f s): %s\n", e.T.Format("02.01. 15:04"), e.Zeit.Art, e.Zeit.Gesamt.Seconds(), e.Zeit.Abbruch)
+		if e.Timing.Abort != "" {
+			fmt.Printf("Abgebrochen %s auf einer Seite (%s, nach %.0f s): %s\n", e.T.Format("02.01. 15:04"), e.Timing.Kind, e.Timing.Total.Seconds(), e.Timing.Abort)
 		}
 	}
 	return nil
 }
 
-func leseSeitenzeit(dir string, seit time.Time) ([]seitenzeitEintrag, error) {
+func readPageTimes(dir string, since time.Time) ([]pageTimeEntry, error) {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	var out []seitenzeitEintrag
+	var out []pageTimeEntry
 	for _, f := range files {
 		fh, err := os.Open(f)
 		if err != nil {
@@ -82,8 +82,8 @@ func leseSeitenzeit(dir string, seit time.Time) ([]seitenzeitEintrag, error) {
 		}
 		sc := bufio.NewScanner(fh)
 		for sc.Scan() {
-			var e seitenzeitEintrag
-			if json.Unmarshal(sc.Bytes(), &e) == nil && !e.T.Before(seit) {
+			var e pageTimeEntry
+			if json.Unmarshal(sc.Bytes(), &e) == nil && !e.T.Before(since) {
 				out = append(out, e)
 			}
 		}
@@ -93,44 +93,44 @@ func leseSeitenzeit(dir string, seit time.Time) ([]seitenzeitEintrag, error) {
 	return out, nil
 }
 
-func seitenzeitZeile(name string, es []seitenzeitEintrag) {
-	var plan, gel, ueber, laden, ein, ban, vid, weg []float64
-	spiele, pausen, lang, ansichten := 0, 0, 0, 0
+func pageTimeLine(name string, es []pageTimeEntry) {
+	var plan, total, over, loading, readIn, ban, vid, weg []float64
+	games, pauses, lang, views := 0, 0, 0, 0
 	for _, e := range es {
-		z := e.Zeit
-		if z.Laden >= 0 {
-			laden = append(laden, z.Laden.Seconds())
+		z := e.Timing
+		if z.Loading >= 0 {
+			loading = append(loading, z.Loading.Seconds())
 		}
-		ein, ban, vid = append(ein, z.Einlesen.Seconds()), append(ban, z.Banner.Seconds()), append(vid, z.Video.Seconds())
-		if z.Weg > 0 {
-			weg = append(weg, z.Weg.Seconds())
+		readIn, ban, vid = append(readIn, z.ReadIn.Seconds()), append(ban, z.Banner.Seconds()), append(vid, z.Video.Seconds())
+		if z.Gap > 0 {
+			weg = append(weg, z.Gap.Seconds())
 		}
-		switch z.Art {
+		switch z.Kind {
 		case "spiel":
-			spiele++
+			games++
 		case "lesen", "ansicht":
-			if z.Art == "ansicht" {
-				ansichten++
+			if z.Kind == "ansicht" {
+				views++
 			}
 			if z.Pause > 0 {
-				pausen++
+				pauses++
 			}
-			if z.Abbruch != "" {
+			if z.Abort != "" {
 				continue
 			}
-			plan, gel = append(plan, z.Plan.Seconds()), append(gel, z.Gesamt.Seconds())
-			u := (z.Gesamt - max(z.Plan, z.Pause)).Seconds()
-			ueber = append(ueber, u)
+			plan, total = append(plan, z.Plan.Seconds()), append(total, z.Total.Seconds())
+			u := (z.Total - max(z.Plan, z.Pause)).Seconds()
+			over = append(over, u)
 			if u > 5 {
 				lang++
 			}
 		}
 	}
-	anteil := "–"
-	if len(ueber) > 0 {
-		anteil = fmt.Sprintf("%.0f %%", 100*float64(lang)/float64(len(ueber)))
+	share := "–"
+	if len(over) > 0 {
+		share = fmt.Sprintf("%.0f %%", 100*float64(lang)/float64(len(over)))
 	}
-	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, len(es), med(plan), med(gel), med(ueber), anteil, med(laden), med(ein), med(ban), med(vid), med(weg), spiele, pausen, ansichten)
+	fmt.Printf("%-13s%7d%7s%8s%8s%9s%7s%9s%8s%7s%6s%8d%8d%10d\n", name, len(es), med(plan), med(total), med(over), share, med(loading), med(readIn), med(ban), med(vid), med(weg), games, pauses, views)
 }
 
 // med: median with one decimal, "–" without values.

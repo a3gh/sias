@@ -31,43 +31,43 @@ type Options struct {
 }
 
 // Default corresponds to a practised touch typist with occasional errors.
-var Default = Options{MedianMs: vorgaben.TippMedianMs, TypoRate: vorgaben.TippFehler, ThinkRate: vorgaben.TippDenkpause}
+var Default = Options{MedianMs: vorgaben.TypeMedianMs, TypoRate: vorgaben.TypeError, ThinkRate: vorgaben.TypeThinkPause}
 
 // Plan generates the key sequence for text. After playback the result is exactly text.
 func Plan(rng *rand.Rand, text string, o Options) []Key {
 	var out []Key
 	gap := func(scale float64) int {
-		ms := math.Exp(math.Log(o.MedianMs)+vorgaben.TippSigma*rng.NormFloat64()) * scale
-		return int(math.Max(vorgaben.TippMinMs, math.Min(ms, vorgaben.TippMaxMs)))
+		ms := math.Exp(math.Log(o.MedianMs)+vorgaben.TypeSigma*rng.NormFloat64()) * scale
+		return int(math.Max(vorgaben.TypeMinMs, math.Min(ms, vorgaben.TypeMaxMs)))
 	}
 	runes := []rune(text)
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
 		d := gap(1)
 		if i == 0 {
-			d = gap(vorgaben.TippErsteTaste)
+			d = gap(vorgaben.TypeFirstKey)
 		} else if runes[i-1] == ' ' {
-			d = gap(vorgaben.TippWortanfang)
+			d = gap(vorgaben.TypeWordStart)
 			if rng.Float64() < o.ThinkRate {
-				d += vorgaben.TippDenkMs + rng.IntN(vorgaben.TippDenkSpanneMs)
+				d += vorgaben.TypeThinkMs + rng.IntN(vorgaben.TypeThinkSpanMs)
 			}
 		}
 		if n, ok := neighbor(rng, r); ok && rng.Float64() < o.TypoRate {
 			// Wrong character, then 0–2 further correct characters until the error is noticed.
 			out = append(out, Key{string(n), d})
-			extra := rng.IntN(vorgaben.TippWeiterMax + 1)
+			extra := rng.IntN(vorgaben.TypeOnMax + 1)
 			if i+extra >= len(runes) {
 				extra = len(runes) - 1 - i
 			}
 			for j := 1; j <= extra; j++ {
 				out = append(out, Key{string(runes[i+j]), gap(1)})
 			}
-			pause := vorgaben.TippBemerkenMs + rng.IntN(vorgaben.TippBemerkenSpanneMs) // noticing
+			pause := vorgaben.TypeNoticeMs + rng.IntN(vorgaben.TypeNoticeSpanMs) // noticing
 			for j := 0; j <= extra; j++ {
 				out = append(out, Key{Backspace, pause})
-				pause = gap(vorgaben.TippLoeschen)
+				pause = gap(vorgaben.TypeDelete)
 			}
-			d = gap(vorgaben.TippNachFehler)
+			d = gap(vorgaben.TypeAfterError)
 		}
 		out = append(out, Key{string(r), d})
 	}

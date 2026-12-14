@@ -35,30 +35,30 @@ type Model struct {
 	MaxRate   float64
 	MaxPerDay int
 	dur       []point // support points of the duration distribution (quantile → minutes)
-	// JeBetriebsstunde: the rate applies per hour the computer runs (from the boot list and your
-	// sessions); Aktiv: share of that time in which you browse. Otherwise rate from the weekly
+	// PerUptimeHour: the rate applies per hour the computer runs (from the boot list and your
+	// sessions); Active: share of that time in which you browse. Otherwise rate from the weekly
 	// profile.
-	JeBetriebsstunde bool
-	Aktiv            float64
+	PerUptimeHour bool
+	Active        float64
 	// Boost: largest factor ModeFactor returns (for the thinning in NextWake/Accept).
 	Boost float64
 }
 
-// MinLaufzeit: below this many hours of uptime sias plans by the weekly profile.
-const MinLaufzeit = vorgaben.MinLaufzeit
+// MinUptime: below this many hours of uptime sias plans by the weekly profile.
+const MinUptime = vorgaben.MinUptime
 
-// glaett: see vorgaben.Glaett.
-const glaett = vorgaben.Glaett
+// smooth: see vorgaben.Smooth.
+const smooth = vorgaben.Smooth
 
 type point struct{ p, v float64 }
 
 // FromStats builds the model from the calibration.
 func FromStats(st calibrate.Stats) (Model, error) {
 	var m Model
-	if st.Besuche == 0 || st.Sitzungen == 0 {
+	if st.Visits == 0 || st.Sessions == 0 {
 		return m, errors.New("Kalibrierung leer — erst 'sias calibrate'")
 	}
-	perWeek := st.SitzungenProTag.Mittel * 7
+	perWeek := st.SessionsPerDay.Mean * 7
 	if perWeek <= 0 {
 		return m, errors.New("Kalibrierung ohne Sitzungen pro Tag")
 	}
@@ -68,7 +68,7 @@ func FromStats(st calibrate.Stats) (Model, error) {
 	var w [7][24]float64
 	at := func(d, h int) float64 {
 		i := ((d*24+h)%(7*24) + 7*24) % (7 * 24)
-		return st.Wochenprofil[i/24][i%24]
+		return st.WeekProfile[i/24][i%24]
 	}
 	var sum float64
 	for d := 0; d < 7; d++ {
@@ -86,32 +86,32 @@ func FromStats(st calibrate.Stats) (Model, error) {
 			m.MaxRate = math.Max(m.MaxRate, m.Rate[d][h])
 		}
 	}
-	m.MaxPerDay = int(math.Ceil(st.SitzungenProTag.P90)) + 1
+	m.MaxPerDay = int(math.Ceil(st.SessionsPerDay.P90)) + 1
 	m.Boost = Boost
-	m.jeBetriebsstunde(st)
+	m.perUptimeHour(st)
 
-	q := st.SitzungsdauerMin
+	q := st.SessionDurationMin
 	m.dur = []point{{0.10, q.P10}, {0.25, q.P25}, {0.50, q.P50}, {0.75, q.P75}, {0.90, q.P90}}
 	return m, nil
 }
 
-// jeBetriebsstunde: start rate per hour of uptime (13.12.2026). The weekly profile spreads your
+// perUptimeHour: start rate per hour of uptime (13.12.2026). The weekly profile spreads your
 // sessions over all hours in which you ever browsed within 90 days; but your computer only runs
 // for part of them. That way sias came to at most 0.45 sessions per operating hour, you to
 // 0.73. Per hour: (starts + glaett × total rate) / (uptime + glaett), smoothed over
 // neighbouring hours.
-func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
-	var lauf, starts float64
+func (m *Model) perUptimeHour(st calibrate.Stats) {
+	var run, starts float64
 	for d := 0; d < 7; d++ {
 		for h := 0; h < 24; h++ {
-			lauf += st.Laufzeit[d][h]
+			run += st.Uptime[d][h]
 			starts += st.Starts[d][h]
 		}
 	}
-	if lauf < MinLaufzeit || starts == 0 {
+	if run < MinUptime || starts == 0 {
 		return
 	}
-	gesamt := starts / lauf
+	total := starts / run
 	at := func(a *[7][24]float64, d, h int) float64 {
 		i := ((d*24+h)%(7*24) + 7*24) % (7 * 24)
 		return a[i/24][i%24]
@@ -120,14 +120,14 @@ func (m *Model) jeBetriebsstunde(st calibrate.Stats) {
 	for d := 0; d < 7; d++ {
 		for h := 0; h < 24; h++ {
 			s := 0.25*at(&st.Starts, d, h-1) + 0.5*at(&st.Starts, d, h) + 0.25*at(&st.Starts, d, h+1)
-			l := 0.25*at(&st.Laufzeit, d, h-1) + 0.5*at(&st.Laufzeit, d, h) + 0.25*at(&st.Laufzeit, d, h+1)
-			m.Rate[d][h] = (s + glaett*gesamt) / (l + glaett)
+			l := 0.25*at(&st.Uptime, d, h-1) + 0.5*at(&st.Uptime, d, h) + 0.25*at(&st.Uptime, d, h+1)
+			m.Rate[d][h] = (s + smooth*total) / (l + smooth)
 			m.MaxRate = math.Max(m.MaxRate, m.Rate[d][h])
 		}
 	}
-	m.JeBetriebsstunde = true
-	m.Aktiv = clamp(st.InSitzungStd/lauf, vorgaben.AktivMin, vorgaben.AktivMax)
-	m.Boost = math.Max(Boost, 1/m.Aktiv)
+	m.PerUptimeHour = true
+	m.Active = clamp(st.InSessionHours/run, vorgaben.ActiveMin, vorgaben.ActiveMax)
+	m.Boost = math.Max(Boost, 1/m.Active)
 }
 
 func clamp(x, lo, hi float64) float64 { return math.Min(math.Max(x, lo), hi) }
@@ -148,9 +148,9 @@ func (m Model) NextWake(rng *rand.Rand, now time.Time, boost float64) time.Time 
 	}
 	h := rng.ExpFloat64() / lam
 	d := time.Duration(h * float64(time.Hour))
-	d += time.Duration(rng.Int64N(int64(vorgaben.WeckRauschen)))
-	if d < vorgaben.WeckMin {
-		d = vorgaben.WeckMin + time.Duration(rng.Int64N(int64(vorgaben.WeckSpanne)))
+	d += time.Duration(rng.Int64N(int64(vorgaben.WakeNoise)))
+	if d < vorgaben.WakeMin {
+		d = vorgaben.WakeMin + time.Duration(rng.Int64N(int64(vorgaben.WakeSpan)))
 	}
 	return now.Add(d)
 }
@@ -189,7 +189,7 @@ func (m Model) Duration(rng *rand.Rand) time.Duration {
 		}
 	}
 	d := time.Duration(min * float64(time.Minute))
-	d += time.Duration(rng.Int64N(int64(vorgaben.DauerRauschen)))
+	d += time.Duration(rng.Int64N(int64(vorgaben.DurationNoise)))
 	return max(MinSession, min2(d, MaxSession))
 }
 
@@ -202,9 +202,9 @@ func min2(a, b time.Duration) time.Duration {
 
 // Modes (F-S1).
 const (
-	Parallel = "parallel" // only while you are active
-	Autonom  = "autonom"  // by daily profile, independent of you
-	Gemischt = "gemischt" // by daily profile, somewhat more often while you are active (overlap)
+	Parallel   = "parallel" // only while you are active
+	Autonomous = "autonom"  // by daily profile, independent of you
+	Mixed      = "gemischt" // by daily profile, somewhat more often while you are active (overlap)
 )
 
 // Boost: factor during activity without uptime data (weekly profile); with uptime see
@@ -218,13 +218,13 @@ func (m Model) ModeFactor(mode string, userActive bool) float64 {
 		if !userActive {
 			return 0
 		}
-		// Only while you are active: with the rate per operating hour, 1/Aktiv compensates for sias
+		// Only while you are active: with the rate per operating hour, 1/Active compensates for sias
 		// not starting in the rest of the uptime.
-		if m.JeBetriebsstunde {
-			return 1 / m.Aktiv
+		if m.PerUptimeHour {
+			return 1 / m.Active
 		}
 		return Boost // the sessions of a day fall only into active times
-	case Autonom:
+	case Autonomous:
 		return 1
 	default: // gemischt
 		if userActive {
@@ -253,7 +253,7 @@ func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active 
 			continue
 		}
 		d := m.Duration(rng)
-		out = append(out, Session{Start: t, Dauer: d})
+		out = append(out, Session{Start: t, Duration: d})
 		perDay[day]++
 		t = t.Add(d)
 	}
@@ -261,6 +261,6 @@ func (m Model) Simulate(rng *rand.Rand, from, to time.Time, mode string, active 
 
 // Session is a planned session.
 type Session struct {
-	Start time.Time
-	Dauer time.Duration
+	Start    time.Time
+	Duration time.Duration
 }

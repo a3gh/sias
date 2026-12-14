@@ -47,16 +47,16 @@ func TestRepoPersonasValid(t *testing.T) {
 	}
 }
 
-func TestThemenfilterAhmad(t *testing.T) {
+func TestTopicFilterAhmad(t *testing.T) {
 	p, err := Load(filepath.Join("..", "..", "testdata", "personas", "ohne-themenfilter.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.ThemenfilterAktiv() {
+	if p.TopicFilterActive() {
 		t.Fatal("Themenfilter muss aus sein (F-X1d)")
 	}
 	q, _ := Load(filepath.Join("..", "..", "testdata", "personas", "test.toml"))
-	if !q.ThemenfilterAktiv() {
+	if !q.TopicFilterActive() {
 		t.Fatal("Standard muss Themenfilter an sein")
 	}
 }

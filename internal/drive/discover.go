@@ -33,7 +33,7 @@ func (s *session) notePage(pg pageInfo) {
 		}
 	}
 	s.noteQueries(pg, now)
-	bereich := s.areaName(s.topic)
+	area := s.areaName(s.topic)
 	seen := map[string]bool{}
 	for _, l := range pg.Links {
 		if len(seen) >= vorgaben.MaxCandidatesPerPage {
@@ -44,11 +44,11 @@ func (s *session) notePage(pg pageInfo) {
 			continue
 		}
 		seen[h] = true
-		einstieg := h
+		entryAs := h
 		if u, err := url.Parse(l.Href); err == nil {
-			einstieg = strings.ToLower(u.Hostname())
+			entryAs = strings.ToLower(u.Hostname())
 		}
-		d.Note(h, einstieg, bereich, s.relevance(l), now)
+		d.Note(h, entryAs, area, s.relevance(l), now)
 	}
 }
 
@@ -57,12 +57,12 @@ func (s *session) notePage(pg pageInfo) {
 func (s *session) relevance(l link) float64 {
 	lower := strings.ToLower(l.Href + " " + l.Text)
 	var r float64
-	for i, b := range s.p.Bereiche {
-		w := vorgaben.RelevanzAndere
+	for i, b := range s.p.Areas {
+		w := vorgaben.RelevanceOther
 		if i == s.topic {
 			w = 1
 		}
-		for _, t := range b.Themen {
+		for _, t := range b.Topics {
 			if t != "" && strings.Contains(lower, strings.ToLower(t)) {
 				r += w
 			}
@@ -100,12 +100,12 @@ func (s *session) pickDiscovered(area int) string {
 	if d == nil {
 		return ""
 	}
-	e := s.p.Entdeckung
+	e := s.p.Discovery
 	x := s.rng.Float64()
 	switch {
-	case x < e.Abdriften:
+	case x < e.DriftAway:
 		return d.Pick(s.rng, "")
-	case x < e.Abdriften+e.NeuImThema:
+	case x < e.DriftAway+e.NewInTopic:
 		return d.Pick(s.rng, s.areaName(area))
 	}
 	return ""
@@ -122,7 +122,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 	}
 	if s.f.IsSearchHost(u.Hostname()) {
 		area := s.qArea
-		if area < 0 || area >= len(s.p.Bereiche) {
+		if area < 0 || area >= len(s.p.Areas) {
 			area = s.topic
 		}
 		cur := strings.ToLower(strings.TrimSpace(u.Query().Get("q")))
@@ -139,7 +139,7 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 			if q == "" || q == cur {
 				continue
 			}
-			if d.NoteQuery(s.areaName(area), q, discover.QuelleVerwandt, now) {
+			if d.NoteQuery(s.areaName(area), q, discover.SourceRelated, now) {
 				n++
 			}
 		}
@@ -149,9 +149,9 @@ func (s *session) noteQueries(pg pageInfo, now time.Time) {
 		return
 	}
 	h := strings.ToLower(pg.H1)
-	for _, t := range s.p.Bereiche[s.topic].Themen {
+	for _, t := range s.p.Areas[s.topic].Topics {
 		if t != "" && strings.Contains(h, strings.ToLower(t)) {
-			d.NoteQuery(s.areaName(s.topic), pg.H1, discover.QuelleUeberschrift, now)
+			d.NoteQuery(s.areaName(s.topic), pg.H1, discover.SourceHeading, now)
 			return
 		}
 	}

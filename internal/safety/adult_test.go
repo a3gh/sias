@@ -32,13 +32,13 @@ func TestAdultHostsBlocked(t *testing.T) {
 				t.Errorf("%s: %s auf der Positivliste", p.Persona.ID, h)
 			}
 		}
-		for _, b := range p.Bereiche {
+		for _, b := range p.Areas {
 			n := strings.ToLower(b.Name)
 			if n != "erwachsen" && n != "fetisch" {
 				continue
 			}
 			adultAreas++
-			for _, s := range b.Seiten {
+			for _, s := range b.Pages {
 				// general platform (Nico: NSFW subreddits); there the word list blocks the path.
 				if strings.HasPrefix(s, "www.reddit.com") {
 					continue

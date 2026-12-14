@@ -156,16 +156,16 @@ func compare(u, n map[string]any) []Diff {
 			out = append(out, Diff{Key: k, User: uv, Noise: nv})
 		}
 	}
-	ug, ng := globalExceptions(u), globalExceptions(n)
-	for _, k := range unionKeys(ug, ng) {
-		uv, nv := setting(ug[k]), setting(ng[k])
+	userGlobal, ng := globalExceptions(u), globalExceptions(n)
+	for _, k := range unionKeys(userGlobal, ng) {
+		uv, nv := setting(userGlobal[k]), setting(ng[k])
 		if !equal(uv, nv) {
 			out = append(out, Diff{Key: "Shields " + strings.Replace(k, "\x00", " ", 1), User: uv, Noise: nv})
 		}
 	}
-	ue, ne := userExtensions(u), userExtensions(n)
+	userExt, ne := userExtensions(u), userExtensions(n)
 	var missing []string
-	for id, name := range ue {
+	for id, name := range userExt {
 		if _, ok := ne[id]; !ok {
 			missing = append(missing, id+" ("+name+")")
 		}
@@ -222,9 +222,9 @@ func applySettings(u, n map[string]any) bool {
 		set(n, k, deepCopy(uv))
 		did = true
 	}
-	ug, ng := globalExceptions(u), globalExceptions(n)
-	for _, k := range unionKeys(ug, ng) {
-		if equal(setting(ug[k]), setting(ng[k])) {
+	userGlobal, ng := globalExceptions(u), globalExceptions(n)
+	for _, k := range unionKeys(userGlobal, ng) {
+		if equal(setting(userGlobal[k]), setting(ng[k])) {
 			continue
 		}
 		name, pattern, _ := strings.Cut(k, "\x00")
@@ -238,7 +238,7 @@ func applySettings(u, n map[string]any) bool {
 			m = map[string]any{}
 			ex[name] = m
 		}
-		if e, ok := ug[k]; ok {
+		if e, ok := userGlobal[k]; ok {
 			m[pattern] = deepCopy(e)
 		} else {
 			delete(m, pattern)

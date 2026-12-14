@@ -90,9 +90,9 @@ func serviceExe() (string, error) {
 	return strings.ReplaceAll(string(m[1]), `\"`, `"`), nil
 }
 
-// fehlend: commits from rev to head in repo dir that change the program (without docs and
+// missingCommits: commits from rev to head in repo dir that change the program (without docs and
 // tests). 0 = up to date (also without repo), -1 = rev is no ancestor of head or unknown.
-func fehlend(dir, rev, head string) int {
+func missingCommits(dir, rev, head string) int {
 	if head == "" || rev == head {
 		return 0
 	}
@@ -110,12 +110,12 @@ func fehlend(dir, rev, head string) int {
 	return n
 }
 
-// cmdSelbsttest checks whether everything is ready for operation. Read-only, no network
+// cmdSelfTest checks whether everything is ready for operation. Read-only, no network
 // requests.
-func cmdSelbsttest() error {
-	fehler := 0
+func cmdSelfTest() error {
+	fault := 0
 	ok := func(f string, a ...any) { fmt.Printf("  ✓ "+f+"\n", a...) }
-	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); fehler++ }
+	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); fault++ }
 	hint := func(f string, a ...any) { fmt.Printf("  · "+f+"\n", a...) }
 
 	dir, err := filepath.Abs(persona.DirFromEnv())
@@ -138,7 +138,7 @@ func cmdSelbsttest() error {
 			}
 		}
 	}
-	offen := false // commits not installed yet
+	open := false // commits not installed yet
 	rebuild := func(exe string) string { return "go build -o " + exe + " ./cmd/sias, dann Dienst neu starten" }
 	if state.Moved() {
 		rebuild = func(string) string {
@@ -149,8 +149,8 @@ func cmdSelbsttest() error {
 		bad("Dienst nicht eingerichtet: sias service install")
 	} else if rev, err := binaryRev(exe); err != nil {
 		bad("Dienst-Programm %s ist veraltet (Stand nicht lesbar) – %s", exe, rebuild(exe))
-	} else if n := fehlend(filepath.Dir(dir), rev, head); n > 0 {
-		offen = true
+	} else if n := missingCommits(filepath.Dir(dir), rev, head); n > 0 {
+		open = true
 		hint("Dienst-Programm läuft auf Stand %s, %d Commit(s) seitdem noch nicht installiert – %s", rev[:7], n, rebuild(exe))
 	} else if n < 0 {
 		bad("Dienst-Programm ist veraltet (%s, Quellstand %s) – %s", rev[:7], head[:7], rebuild(exe))
@@ -175,7 +175,7 @@ func cmdSelbsttest() error {
 		if d, err := state.DataDir(); err == nil {
 			if extension.Matches(filepath.Join(d, "extension")) {
 				ok("Erweiterung in %s passt zum Programm", filepath.Join(d, "extension"))
-			} else if offen {
+			} else if open {
 				hint("Erweiterung in %s: neuere Fassung noch nicht installiert", filepath.Join(d, "extension"))
 			} else {
 				bad("Erweiterung in %s veraltet – sias umzug -ausfuehren", filepath.Join(d, "extension"))
@@ -189,7 +189,7 @@ func cmdSelbsttest() error {
 			names := map[string]bool{}
 			if ps, err := persona.LoadDir(dir); err == nil {
 				for _, p := range ps {
-					names[p.Persona.Profil] = true
+					names[p.Persona.Profile] = true
 				}
 			}
 			profs, _, _ := brave.Profiles(dd)
@@ -206,7 +206,7 @@ func cmdSelbsttest() error {
 					bad("Erweiterung in %s: altes Skript trotz gleicher Build-Nummer %s – BUILD erhöhen oder in brave://extensions neu laden", d, build)
 				}
 				// A popup exception left behind by clickNew is visible to G3 (also in sias spuren).
-				switch n, err := popupAusnahmen(filepath.Join(dd, d)); {
+				switch n, err := popupExceptions(filepath.Join(dd, d)); {
 				case err != nil:
 					hint("Popup-Ausnahmen in %s nicht lesbar", d)
 				case n > 0:
@@ -284,10 +284,10 @@ func cmdSelbsttest() error {
 	}
 	if cal, err := daemon.LoadCalibration(); err != nil {
 		bad("keine Kalibrierung: sias calibrate")
-	} else if age := time.Since(cal.ErzeugtAm); age > 2*daemon.RecalibrateAfter {
+	} else if age := time.Since(cal.CreatedAt); age > 2*daemon.RecalibrateAfter {
 		hint("Kalibrierung %d Tage alt (der Daemon erneuert sie wöchentlich)", int(age.Hours()/24))
 	} else {
-		ok("Kalibrierung vom %s", cal.ErzeugtAm.Format("2006-01-02"))
+		ok("Kalibrierung vom %s", cal.CreatedAt.Format("2006-01-02"))
 	}
 	if sd, err := state.Dir(); err == nil {
 		bl := filepath.Join(sd, "blocklists")
@@ -298,7 +298,7 @@ func cmdSelbsttest() error {
 		} else {
 			ok("Sperrlisten aktuell")
 		}
-		if st.Entdeckung {
+		if st.Discovery {
 			if _, has := safety.UT1Age(bl); !has {
 				bad("Entdeckung an, aber UT1-Listen fehlen: sias blocklists update")
 			} else {
@@ -307,8 +307,8 @@ func cmdSelbsttest() error {
 		}
 	}
 	fmt.Println()
-	if fehler > 0 {
-		return fmt.Errorf("%d Problem(e)", fehler)
+	if fault > 0 {
+		return fmt.Errorf("%d Problem(e)", fault)
 	}
 	fmt.Println("Alles bereit.")
 	return nil

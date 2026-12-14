@@ -3,7 +3,7 @@
 //
 // Flow: a session only collects hosts of links to foreign domains (Note). Between sessions
 // Check tests them against the malware lists, the UT1 categories and block words in the host
-// name; those that pass go into Zugelassen and only into the filter from the next session on.
+// name; those that pass go into Admitted and only into the filter from the next session on.
 // If an admitted domain fails the content check on a visit (title, age rating), it is blocked
 // permanently (Block). Blocked stays blocked.
 //
@@ -29,48 +29,48 @@ import (
 
 // Limits.
 const (
-	MaxKandidaten    = 2000 // oldest drop out
-	MaxZugelassen    = 150  // per persona
-	NeuProTag        = 5    // at most this many new domains per persona and day
-	MinTreffer       = 2    // seen this often before being checked …
-	MinRelevanz      = 1.0  // … or at least this relevant for the persona's topics
-	Verblassen       = 60 * 24 * time.Hour
-	KandidatAblauf   = 30 * 24 * time.Hour
-	MaxErwachsen     = 0.1 // personas above this do not discover (allow list F-X1a missing)
-	MaxArabisch      = 0.3 // likewise from this Arabic share on (check step 3 missing)
-	ohneThemenfilter = "ohne Themenfilter (F-X1d)"
+	MaxCandidates   = 2000 // oldest drop out
+	MaxAdmitted     = 150  // per persona
+	NewPerDay       = 5    // at most this many new domains per persona and day
+	MinHits         = 2    // seen this often before being checked …
+	MinRelevance    = 1.0  // … or at least this relevant for the persona's topics
+	Fade            = 60 * 24 * time.Hour
+	CandidateExpiry = 30 * 24 * time.Hour
+	MaxAdult        = 0.1 // personas above this do not discover (allow list F-X1a missing)
+	MaxArabic       = 0.3 // likewise from this Arabic share on (check step 3 missing)
+	noTopicFilter   = "ohne Themenfilter (F-X1d)"
 )
 
-type Kandidat struct {
-	Einstieg string    `json:"einstieg,omitempty"` // host as in the link, e.g. with "www."
-	Bereich  string    `json:"bereich"`
-	Treffer  int       `json:"treffer"`
-	Relevanz float64   `json:"relevanz"` // highest observed relevance (F-D3)
-	Erstmals time.Time `json:"erstmals"`
-	Zuletzt  time.Time `json:"zuletzt"`
+type Candidate struct {
+	Entry     string    `json:"einstieg,omitempty"` // host as in the link, e.g. with "www."
+	Area      string    `json:"bereich"`
+	Hits      int       `json:"treffer"`
+	Relevance float64   `json:"relevanz"` // highest observed relevance (F-D3)
+	FirstSeen time.Time `json:"erstmals"`
+	LastSeen  time.Time `json:"zuletzt"`
 }
 
 type Domain struct {
-	Einstieg string    `json:"einstieg,omitempty"` // host for entries (as seen in the link)
-	Bereich  string    `json:"bereich"`
-	Seit     time.Time `json:"seit"`
-	Besuche  int       `json:"besuche"`
-	Zuletzt  time.Time `json:"zuletzt,omitempty"`
+	Entry    string    `json:"einstieg,omitempty"` // host for entries (as seen in the link)
+	Area     string    `json:"bereich"`
+	Since    time.Time `json:"seit"`
+	Visits   int       `json:"besuche"`
+	LastSeen time.Time `json:"zuletzt,omitempty"`
 }
 
-type Sperre struct {
-	Grund string    `json:"grund"`
-	Seit  time.Time `json:"seit"`
+type BlockEntry struct {
+	Reason string    `json:"grund"`
+	Since  time.Time `json:"seit"`
 }
 
 // Store is a persona's discovery memory.
 type Store struct {
-	Persona    string               `json:"persona"`
-	Kandidaten map[string]*Kandidat `json:"kandidaten"`
-	Zugelassen map[string]*Domain   `json:"zugelassen"`
-	Gesperrt   map[string]Sperre    `json:"gesperrt"`
-	// Begriffe: learned search terms per area (F-D2), see queries.go.
-	Begriffe map[string]map[string]*Begriff `json:"begriffe,omitempty"`
+	Persona    string                `json:"persona"`
+	Candidates map[string]*Candidate `json:"kandidaten"`
+	Admitted   map[string]*Domain    `json:"zugelassen"`
+	Blocked    map[string]BlockEntry `json:"gesperrt"`
+	// Terms: learned search terms per area (F-D2), see queries.go.
+	Terms map[string]map[string]*Term `json:"begriffe,omitempty"`
 
 	path    string
 	changed bool
@@ -78,16 +78,16 @@ type Store struct {
 
 // Eligible reports whether a persona may discover new domains, otherwise the reason.
 func Eligible(p *persona.Persona) (bool, string) {
-	if p.Persona.Erwachsen > MaxErwachsen {
-		return false, fmt.Sprintf("Erwachsenen-Anteil %.0f %%", 100*p.Persona.Erwachsen)
+	if p.Persona.Adult > MaxAdult {
+		return false, fmt.Sprintf("Erwachsenen-Anteil %.0f %%", 100*p.Persona.Adult)
 	}
-	if !p.ThemenfilterAktiv() {
-		return false, ohneThemenfilter
+	if !p.TopicFilterActive() {
+		return false, noTopicFilter
 	}
 	// Check step 3 (lists of terrorist organisations) is missing; UT1 has a French focus and
 	// hardly knows Arabic-language sites. Until then Arabic-speaking personas do not discover.
-	if p.Persona.Sprachen["ar"] >= MaxArabisch {
-		return false, fmt.Sprintf("arabischsprachig (%.0f %%), Prüfschritt 3 fehlt", 100*p.Persona.Sprachen["ar"])
+	if p.Persona.Languages["ar"] >= MaxArabic {
+		return false, fmt.Sprintf("arabischsprachig (%.0f %%), Prüfschritt 3 fehlt", 100*p.Persona.Languages["ar"])
 	}
 	return true, ""
 }
@@ -122,28 +122,28 @@ func LoadFile(path, id string) (*Store, error) {
 		}
 		s.path = path
 	}
-	if s.Kandidaten == nil {
-		s.Kandidaten = map[string]*Kandidat{}
+	if s.Candidates == nil {
+		s.Candidates = map[string]*Candidate{}
 	}
-	if s.Zugelassen == nil {
-		s.Zugelassen = map[string]*Domain{}
+	if s.Admitted == nil {
+		s.Admitted = map[string]*Domain{}
 	}
-	if s.Gesperrt == nil {
-		s.Gesperrt = map[string]Sperre{}
+	if s.Blocked == nil {
+		s.Blocked = map[string]BlockEntry{}
 	}
-	if s.Begriffe == nil {
-		s.Begriffe = map[string]map[string]*Begriff{}
+	if s.Terms == nil {
+		s.Terms = map[string]map[string]*Term{}
 	}
 	// Re-determine the language and drop terms the input check now rejects (e.g. bangs like "!g",
 	// 07.12.2026): the detection may have improved.
-	for _, m := range s.Begriffe {
+	for _, m := range s.Terms {
 		for q, b := range m {
 			if CleanQuery(q) != q {
 				delete(m, q)
 				s.changed = true
 				continue
 			}
-			b.Sprache = Language(q)
+			b.Lang = Language(q)
 		}
 	}
 	return s, nil
@@ -156,11 +156,11 @@ func (s *Store) Save() error {
 		return nil
 	}
 	if disk, err := LoadFile(s.path, s.Persona); err == nil {
-		for h, sp := range disk.Gesperrt {
-			if _, ok := s.Gesperrt[h]; !ok {
-				s.Gesperrt[h] = sp
-				delete(s.Zugelassen, h)
-				delete(s.Kandidaten, h)
+		for h, sp := range disk.Blocked {
+			if _, ok := s.Blocked[h]; !ok {
+				s.Blocked[h] = sp
+				delete(s.Admitted, h)
+				delete(s.Candidates, h)
 			}
 		}
 	}
@@ -185,72 +185,72 @@ func (s *Store) Save() error {
 // Note remembers a candidate (host of a link to a foreign domain, without "www.") with the
 // host as it stood in the link (einstieg, for later entries), the session's area and the
 // link's relevance for the persona's topics.
-func (s *Store) Note(host, einstieg, bereich string, relevanz float64, now time.Time) {
+func (s *Store) Note(host, entryAs, area string, relevance float64, now time.Time) {
 	if host == "" {
 		return
 	}
-	if _, ok := s.Gesperrt[host]; ok {
+	if _, ok := s.Blocked[host]; ok {
 		return
 	}
-	if _, ok := s.Zugelassen[host]; ok {
+	if _, ok := s.Admitted[host]; ok {
 		return
 	}
-	k := s.Kandidaten[host]
+	k := s.Candidates[host]
 	if k == nil {
-		if len(s.Kandidaten) >= MaxKandidaten {
+		if len(s.Candidates) >= MaxCandidates {
 			s.evictOldest()
 		}
-		k = &Kandidat{Bereich: bereich, Erstmals: now}
-		s.Kandidaten[host] = k
+		k = &Candidate{Area: area, FirstSeen: now}
+		s.Candidates[host] = k
 	}
-	k.Treffer++
-	k.Zuletzt = now
-	if einstieg == host || strings.HasSuffix(einstieg, "."+host) {
-		k.Einstieg = einstieg
+	k.Hits++
+	k.LastSeen = now
+	if entryAs == host || strings.HasSuffix(entryAs, "."+host) {
+		k.Entry = entryAs
 	}
-	if relevanz > k.Relevanz {
-		k.Relevanz, k.Bereich = relevanz, bereich
+	if relevance > k.Relevance {
+		k.Relevance, k.Area = relevance, area
 	}
 	s.changed = true
 }
 
 func (s *Store) evictOldest() {
 	var oldest string
-	for h, k := range s.Kandidaten {
-		if oldest == "" || k.Zuletzt.Before(s.Kandidaten[oldest].Zuletzt) || k.Zuletzt.Equal(s.Kandidaten[oldest].Zuletzt) && h < oldest {
+	for h, k := range s.Candidates {
+		if oldest == "" || k.LastSeen.Before(s.Candidates[oldest].LastSeen) || k.LastSeen.Equal(s.Candidates[oldest].LastSeen) && h < oldest {
 			oldest = h
 		}
 	}
-	delete(s.Kandidaten, oldest)
+	delete(s.Candidates, oldest)
 }
 
 // Visit counts one visit of an admitted domain.
 func (s *Store) Visit(host string, now time.Time) {
-	if d := s.Zugelassen[host]; d != nil {
-		d.Besuche++
-		d.Zuletzt = now
+	if d := s.Admitted[host]; d != nil {
+		d.Visits++
+		d.LastSeen = now
 		s.changed = true
 	}
 }
 
 // Block blocks a domain permanently and saves at once: not even a hard abort of the session
 // may lose the block.
-func (s *Store) Block(host, grund string, now time.Time) error {
-	s.block(host, grund, now)
+func (s *Store) Block(host, reason string, now time.Time) error {
+	s.block(host, reason, now)
 	return s.Save()
 }
 
-func (s *Store) block(host, grund string, now time.Time) {
-	delete(s.Kandidaten, host)
-	delete(s.Zugelassen, host)
-	s.Gesperrt[host] = Sperre{Grund: grund, Seit: now}
+func (s *Store) block(host, reason string, now time.Time) {
+	delete(s.Candidates, host)
+	delete(s.Admitted, host)
+	s.Blocked[host] = BlockEntry{Reason: reason, Since: now}
 	s.changed = true
 }
 
 // Hosts: all admitted domains, sorted (for the session's filter).
 func (s *Store) Hosts() []string {
-	out := make([]string, 0, len(s.Zugelassen))
-	for h := range s.Zugelassen {
+	out := make([]string, 0, len(s.Admitted))
+	for h := range s.Admitted {
 		out = append(out, h)
 	}
 	sort.Strings(out)
@@ -260,16 +260,16 @@ func (s *Store) Hosts() []string {
 // Pick chooses an admitted domain for an entry: from bereich, or from all if bereich is
 // empty. Less visited ones are slightly preferred. Returns the entry host (as seen in the
 // link, otherwise the domain); "" if none fits.
-func (s *Store) Pick(rng *rand.Rand, bereich string) string {
+func (s *Store) Pick(rng *rand.Rand, area string) string {
 	var hs []string
 	var ws []float64
 	var total float64
 	for _, h := range s.Hosts() {
-		d := s.Zugelassen[h]
-		if bereich != "" && d.Bereich != bereich {
+		d := s.Admitted[h]
+		if area != "" && d.Area != area {
 			continue
 		}
-		w := 1 / (1 + 0.2*float64(d.Besuche))
+		w := 1 / (1 + 0.2*float64(d.Visits))
 		hs = append(hs, h)
 		ws = append(ws, w)
 		total += w
@@ -288,98 +288,98 @@ func (s *Store) Pick(rng *rand.Rand, bereich string) string {
 }
 
 func (s *Store) entryHost(h string) string {
-	if e := s.Zugelassen[h].Einstieg; e != "" {
+	if e := s.Admitted[h].Entry; e != "" {
 		return e
 	}
 	return h
 }
 
 // Result of a check.
-type Ergebnis struct {
-	Geprueft   int
-	Zugelassen []string
-	Gesperrt   map[string]string // host → reason
-	Verblasst  int
+type Outcome struct {
+	Checked  int
+	Admitted []string
+	Blocked  map[string]string // host → reason
+	Faded    int
 }
 
 // Check tests ripe candidates offline (F-D7 steps 1–2 and host name) and admits those that
-// pass, at most NeuProTag per day and MaxZugelassen in total. Long unused domains fade (F-D5),
+// pass, at most NewPerDay per day and MaxAdmitted in total. Long unused domains fade (F-D5),
 // old candidates expire. If lists are missing, nothing is admitted.
-func (s *Store) Check(blocklistDir string, now time.Time) (Ergebnis, error) {
-	e := Ergebnis{Gesperrt: map[string]string{}}
-	for h, d := range s.Zugelassen {
-		last := d.Zuletzt
+func (s *Store) Check(blocklistDir string, now time.Time) (Outcome, error) {
+	e := Outcome{Blocked: map[string]string{}}
+	for h, d := range s.Admitted {
+		last := d.LastSeen
 		if last.IsZero() {
-			last = d.Seit
+			last = d.Since
 		}
-		if now.Sub(last) > Verblassen {
-			delete(s.Zugelassen, h)
-			e.Verblasst++
+		if now.Sub(last) > Fade {
+			delete(s.Admitted, h)
+			e.Faded++
 			s.changed = true
 		}
 	}
-	for h, k := range s.Kandidaten {
-		if now.Sub(k.Zuletzt) > KandidatAblauf {
-			delete(s.Kandidaten, h)
+	for h, k := range s.Candidates {
+		if now.Sub(k.LastSeen) > CandidateExpiry {
+			delete(s.Candidates, h)
 			s.changed = true
 		}
 	}
 	s.fadeQueries(now)
-	var reif []string
-	for h, k := range s.Kandidaten {
-		if k.Treffer >= MinTreffer || k.Relevanz >= MinRelevanz {
-			reif = append(reif, h)
+	var ripe []string
+	for h, k := range s.Candidates {
+		if k.Hits >= MinHits || k.Relevance >= MinRelevance {
+			ripe = append(ripe, h)
 		}
 	}
 	// Most relevant first, then most frequent, then alphabetical (deterministic).
-	sort.Slice(reif, func(i, j int) bool {
-		a, b := s.Kandidaten[reif[i]], s.Kandidaten[reif[j]]
-		if a.Relevanz != b.Relevanz {
-			return a.Relevanz > b.Relevanz
+	sort.Slice(ripe, func(i, j int) bool {
+		a, b := s.Candidates[ripe[i]], s.Candidates[ripe[j]]
+		if a.Relevance != b.Relevance {
+			return a.Relevance > b.Relevance
 		}
-		if a.Treffer != b.Treffer {
-			return a.Treffer > b.Treffer
+		if a.Hits != b.Hits {
+			return a.Hits > b.Hits
 		}
-		return reif[i] < reif[j]
+		return ripe[i] < ripe[j]
 	})
-	quota := NeuProTag - s.admittedSince(now.Add(-24*time.Hour))
-	if room := MaxZugelassen - len(s.Zugelassen); room < quota {
+	quota := NewPerDay - s.admittedSince(now.Add(-24*time.Hour))
+	if room := MaxAdmitted - len(s.Admitted); room < quota {
 		quota = room
 	}
-	if quota <= 0 || len(reif) == 0 {
+	if quota <= 0 || len(ripe) == 0 {
 		return e, nil
 	}
 	// Only check as many as could be admitted (plus a reserve for hits).
-	if n := 4 * quota; len(reif) > n {
-		reif = reif[:n]
+	if n := 4 * quota; len(ripe) > n {
+		ripe = ripe[:n]
 	}
-	gruende, err := Pruefen(blocklistDir, reif)
+	reasons, err := CheckChain(blocklistDir, ripe)
 	if err != nil {
 		return e, err
 	}
-	for _, h := range reif {
-		e.Geprueft++
-		if grund := gruende[h]; grund != "" {
-			s.block(h, grund, now)
-			e.Gesperrt[h] = grund
+	for _, h := range ripe {
+		e.Checked++
+		if reason := reasons[h]; reason != "" {
+			s.block(h, reason, now)
+			e.Blocked[h] = reason
 			continue
 		}
-		if len(e.Zugelassen) >= quota {
+		if len(e.Admitted) >= quota {
 			continue // stays a candidate for the next day
 		}
-		k := s.Kandidaten[h]
-		s.Zugelassen[h] = &Domain{Bereich: k.Bereich, Seit: now, Einstieg: k.Einstieg}
-		delete(s.Kandidaten, h)
-		e.Zugelassen = append(e.Zugelassen, h)
+		k := s.Candidates[h]
+		s.Admitted[h] = &Domain{Area: k.Area, Since: now, Entry: k.Entry}
+		delete(s.Candidates, h)
+		e.Admitted = append(e.Admitted, h)
 		s.changed = true
 	}
 	return e, nil
 }
 
-// Pruefen is the offline check chain for new domains (F-D7 steps 1–2 and host name): host →
+// CheckChain is the offline check chain for new domains (F-D7 steps 1–2 and host name): host →
 // block reason for each hit. Missing lists are an error (then nothing is admitted).
-func Pruefen(blocklistDir string, hosts []string) (map[string]string, error) {
-	mal, err := safety.BlockedBy(blocklistDir, hosts)
+func CheckChain(blocklistDir string, hosts []string) (map[string]string, error) {
+	malware, err := safety.BlockedBy(blocklistDir, hosts)
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func Pruefen(blocklistDir string, hosts []string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, h := range hosts {
 		switch {
-		case mal[h] != "":
+		case malware[h] != "":
 			out[h] = "Sperrliste Malware/Phishing"
 		case cat[h] != "":
 			out[h] = "UT1-Kategorie " + cat[h]
@@ -405,8 +405,8 @@ func Pruefen(blocklistDir string, hosts []string) (map[string]string, error) {
 
 func (s *Store) admittedSince(t time.Time) int {
 	n := 0
-	for _, d := range s.Zugelassen {
-		if d.Seit.After(t) {
+	for _, d := range s.Admitted {
+		if d.Since.After(t) {
 			n++
 		}
 	}

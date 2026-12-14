@@ -20,57 +20,57 @@ import (
 
 // Origin of a term.
 const (
-	QuelleVerwandt     = "verwandt"     // the search engine's "related searches"
-	QuelleUeberschrift = "ueberschrift" // heading of a page that was read
+	SourceRelated = "verwandt"     // the search engine's "related searches"
+	SourceHeading = "ueberschrift" // heading of a page that was read
 )
 
 // Limits.
 const (
-	MaxBegriffe       = 60 // per area; the least useful drop out
-	BegriffVerblassen = 60 * 24 * time.Hour
-	minWoerter        = 2
-	maxWoerter        = 7
-	maxZeichen        = 70
+	MaxTerms = 60 // per area; the least useful drop out
+	TermFade = 60 * 24 * time.Hour
+	minWords = 2
+	maxWords = 7
+	maxChars = 70
 )
 
-type Begriff struct {
-	Sprache  string    `json:"sprache"`
-	Quelle   string    `json:"quelle"`
-	Gesehen  int       `json:"gesehen"`
-	Genutzt  int       `json:"genutzt"`
-	Erstmals time.Time `json:"erstmals"`
-	Zuletzt  time.Time `json:"zuletzt"`
+type Term struct {
+	Lang      string    `json:"sprache"`
+	Source    string    `json:"quelle"`
+	Seen      int       `json:"gesehen"`
+	Used      int       `json:"genutzt"`
+	FirstSeen time.Time `json:"erstmals"`
+	LastSeen  time.Time `json:"zuletzt"`
 }
 
 // NoteQuery remembers a search term for an area. Unsuitable ones are dropped.
-func (s *Store) NoteQuery(bereich, q, quelle string, now time.Time) bool {
+func (s *Store) NoteQuery(area, q, source string, now time.Time) bool {
 	q = CleanQuery(q)
-	if q == "" || bereich == "" || bereich == "-" || safety.CheckQuery(q) != nil {
+	if q == "" || area == "" || area == "-" || safety.CheckQuery(q) != nil {
 		return false
 	}
-	m := s.Begriffe[bereich]
+	m := s.Terms[area]
 	if m == nil {
-		m = map[string]*Begriff{}
-		s.Begriffe[bereich] = m
+		m = map[string]*Term{}
+		s.Terms[area] = m
 	}
 	b := m[q]
 	if b == nil {
-		if len(m) >= MaxBegriffe {
+		if len(m) >= MaxTerms {
 			evictQuery(m)
 		}
-		b = &Begriff{Sprache: Language(q), Quelle: quelle, Erstmals: now}
+		b = &Term{Lang: Language(q), Source: source, FirstSeen: now}
 		m[q] = b
 	}
-	b.Gesehen++
-	b.Zuletzt = now
+	b.Seen++
+	b.LastSeen = now
 	s.changed = true
 	return true
 }
 
 // evictQuery removes the least useful term: rarely seen, long ago.
-func evictQuery(m map[string]*Begriff) {
+func evictQuery(m map[string]*Term) {
 	var worst string
-	score := func(b *Begriff) float64 { return float64(b.Gesehen+b.Genutzt) + float64(b.Zuletzt.Unix())/1e9 }
+	score := func(b *Term) float64 { return float64(b.Seen+b.Used) + float64(b.LastSeen.Unix())/1e9 }
 	for q, b := range m {
 		if worst == "" || score(b) < score(m[worst]) || score(b) == score(m[worst]) && q < worst {
 			worst = q
@@ -81,11 +81,11 @@ func evictQuery(m map[string]*Begriff) {
 
 // PickQuery picks a learned term of the area in language lang ("" without a matching one),
 // preferring less used ones, and counts the use.
-func (s *Store) PickQuery(rng *rand.Rand, bereich, lang string, now time.Time) string {
-	m := s.Begriffe[bereich]
+func (s *Store) PickQuery(rng *rand.Rand, area, lang string, now time.Time) string {
+	m := s.Terms[area]
 	var qs []string
 	for q, b := range m {
-		if b.Sprache == lang {
+		if b.Lang == lang {
 			qs = append(qs, q)
 		}
 	}
@@ -96,7 +96,7 @@ func (s *Store) PickQuery(rng *rand.Rand, bereich, lang string, now time.Time) s
 	ws := make([]float64, len(qs))
 	var total float64
 	for i, q := range qs {
-		ws[i] = (1 + 0.5*float64(min(m[q].Gesehen, 4))) / (1 + float64(m[q].Genutzt))
+		ws[i] = (1 + 0.5*float64(min(m[q].Seen, 4))) / (1 + float64(m[q].Used))
 		total += ws[i]
 	}
 	x := rng.Float64() * total
@@ -108,8 +108,8 @@ func (s *Store) PickQuery(rng *rand.Rand, bereich, lang string, now time.Time) s
 			break
 		}
 	}
-	m[pick].Genutzt++
-	m[pick].Zuletzt = now
+	m[pick].Used++
+	m[pick].LastSeen = now
 	s.changed = true
 	return pick
 }
@@ -118,23 +118,23 @@ func (s *Store) PickQuery(rng *rand.Rand, bereich, lang string, now time.Time) s
 func (s *Store) FadeQueries(now time.Time) { s.fadeQueries(now) }
 
 func (s *Store) fadeQueries(now time.Time) {
-	for bereich, m := range s.Begriffe {
+	for area, m := range s.Terms {
 		for q, b := range m {
-			if now.Sub(b.Zuletzt) > BegriffVerblassen {
+			if now.Sub(b.LastSeen) > TermFade {
 				delete(m, q)
 				s.changed = true
 			}
 		}
 		if len(m) == 0 {
-			delete(s.Begriffe, bereich)
+			delete(s.Terms, area)
 		}
 	}
 }
 
-// AnzahlBegriffe counts all learned terms.
-func (s *Store) AnzahlBegriffe() int {
+// TermCount counts all learned terms.
+func (s *Store) TermCount() int {
 	n := 0
-	for _, m := range s.Begriffe {
+	for _, m := range s.Terms {
 		n += len(m)
 	}
 	return n
@@ -162,7 +162,7 @@ func CleanQuery(s string) string {
 		return ""
 	}
 	words := strings.Fields(s)
-	if len(words) < minWoerter || len(words) > maxWoerter || utf8.RuneCountInString(s) > maxZeichen {
+	if len(words) < minWords || len(words) > maxWords || utf8.RuneCountInString(s) > maxChars {
 		return ""
 	}
 	letters := 0
@@ -229,7 +229,7 @@ func hasSuffix(w string, xs []string) bool {
 }
 
 // Variations, the way people refine a search.
-var zusaetze = map[string][]string{
+var extras = map[string][]string{
 	"de": {"test", "erfahrungen", "anleitung", "vergleich", "forum", "tipps", "kosten"},
 	"en": {"review", "reddit", "guide", "vs", "how to", "explained", "tips"},
 	"ar": {"شرح", "افضل", "طريقة"},
@@ -243,18 +243,18 @@ func Vary(rng *rand.Rand, q, lang string, rate float64, now time.Time) string {
 	}
 	words := strings.Fields(q)
 	switch x := rng.Float64(); {
-	case x < vorgaben.VaryZusatz && len(zusaetze[lang]) > 0:
-		z := zusaetze[lang][rng.IntN(len(zusaetze[lang]))]
-		if !strings.Contains(q, z) && len(words) < maxWoerter {
+	case x < vorgaben.VaryExtra && len(extras[lang]) > 0:
+		z := extras[lang][rng.IntN(len(extras[lang]))]
+		if !strings.Contains(q, z) && len(words) < maxWords {
 			return q + " " + z
 		}
-	case x < vorgaben.VaryZusatz+vorgaben.VaryJahr && lang != "ar":
+	case x < vorgaben.VaryExtra+vorgaben.VaryYear && lang != "ar":
 		y := now.Format("2006")
 		if !strings.Contains(q, y) {
 			return q + " " + y
 		}
 	default:
-		if len(words) > minWoerter+1 {
+		if len(words) > minWords+1 {
 			return strings.Join(words[:len(words)-1], " ")
 		}
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 // Boot is a period in which the computer ran.
-type Boot struct{ Von, Bis time.Time }
+type Boot struct{ From, Until time.Time }
 
 // Boots reads the journal's boot list. The current boot ends now.
 func Boots() ([]Boot, error) {
@@ -38,15 +38,15 @@ func Boots() ([]Boot, error) {
 }
 
 // Slots distributes the uptime in [von, bis) over weekday (Mon=0) × hour (local time), in hours.
-func Slots(bs []Boot, von, bis time.Time) [7][24]float64 {
+func Slots(bs []Boot, from, until time.Time) [7][24]float64 {
 	var s [7][24]float64
 	for _, b := range bs {
-		a, e := b.Von, b.Bis
-		if a.Before(von) {
-			a = von
+		a, e := b.From, b.Until
+		if a.Before(from) {
+			a = from
 		}
-		if e.After(bis) {
-			e = bis
+		if e.After(until) {
+			e = until
 		}
 		for a.Before(e) {
 			t := a.Local()

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// fehlend only counts commits that change the program.
-func TestFehlend(t *testing.T) {
+// missingCommits only counts commits that change the program.
+func TestMissingCommits(t *testing.T) {
 	d := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
@@ -32,25 +32,25 @@ func TestFehlend(t *testing.T) {
 		return git("rev-parse", "HEAD")
 	}
 	git("init", "-q")
-	alt := commit("a.go")
-	doku := commit("README.md")
+	old := commit("a.go")
+	docs := commit("README.md")
 	test := commit("internal/x_test.go")
-	neu := commit("internal/b.go")
+	fresh := commit("internal/b.go")
 	sub := filepath.Join(d, "internal") // like a call from a subfolder
 	for _, c := range []struct {
 		rev, head string
 		want      int
-	}{{alt, alt, 0}, {alt, "", 0}, {alt, doku, 0}, {alt, test, 0}, {alt, neu, 1}, {neu, alt, -1}, {strings.Repeat("a", 40), neu, -1}} {
-		if got := fehlend(sub, c.rev, c.head); got != c.want {
+	}{{old, old, 0}, {old, "", 0}, {old, docs, 0}, {old, test, 0}, {old, fresh, 1}, {fresh, old, -1}, {strings.Repeat("a", 40), fresh, -1}} {
+		if got := missingCommits(sub, c.rev, c.head); got != c.want {
 			t.Errorf("fehlend(%.7s, %.7s) = %d, erwartet %d", c.rev, c.head, got, c.want)
 		}
 	}
 }
 
-// popupAusnahmen counts the popup exceptions in Preferences (selbsttest and spuren).
-func TestPopupAusnahmen(t *testing.T) {
+// popupExceptions counts the popup exceptions in Preferences (selbsttest and spuren).
+func TestPopupExceptions(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := popupAusnahmen(dir); err == nil {
+	if _, err := popupExceptions(dir); err == nil {
 		t.Error("fehlende Preferences ohne Fehler")
 	}
 	for want, prefs := range map[int]string{
@@ -60,7 +60,7 @@ func TestPopupAusnahmen(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "Preferences"), []byte(prefs), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if n, err := popupAusnahmen(dir); err != nil || n != want {
+		if n, err := popupExceptions(dir); err != nil || n != want {
 			t.Errorf("%d erwartet: %d, %v", want, n, err)
 		}
 	}

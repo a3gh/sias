@@ -17,65 +17,65 @@ import (
 
 type Meta struct {
 	ID             string             `toml:"id"`
-	Profil         string             `toml:"profil"`
+	Profile        string             `toml:"profil"`
 	Avatar         string             `toml:"avatar"`
-	Beschreibung   string             `toml:"beschreibung"`
-	Sprachen       map[string]float64 `toml:"sprachen"`
+	Description    string             `toml:"beschreibung"`
+	Languages      map[string]float64 `toml:"sprachen"`
 	AcceptLanguage string             `toml:"accept_language"`
-	Suchmaschinen  map[string]float64 `toml:"suchmaschinen"`
-	Erwachsen      float64            `toml:"erwachsen"`
-	// Orte: place searches for Google Maps ("Döner in der Nähe"). Maps relates "nearby" to the
+	SearchEngines  map[string]float64 `toml:"suchmaschinen"`
+	Adult          float64            `toml:"erwachsen"`
+	// Places: place searches for Google Maps ("Döner in der Nähe"). Maps relates "nearby" to the
 	// location of the IP address – so the area fits without any place being in the file.
 	// Empty = no Maps trips.
-	Orte []string `toml:"orte"`
+	Places []string `toml:"orte"`
 	// Cookies: answer to cookie banners (7.4): "ablehnen" (default) or "akzeptieren".
 	Cookies string `toml:"cookies"`
 }
 
-type Entdeckung struct {
-	Stammseiten  float64 `toml:"stammseiten"`
-	NeuImThema   float64 `toml:"neu_im_thema"`
-	Abdriften    float64 `toml:"abdriften"`
-	MaxTiefe     int     `toml:"max_tiefe"`
-	PDF          bool    `toml:"pdf"`
-	Blaettern    float64 `toml:"blaettern"`    // mean length of a paging run in pages (0 = default 4)
-	Themenfilter *bool   `toml:"themenfilter"` // nil = default (on)
+type Discovery struct {
+	CoreSites   float64 `toml:"stammseiten"`
+	NewInTopic  float64 `toml:"neu_im_thema"`
+	DriftAway   float64 `toml:"abdriften"`
+	MaxDepth    int     `toml:"max_tiefe"`
+	PDF         bool    `toml:"pdf"`
+	Paging      float64 `toml:"blaettern"`    // mean length of a paging run in pages (0 = default 4)
+	TopicFilter *bool   `toml:"themenfilter"` // nil = default (on)
 }
 
-type Bereich struct {
-	Name            string              `toml:"name"`
-	Art             string              `toml:"art"`
-	Gewicht         float64             `toml:"gewicht"`
-	Seiten          []string            `toml:"seiten"`
-	Suchen          map[string][]string `toml:"suchen"`
-	SuchenQuelle    string              `toml:"suchen_quelle"`
-	Sprachversionen []string            `toml:"sprachversionen"`
-	Schwerpunkte    []string            `toml:"schwerpunkte"`
-	Themen          []string            `toml:"themen"`
+type Area struct {
+	Name         string              `toml:"name"`
+	Kind         string              `toml:"art"`
+	Weight       float64             `toml:"gewicht"`
+	Pages        []string            `toml:"seiten"`
+	Searches     map[string][]string `toml:"suchen"`
+	SearchSource string              `toml:"suchen_quelle"`
+	LangVersions []string            `toml:"sprachversionen"`
+	Focus        []string            `toml:"schwerpunkte"`
+	Topics       []string            `toml:"themen"`
 }
 
 type Persona struct {
-	Persona    Meta       `toml:"persona"`
-	Entdeckung Entdeckung `toml:"entdeckung"`
-	Bereiche   []Bereich  `toml:"bereich"`
+	Persona   Meta      `toml:"persona"`
+	Discovery Discovery `toml:"entdeckung"`
+	Areas     []Area    `toml:"bereich"`
 
-	Datei string `toml:"-"`
+	File string `toml:"-"`
 }
 
-// ThemenfilterAktiv reports whether the topic/keyword filter applies (default: yes).
-func (p *Persona) ThemenfilterAktiv() bool {
-	return p.Entdeckung.Themenfilter == nil || *p.Entdeckung.Themenfilter
+// TopicFilterActive reports whether the topic/keyword filter applies (default: yes).
+func (p *Persona) TopicFilterActive() bool {
+	return p.Discovery.TopicFilter == nil || *p.Discovery.TopicFilter
 }
 
 var (
-	gueltigeArten    = map[string]bool{"fokus": true, "arbeit": true, "alltag": true, "abschweifung": true}
-	gueltigeSprachen = map[string]bool{"de": true, "en": true, "ar": true}
+	validKinds = map[string]bool{"fokus": true, "arbeit": true, "alltag": true, "abschweifung": true}
+	validLangs = map[string]bool{"de": true, "en": true, "ar": true}
 	// host with optional path, without scheme.
 	acceptRe = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?(;q=0\.\d+)?(,[a-z]{2}(-[A-Z]{2})?(;q=0\.\d+)?)*$`)
-	seitenRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/\S*)?$`)
+	pagesRe  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/\S*)?$`)
 )
 
-const toleranz = 0.011
+const tolerance = 0.011
 
 // Load loads a single persona file.
 func Load(path string) (*Persona, error) {
@@ -84,14 +84,14 @@ func Load(path string) (*Persona, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
-	if und := md.Undecoded(); len(und) > 0 {
-		keys := make([]string, len(und))
-		for i, k := range und {
+	if both := md.Undecoded(); len(both) > 0 {
+		keys := make([]string, len(both))
+		for i, k := range both {
 			keys[i] = k.String()
 		}
 		return nil, fmt.Errorf("%s: unbekannte Felder: %s", filepath.Base(path), strings.Join(keys, ", "))
 	}
-	p.Datei = path
+	p.File = path
 	return &p, nil
 }
 
@@ -141,21 +141,21 @@ func (p *Persona) Validate() []error {
 	if m.ID == "" {
 		add("persona.id fehlt")
 	}
-	if m.Profil == "" {
+	if m.Profile == "" {
 		add("persona.profil fehlt")
 	}
-	if len(m.Sprachen) == 0 {
+	if len(m.Languages) == 0 {
 		add("persona.sprachen fehlt")
 	}
-	for l := range m.Sprachen {
-		if !gueltigeSprachen[l] {
+	for l := range m.Languages {
+		if !validLangs[l] {
 			add("persona.sprachen: unbekannte Sprache %q", l)
 		}
 	}
-	if s := sum(m.Sprachen); len(m.Sprachen) > 0 && math.Abs(s-1) > toleranz {
+	if s := sum(m.Languages); len(m.Languages) > 0 && math.Abs(s-1) > tolerance {
 		add("persona.sprachen summiert sich auf %.2f statt 1", s)
 	}
-	if s := sum(m.Suchmaschinen); len(m.Suchmaschinen) > 0 && math.Abs(s-1) > toleranz {
+	if s := sum(m.SearchEngines); len(m.SearchEngines) > 0 && math.Abs(s-1) > tolerance {
 		add("persona.suchmaschinen summiert sich auf %.2f statt 1", s)
 	}
 	if m.AcceptLanguage == "" {
@@ -166,61 +166,61 @@ func (p *Persona) Validate() []error {
 	if m.Cookies != "" && m.Cookies != "ablehnen" && m.Cookies != "akzeptieren" {
 		add("persona.cookies muss \"ablehnen\" oder \"akzeptieren\" sein")
 	}
-	if m.Erwachsen < 0 || m.Erwachsen > 1 {
+	if m.Adult < 0 || m.Adult > 1 {
 		add("persona.erwachsen muss zwischen 0 und 1 liegen")
 	}
-	for _, o := range m.Orte {
+	for _, o := range m.Places {
 		if strings.TrimSpace(o) == "" || len(o) > 80 {
 			add("persona.orte: leerer oder zu langer Eintrag %q", o)
 		}
 	}
 
-	e := p.Entdeckung
-	if s := e.Stammseiten + e.NeuImThema + e.Abdriften; math.Abs(s-1) > toleranz {
+	e := p.Discovery
+	if s := e.CoreSites + e.NewInTopic + e.DriftAway; math.Abs(s-1) > tolerance {
 		add("entdeckung: stammseiten+neu_im_thema+abdriften = %.2f statt 1", s)
 	}
-	if e.Blaettern != 0 && (e.Blaettern < 1 || e.Blaettern > 40) {
+	if e.Paging != 0 && (e.Paging < 1 || e.Paging > 40) {
 		add("entdeckung.blaettern muss zwischen 1 und 40 liegen")
 	}
-	if e.MaxTiefe <= 0 {
+	if e.MaxDepth <= 0 {
 		add("entdeckung.max_tiefe muss > 0 sein")
 	}
 
-	if len(p.Bereiche) == 0 {
+	if len(p.Areas) == 0 {
 		add("keine [[bereich]]-Einträge")
 	}
 	var g float64
-	namen := map[string]bool{}
-	for _, b := range p.Bereiche {
-		g += b.Gewicht
+	nameList := map[string]bool{}
+	for _, b := range p.Areas {
+		g += b.Weight
 		if b.Name == "" {
 			add("bereich ohne name")
 		}
-		if namen[b.Name] {
+		if nameList[b.Name] {
 			add("bereich %q doppelt", b.Name)
 		}
-		namen[b.Name] = true
-		if !gueltigeArten[b.Art] {
-			add("bereich %q: ungültige art %q", b.Name, b.Art)
+		nameList[b.Name] = true
+		if !validKinds[b.Kind] {
+			add("bereich %q: ungültige art %q", b.Name, b.Kind)
 		}
-		if len(b.Seiten) == 0 {
+		if len(b.Pages) == 0 {
 			add("bereich %q: keine seiten", b.Name)
 		}
-		for _, s := range b.Seiten {
-			if !seitenRe.MatchString(s) && !strings.Contains(s, "wikipedia.org/wiki/") {
+		for _, s := range b.Pages {
+			if !pagesRe.MatchString(s) && !strings.Contains(s, "wikipedia.org/wiki/") {
 				add("bereich %q: ungültige seite %q (ohne https://, nur Host[/Pfad])", b.Name, s)
 			}
 		}
-		for l := range b.Suchen {
-			if !gueltigeSprachen[l] {
+		for l := range b.Searches {
+			if !validLangs[l] {
 				add("bereich %q: suchen.%s ist keine unterstützte Sprache", b.Name, l)
 			}
 		}
-		if b.SuchenQuelle != "" && b.SuchenQuelle != "plattform-kategorien" {
-			add("bereich %q: unbekannte suchen_quelle %q", b.Name, b.SuchenQuelle)
+		if b.SearchSource != "" && b.SearchSource != "plattform-kategorien" {
+			add("bereich %q: unbekannte suchen_quelle %q", b.Name, b.SearchSource)
 		}
 	}
-	if len(p.Bereiche) > 0 && math.Abs(g-1) > toleranz {
+	if len(p.Areas) > 0 && math.Abs(g-1) > tolerance {
 		add("bereich-Gewichte summieren sich auf %.2f statt 1", g)
 	}
 	return errs
@@ -231,15 +231,15 @@ func ValidateSet(ps []*Persona) []error {
 	var errs []error
 	ids, profile := map[string]string{}, map[string]string{}
 	for _, p := range ps {
-		f := filepath.Base(p.Datei)
+		f := filepath.Base(p.File)
 		if o, ok := ids[p.Persona.ID]; ok {
 			errs = append(errs, fmt.Errorf("id %q doppelt (%s, %s)", p.Persona.ID, o, f))
 		}
 		ids[p.Persona.ID] = f
-		if o, ok := profile[p.Persona.Profil]; ok {
-			errs = append(errs, fmt.Errorf("profil %q doppelt (%s, %s)", p.Persona.Profil, o, f))
+		if o, ok := profile[p.Persona.Profile]; ok {
+			errs = append(errs, fmt.Errorf("profil %q doppelt (%s, %s)", p.Persona.Profile, o, f))
 		}
-		profile[p.Persona.Profil] = f
+		profile[p.Persona.Profile] = f
 	}
 	return errs
 }
@@ -257,11 +257,11 @@ func (p *Persona) BraveLanguages() string {
 	return strings.Join(out, ",")
 }
 
-// AnzahlSeiten counts all start pages.
-func (p *Persona) AnzahlSeiten() int {
+// PageCount counts all start pages.
+func (p *Persona) PageCount() int {
 	n := 0
-	for _, b := range p.Bereiche {
-		n += len(b.Seiten)
+	for _, b := range p.Areas {
+		n += len(b.Pages)
 	}
 	return n
 }

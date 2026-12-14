@@ -14,14 +14,14 @@ import (
 	"strings"
 )
 
-var kandidaten = []string{"brave-browser", "brave", "brave-browser-stable"}
+var candidates = []string{"brave-browser", "brave", "brave-browser-stable"}
 
 // Binary returns the path to the installed Brave binary.
 func Binary() (string, error) {
 	if p := os.Getenv("SIAS_BRAVE"); p != "" {
 		return p, nil
 	}
-	for _, k := range kandidaten {
+	for _, k := range candidates {
 		if p, err := exec.LookPath(k); err == nil {
 			return p, nil
 		}
@@ -60,7 +60,7 @@ func standardDataDir() (string, error) {
 const DefaultProfile = "Default"
 
 // RealProfile: folder of your real profile – configured (sias profiles echt,
-// state.EchtesProfil) or DefaultProfile.
+// state.RealProfileDir) or DefaultProfile.
 func RealProfile(wish string) string {
 	if wish != "" {
 		return wish

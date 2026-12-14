@@ -46,11 +46,11 @@ type Filter struct {
 
 // New builds the filter for a persona. blocklistDir may be empty or missing.
 func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
-	f := &Filter{pdf: p.Entdeckung.PDF, blocked: map[string]bool{}, rate: NewRateLimiter(DefaultMinGap, DefaultWindow, DefaultPerWindow),
+	f := &Filter{pdf: p.Discovery.PDF, blocked: map[string]bool{}, rate: NewRateLimiter(DefaultMinGap, DefaultWindow, DefaultPerWindow),
 		discRate: NewRateLimiter(DiscoveredMinGap, DefaultWindow, DiscoveredPerWindow)}
 	seen := map[string]bool{}
-	for _, b := range p.Bereiche {
-		for _, s := range b.Seiten {
+	for _, b := range p.Areas {
+		for _, s := range b.Pages {
 			h := normHost(strings.SplitN(s, "/", 2)[0])
 			if h != "" && !seen[h] {
 				seen[h] = true
@@ -58,7 +58,7 @@ func New(p *persona.Persona, blocklistDir string) (*Filter, error) {
 			}
 		}
 	}
-	for s := range p.Persona.Suchmaschinen {
+	for s := range p.Persona.SearchEngines {
 		if h := exactHost(s); h != "" {
 			f.search = append(f.search, h)
 		}

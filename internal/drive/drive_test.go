@@ -60,8 +60,8 @@ func TestPickQueryAndEngine(t *testing.T) {
 	p, f, rng := setup(t)
 	s := &session{p: p, f: f, rng: rng, badMach: map[string]bool{}}
 	all := map[string]bool{}
-	for _, b := range p.Bereiche {
-		for _, qs := range b.Suchen {
+	for _, b := range p.Areas {
+		for _, qs := range b.Searches {
 			for _, q := range qs {
 				all[q] = true
 			}
@@ -86,17 +86,17 @@ func TestPickQueryAndEngine(t *testing.T) {
 }
 
 func TestMixFromStats(t *testing.T) {
-	m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.045, "getippt": 0.055, "lesezeichen": 0.066}})
+	m := MixFromStats(calibrate.Stats{Visits: 10, Transitions: map[string]float64{"formular": 0.045, "getippt": 0.055, "lesezeichen": 0.066}})
 	if m.Search < 0.04 || m.Search > 0.05 || m.Entry < 0.11 || m.Entry > 0.13 {
 		t.Fatalf("Mix unplausibel: %+v", m)
 	}
-	if m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.9}}); m.Search != 0.15 {
+	if m := MixFromStats(calibrate.Stats{Visits: 10, Transitions: map[string]float64{"formular": 0.9}}); m.Search != 0.15 {
 		t.Fatalf("Obergrenze greift nicht: %+v", m)
 	}
 }
 
 func TestOmnibox(t *testing.T) {
-	m := MixFromStats(calibrate.Stats{Besuche: 10, Uebergaenge: map[string]float64{"formular": 0.02, "suche_adressleiste": 0.06}})
+	m := MixFromStats(calibrate.Stats{Visits: 10, Transitions: map[string]float64{"formular": 0.02, "suche_adressleiste": 0.06}})
 	if m.Omnibox != 0.75 {
 		t.Fatalf("Anteil Adressleiste %v", m.Omnibox)
 	}
@@ -118,7 +118,7 @@ func TestDwellFactor(t *testing.T) {
 	p, f, _ := setup(t)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1))}, p, f, nil)
 	var engine string
-	for m := range p.Persona.Suchmaschinen {
+	for m := range p.Persona.SearchEngines {
 		engine = m
 	}
 	cases := []struct {
@@ -145,7 +145,7 @@ func TestAreaOfPage(t *testing.T) {
 		if i < 0 {
 			return "-"
 		}
-		return p.Bereiche[i].Name
+		return p.Areas[i].Name
 	}
 	games := areaOf(p, "www.reddit.com/r/incremental_games")
 	pcg := areaOf(p, "www.reddit.com/r/pcgaming")
@@ -191,12 +191,12 @@ func TestSearchHome(t *testing.T) {
 
 func TestReadTime(t *testing.T) {
 	p, f, _ := setup(t)
-	st := calibrate.Stats{Besuche: 1000, LesezeitN: [3]int{500, 500, 10},
-		LesezeitSeite: calibrate.Quantile{P10: 2, P50: 9, P90: 70},
-		LesezeitSuche: calibrate.Quantile{P10: 2, P50: 6, P90: 26},
-		LesezeitStart: calibrate.Quantile{P10: 2, P50: 22, P90: 400}}
+	st := calibrate.Stats{Visits: 1000, ReadTimeN: [3]int{500, 500, 10},
+		ReadTimePage:   calibrate.Quantile{P10: 2, P50: 9, P90: 70},
+		ReadTimeSearch: calibrate.Quantile{P10: 2, P50: 6, P90: 26},
+		ReadTimeStart:  calibrate.Quantile{P10: 2, P50: 22, P90: 400}}
 	m := MixFromStats(st)
-	if m.Lesezeit[calibrate.TypStart].Median != 0 {
+	if m.ReadTime[calibrate.TypeStart].Median != 0 {
 		t.Fatal("zu wenige Startseiten: Vorgabe erwartet")
 	}
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: m, DwellScale: 1}, p, f, nil)
@@ -217,7 +217,7 @@ func TestReadTime(t *testing.T) {
 
 func TestPause(t *testing.T) {
 	p, f, _ := setup(t)
-	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: Mix{Pause: 0.1, PauseSek: 270}, DwellScale: 1}, p, f, nil)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: Mix{Pause: 0.1, PauseSec: 270}, DwellScale: 1}, p, f, nil)
 	n := 0
 	for i := 0; i < 5000; i++ {
 		d := s.pause()
@@ -225,7 +225,7 @@ func TestPause(t *testing.T) {
 			continue
 		}
 		n++
-		if d < calibrate.PauseAb || d > 20*time.Minute {
+		if d < calibrate.PauseFrom || d > 20*time.Minute {
 			t.Fatalf("Pause %v", d)
 		}
 	}

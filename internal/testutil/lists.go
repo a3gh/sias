@@ -12,7 +12,7 @@ import (
 )
 
 // WriteLists creates in dir a malware list (name of the first safety.Source) with malware and
-// a UT1 archive with all safety.UT1Kategorien; ut1 fills individual categories (also others
+// a UT1 archive with all safety.UT1Categories; ut1 fills individual categories (also others
 // that must not be blocked). The malware list is padded to the minimum size.
 func WriteLists(dir string, malware []string, ut1 map[string][]string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -36,7 +36,7 @@ func WriteLists(dir string, malware []string, ut1 map[string][]string) error {
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	cats := map[string][]string{}
-	for _, c := range safety.UT1Kategorien {
+	for _, c := range safety.UT1Categories {
 		cats[c] = nil
 	}
 	for c, ds := range ut1 {

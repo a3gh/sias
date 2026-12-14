@@ -8,11 +8,11 @@ import (
 
 func TestWantMaps(t *testing.T) {
 	p, f, _ := setup(t)
-	trips := func(orte []string, share float64) int {
-		p.Persona.Orte = orte
+	trips := func(places []string, share float64) int {
+		p.Persona.Places = places
 		n := 0
 		for i := uint64(0); i < 2000; i++ {
-			s := newSession(Options{Rand: rand.New(rand.NewPCG(i, 7)), Mix: Mix{Karte: share}}, p, f, nil)
+			s := newSession(Options{Rand: rand.New(rand.NewPCG(i, 7)), Mix: Mix{MapsShare: share}}, p, f, nil)
 			for step := 0; step < 40; step++ {
 				if s.wantMaps() {
 					s.maps++
@@ -32,7 +32,7 @@ func TestWantMaps(t *testing.T) {
 
 func TestMapsMoves(t *testing.T) {
 	p, f, _ := setup(t)
-	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: Mix{KarteAnsichten: 18}}, p, f, nil)
+	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Mix: Mix{MapsViews: 18}}, p, f, nil)
 	var xs []int
 	for i := 0; i < 2001; i++ {
 		n := s.mapsMoves()

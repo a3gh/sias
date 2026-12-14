@@ -11,7 +11,7 @@ import (
 
 // Profile: active only 9–12 and 18–23 h, weekend twice as strong.
 func testStats() calibrate.Stats {
-	st := calibrate.Stats{Besuche: 1000, Sitzungen: 100}
+	st := calibrate.Stats{Visits: 1000, Sessions: 100}
 	var sum float64
 	for d := 0; d < 7; d++ {
 		for h := 0; h < 24; h++ {
@@ -22,17 +22,17 @@ func testStats() calibrate.Stats {
 					v = 2
 				}
 			}
-			st.Wochenprofil[d][h] = v
+			st.WeekProfile[d][h] = v
 			sum += v
 		}
 	}
-	for d := range st.Wochenprofil {
-		for h := range st.Wochenprofil[d] {
-			st.Wochenprofil[d][h] /= sum
+	for d := range st.WeekProfile {
+		for h := range st.WeekProfile[d] {
+			st.WeekProfile[d][h] /= sum
 		}
 	}
-	st.SitzungenProTag = calibrate.Quantile{P10: 2, P25: 3, P50: 4, P75: 5, P90: 7, Mittel: 4}
-	st.SitzungsdauerMin = calibrate.Quantile{P10: 0.5, P25: 7, P50: 27, P75: 60, P90: 95, Mittel: 40}
+	st.SessionsPerDay = calibrate.Quantile{P10: 2, P25: 3, P50: 4, P75: 5, P90: 7, Mean: 4}
+	st.SessionDurationMin = calibrate.Quantile{P10: 0.5, P25: 7, P50: 27, P75: 60, P90: 95, Mean: 40}
 	return st
 }
 
@@ -44,7 +44,7 @@ func TestSimulateFollowsProfile(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	from := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local) // Monday
 	to := from.AddDate(0, 0, 7*20)
-	ss := m.Simulate(rng, from, to, Autonom, func(time.Time) bool { return false })
+	ss := m.Simulate(rng, from, to, Autonomous, func(time.Time) bool { return false })
 
 	perDay := float64(len(ss)) / (7 * 20)
 	if perDay < 2.5 || perDay > 4.5 {
@@ -60,8 +60,8 @@ func TestSimulateFollowsProfile(t *testing.T) {
 		if s.Start.Second() == 0 && s.Start.Nanosecond() == 0 {
 			full++
 		}
-		if s.Dauer < MinSession || s.Dauer > MaxSession {
-			t.Errorf("Dauer %v außerhalb der Grenzen", s.Dauer)
+		if s.Duration < MinSession || s.Duration > MaxSession {
+			t.Errorf("Dauer %v außerhalb der Grenzen", s.Duration)
 		}
 		if wd := s.Start.Weekday(); wd == time.Saturday || wd == time.Sunday {
 			weekend++
@@ -123,23 +123,23 @@ func TestJeBetriebsstunde(t *testing.T) {
 	st := testStats()
 	for d := 0; d < 7; d++ {
 		for h := 18; h < 23; h++ {
-			st.Laufzeit[d][h] = 90 * 5.0 / 7 / 5 * 1 // 90 days, the same every hour
+			st.Uptime[d][h] = 90 * 5.0 / 7 / 5 * 1 // 90 days, the same every hour
 			st.Starts[d][h] = 90 * 3.0 / 7 / 5
 		}
 	}
-	var lauf float64
-	for d := range st.Laufzeit {
-		for h := range st.Laufzeit[d] {
-			lauf += st.Laufzeit[d][h]
+	var run float64
+	for d := range st.Uptime {
+		for h := range st.Uptime[d] {
+			run += st.Uptime[d][h]
 		}
 	}
-	st.InSitzungStd = 0.6 * lauf
-	st.SitzungsdauerMin = calibrate.Quantile{P10: 5, P25: 10, P50: 20, P75: 30, P90: 45}
+	st.InSessionHours = 0.6 * run
+	st.SessionDurationMin = calibrate.Quantile{P10: 5, P25: 10, P50: 20, P75: 30, P90: 45}
 	m, err := FromStats(st)
-	if err != nil || !m.JeBetriebsstunde {
+	if err != nil || !m.PerUptimeHour {
 		t.Fatalf("kein Modell je Betriebsstunde: %v", err)
 	}
-	if f := m.ModeFactor(Parallel, true); f > m.Boost || m.ModeFactor(Gemischt, true) > m.Boost {
+	if f := m.ModeFactor(Parallel, true); f > m.Boost || m.ModeFactor(Mixed, true) > m.Boost {
 		t.Fatalf("Faktor %v über Boost %v", f, m.Boost)
 	}
 	rng := rand.New(rand.NewPCG(7, 8))

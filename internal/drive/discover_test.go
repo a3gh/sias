@@ -21,7 +21,7 @@ func TestNotePageAndBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	ds.Zugelassen["neu.example"] = &discover.Domain{Bereich: p.Bereiche[0].Name, Seit: now}
+	ds.Admitted["neu.example"] = &discover.Domain{Area: p.Areas[0].Name, Since: now}
 	f.AddDiscovered(ds.Hosts())
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Discovery: ds, Log: func(string, ...any) {}}, p, f, nil)
 
@@ -32,13 +32,13 @@ func TestNotePageAndBlock(t *testing.T) {
 		{Href: "https://porn-seite.example/", Text: "x"},
 	}}
 	s.notePage(pg)
-	if k := ds.Kandidaten["fremd.example"]; k == nil || k.Treffer != 1 {
+	if k := ds.Candidates["fremd.example"]; k == nil || k.Hits != 1 {
 		t.Errorf("Kandidat %+v (je Seite einmal)", k)
 	}
-	if len(ds.Kandidaten) != 1 {
-		t.Errorf("Kandidaten %v", ds.Kandidaten)
+	if len(ds.Candidates) != 1 {
+		t.Errorf("Kandidaten %v", ds.Candidates)
 	}
-	if ds.Zugelassen["neu.example"].Besuche != 1 {
+	if ds.Admitted["neu.example"].Visits != 1 {
 		t.Error("Besuch nicht gezählt")
 	}
 
@@ -48,13 +48,13 @@ func TestNotePageAndBlock(t *testing.T) {
 	if !s.blockDiscovered(pg, err) {
 		t.Fatalf("nicht gesperrt: %v", err)
 	}
-	if ds.Zugelassen["neu.example"] != nil || ds.Gesperrt["neu.example"].Grund == "" {
+	if ds.Admitted["neu.example"] != nil || ds.Blocked["neu.example"].Reason == "" {
 		t.Error("Sperre nicht gespeichert")
 	}
 	if f.CheckURL("https://neu.example/") == nil {
 		t.Error("gesperrte Domain weiter im Filter")
 	}
-	if d, _ := discover.LoadFile(filepath.Join(dir, "d.json"), p.Persona.ID); d.Gesperrt["neu.example"].Grund == "" {
+	if d, _ := discover.LoadFile(filepath.Join(dir, "d.json"), p.Persona.ID); d.Blocked["neu.example"].Reason == "" {
 		t.Error("Sperre nicht sofort gespeichert")
 	}
 	// Load errors or login pages do not block.
@@ -79,8 +79,8 @@ func TestPickSeedWithoutDiscovery(t *testing.T) {
 func TestPickSeedDiscovered(t *testing.T) {
 	p, f, _ := setup(t)
 	ds, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)
-	for _, b := range p.Bereiche {
-		ds.Zugelassen["neu-"+b.Name+".example"] = &discover.Domain{Bereich: b.Name, Seit: time.Now()}
+	for _, b := range p.Areas {
+		ds.Admitted["neu-"+b.Name+".example"] = &discover.Domain{Area: b.Name, Since: time.Now()}
 	}
 	f.AddDiscovered(ds.Hosts())
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(9, 9)), Discovery: ds}, p, f, nil)
@@ -94,7 +94,7 @@ func TestPickSeedDiscovered(t *testing.T) {
 			t.Fatalf("Einstieg %s: %v", seed, err)
 		}
 	}
-	want := p.Entdeckung.NeuImThema + p.Entdeckung.Abdriften
+	want := p.Discovery.NewInTopic + p.Discovery.DriftAway
 	if got := float64(n) / float64(total); got < want-0.05 || got > want+0.05 {
 		t.Errorf("Anteil neuer Domains %.2f, erwartet etwa %.2f", got, want)
 	}
@@ -105,9 +105,9 @@ func TestLearnQueries(t *testing.T) {
 	ds, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Discovery: ds, Log: func(string, ...any) {}}, p, f, nil)
 	s.qArea = 0
-	area := p.Bereiche[0].Name
+	area := p.Areas[0].Name
 	var engine string
-	for m := range p.Persona.Suchmaschinen {
+	for m := range p.Persona.SearchEngines {
 		engine = m
 	}
 	cur := OmniboxURL(engine, "erste suche hier")
@@ -119,15 +119,15 @@ func TestLearnQueries(t *testing.T) {
 		{Href: other.String(), Text: "x"}, // filtered
 		{Href: "https://fremd.example/?q=nicht+von+der+suchmaschine"},
 	}})
-	if ds.Begriffe[area]["zweite ähnliche suche"] == nil || ds.AnzahlBegriffe() != 1 {
-		t.Errorf("Begriffe %v", ds.Begriffe)
+	if ds.Terms[area]["zweite ähnliche suche"] == nil || ds.TermCount() != 1 {
+		t.Errorf("Begriffe %v", ds.Terms)
 	}
 	// heading of an on-topic page.
 	s.topic = 0
-	thema := p.Bereiche[0].Themen[0]
-	s.notePage(pageInfo{Page: safety.Page{URL: "https://" + p.Bereiche[0].Seiten[0] + "/x", H1: "Neues über " + thema + " heute – Seite"}})
-	if ds.Begriffe[area]["neues über "+strings.ToLower(thema)+" heute"] == nil {
-		t.Errorf("Überschrift nicht gelernt: %v", ds.Begriffe[area])
+	topic := p.Areas[0].Topics[0]
+	s.notePage(pageInfo{Page: safety.Page{URL: "https://" + p.Areas[0].Pages[0] + "/x", H1: "Neues über " + topic + " heute – Seite"}})
+	if ds.Terms[area]["neues über "+strings.ToLower(topic)+" heute"] == nil {
+		t.Errorf("Überschrift nicht gelernt: %v", ds.Terms[area])
 	}
 	// Learned terms are searched.
 	found := false
@@ -146,9 +146,9 @@ func TestLearnQueriesWithoutDiscovery(t *testing.T) {
 	qs, _ := discover.LoadFile(filepath.Join(t.TempDir(), "d.json"), p.Persona.ID)
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Queries: qs, Log: func(string, ...any) {}}, p, f, nil)
 	s.qArea = 0
-	area := p.Bereiche[0].Name
+	area := p.Areas[0].Name
 	var engine string
-	for m := range p.Persona.Suchmaschinen {
+	for m := range p.Persona.SearchEngines {
 		engine = m
 	}
 	cur := OmniboxURL(engine, "erste suche hier")
@@ -157,11 +157,11 @@ func TestLearnQueriesWithoutDiscovery(t *testing.T) {
 		{Href: related.String(), Text: "zweite ähnliche suche"},
 		{Href: "https://fremd.example/artikel", Text: "Ein Artikel über etwas"},
 	}})
-	if qs.Begriffe[area]["zweite ähnliche suche"] == nil {
-		t.Errorf("Begriff nicht gelernt: %v", qs.Begriffe)
+	if qs.Terms[area]["zweite ähnliche suche"] == nil {
+		t.Errorf("Begriff nicht gelernt: %v", qs.Terms)
 	}
-	if len(qs.Kandidaten) != 0 {
-		t.Errorf("Kandidaten ohne Entdeckung: %v", qs.Kandidaten)
+	if len(qs.Candidates) != 0 {
+		t.Errorf("Kandidaten ohne Entdeckung: %v", qs.Candidates)
 	}
 	if h := s.pickDiscovered(0); h != "" {
 		t.Errorf("neue Domain ohne Entdeckung: %s", h)

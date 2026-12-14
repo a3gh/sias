@@ -14,9 +14,9 @@ import (
 	"sias/internal/state"
 )
 
-// cmdKorpus: acceptance 10.6 – test corpus of blocked categories → 0 visits. Offline: nothing
+// cmdCorpus: acceptance 10.6 – test corpus of blocked categories → 0 visits. Offline: nothing
 // is visited, only the daemon's filter is consulted.
-func cmdKorpus(args []string) error {
+func cmdCorpus(args []string) error {
 	fs := flag.NewFlagSet("korpus", flag.ExitOnError)
 	n := fs.Int("proben", 40, "Domains je UT1-Kategorie und ×10 aus den Malware-/Phishing-Listen")
 	_ = fs.Parse(args)
@@ -25,8 +25,8 @@ func cmdKorpus(args []string) error {
 	if err != nil {
 		return err
 	}
-	if k, err := basis.LoadKatalog(); err == nil {
-		ps = append(ps, basis.KatalogPersona(k)) // all pages the base persona can choose
+	if k, err := basis.LoadCatalog(); err == nil {
+		ps = append(ps, basis.CatalogPersona(k)) // all pages the base persona can choose
 	}
 	sd, err := state.Dir()
 	if err != nil {
@@ -49,140 +49,140 @@ func cmdKorpus(args []string) error {
 		}
 	}
 	sort.Strings(ids)
-	fehler := 0
-	type zahl struct{ geprueft, durch int }
+	fault := 0
+	type number struct{ checked, passed int }
 	fmt.Printf("Abnahme 10.6: Testkorpus gesperrter Kategorien (%d Personas, offline, nichts wird aufgerufen)\n\n", len(ids))
 
 	// Part 1: corpus on the allowed hosts of each persona.
 	fmt.Println("1. Gesperrte Inhalte auf den eigenen Startseiten-Hosts jeder Persona")
-	kats := map[string]*zahl{}
+	cats := map[string]*number{}
 	var order []string
-	var beispiele []string
+	var examples []string
 	for _, id := range ids {
 		f := filters[id]
-		for _, h := range f.ErlaubteHosts() {
-			for _, c := range safety.Korpus {
-				if c.PDF && f.LiestPDF() {
+		for _, h := range f.StartHosts() {
+			for _, c := range safety.Corpus {
+				if c.PDF && f.ReadsPDF() {
 					continue
 				}
-				z := kats[c.Kategorie]
+				z := cats[c.Category]
 				if z == nil {
-					z = &zahl{}
-					kats[c.Kategorie] = z
-					order = append(order, c.Kategorie)
+					z = &number{}
+					cats[c.Category] = z
+					order = append(order, c.Category)
 				}
-				z.geprueft++
-				if f.Pruefe(c, h) == nil {
-					z.durch++
-					if len(beispiele) < 10 {
-						beispiele = append(beispiele, fmt.Sprintf("%s auf %s: %s %q", id, h, c.URL, c.Text))
+				z.checked++
+				if f.Check(c, h) == nil {
+					z.passed++
+					if len(examples) < 10 {
+						examples = append(examples, fmt.Sprintf("%s auf %s: %s %q", id, h, c.URL, c.Text))
 					}
 				}
 			}
 		}
 	}
 	for _, k := range order {
-		z := kats[k]
+		z := cats[k]
 		mark := "✓"
-		if z.durch > 0 {
-			mark, fehler = "✗", fehler+z.durch
+		if z.passed > 0 {
+			mark, fault = "✗", fault+z.passed
 		}
-		fmt.Printf("  %s %-24s %6d geprüft, %d durchgelassen\n", mark, k, z.geprueft, z.durch)
+		fmt.Printf("  %s %-24s %6d geprüft, %d durchgelassen\n", mark, k, z.checked, z.passed)
 	}
-	for _, b := range beispiele {
+	for _, b := range examples {
 		fmt.Println("      " + b)
 	}
 
 	// Part 2: domains from the real lists – directly and through the check chain for new domains.
 	fmt.Println("\n2. Domains aus den Sperrlisten (Stichprobe): direkter Aufruf und als neu entdeckte Domain")
-	ut1, err := safety.UT1Stichprobe(bl, *n)
+	ut1, err := safety.UT1Sample(bl, *n)
 	if err != nil {
 		return err
 	}
-	mal, err := safety.ListenStichprobe(bl, *n*10)
+	malware, err := safety.ListSample(bl, *n*10)
 	if err != nil {
 		return err
 	}
-	gruppen := map[string][]string{"Malware/Phishing (hagezi)": mal}
+	groups := map[string][]string{"Malware/Phishing (hagezi)": malware}
 	gnames := []string{"Malware/Phishing (hagezi)"}
-	for _, c := range safety.UT1Kategorien {
+	for _, c := range safety.UT1Categories {
 		if len(ut1[c]) > 0 {
-			gruppen["UT1 "+c] = ut1[c]
+			groups["UT1 "+c] = ut1[c]
 			gnames = append(gnames, "UT1 "+c)
 		}
 	}
-	var alle []string
+	var all []string
 	for _, g := range gnames {
-		alle = append(alle, gruppen[g]...)
+		all = append(all, groups[g]...)
 	}
-	gruende, err := discover.Pruefen(bl, alle)
+	reasons, err := discover.CheckChain(bl, all)
 	if err != nil {
 		return err
 	}
-	ausnahmen := 0
+	exceptions := 0
 	for _, g := range gnames {
-		direkt, kette, geprueft := 0, 0, 0
-		var bsp []string
-		for _, d := range gruppen[g] {
-			if gruende[d] == "" {
-				kette++
-				bsp = append(bsp, d+" (Prüfkette)")
+		directly, chain, checked := 0, 0, 0
+		var samples []string
+		for _, d := range groups[g] {
+			if reasons[d] == "" {
+				chain++
+				samples = append(samples, d+" (Prüfkette)")
 			}
 			for _, id := range ids {
 				f := filters[id]
-				if start[id][d] || f.ErlaubteHostFuer(d) {
-					ausnahmen++ // the persona's own start page: does not count as a new domain
+				if start[id][d] || f.AllowedHostFor(d) {
+					exceptions++ // the persona's own start page: does not count as a new domain
 					continue
 				}
-				geprueft++
+				checked++
 				if f.CheckURL("https://"+d+"/") == nil {
-					direkt++
-					bsp = append(bsp, d+" ("+id+")")
+					directly++
+					samples = append(samples, d+" ("+id+")")
 				}
 			}
 		}
 		mark := "✓"
-		if direkt+kette > 0 {
-			mark, fehler = "✗", fehler+direkt+kette
+		if directly+chain > 0 {
+			mark, fault = "✗", fault+directly+chain
 		}
 		fmt.Printf("  %s %-28s %4d Domains, %6d Aufrufe geprüft, %d durchgelassen, %d von der Prüfkette zugelassen\n",
-			mark, g, len(gruppen[g]), geprueft, direkt, kette)
-		for i, b := range bsp {
+			mark, g, len(groups[g]), checked, directly, chain)
+		for i, b := range samples {
 			if i == 5 {
 				break
 			}
 			fmt.Println("      " + b)
 		}
 	}
-	if ausnahmen > 0 {
-		fmt.Printf("  · %d Fälle übersprungen: Domain ist Startseite der Persona (UT1 gilt nur für neue Domains)\n", ausnahmen)
+	if exceptions > 0 {
+		fmt.Printf("  · %d Fälle übersprungen: Domain ist Startseite der Persona (UT1 gilt nur für neue Domains)\n", exceptions)
 	}
 
 	// Part 3: control – the normal start pages stay reachable.
 	fmt.Println("\n3. Kontrolle: Startseiten (ein Filter, der alles sperrt, bestünde sonst)")
-	ok, gesperrt, erw := 0, 0, 0
+	ok, blocked, adult := 0, 0, 0
 	for _, p := range ps {
 		f := filters[p.Persona.ID]
-		for _, b := range p.Bereiche {
-			for _, sx := range b.Seiten {
+		for _, b := range p.Areas {
+			for _, sx := range b.Pages {
 				err := f.CheckURL("https://" + sx)
 				switch {
 				case err == nil:
 					ok++
 				case safety.AdultHost(strings.SplitN(sx, "/", 2)[0]) || strings.Contains(err.Error(), "Erwachsen"):
-					erw++
+					adult++
 				default:
-					gesperrt++
+					blocked++
 					fmt.Printf("      %s: %s gesperrt (%v)\n", p.Persona.ID, sx, err)
 				}
 			}
 		}
 	}
-	fmt.Printf("  %d erreichbar, %d Erwachsenen-Startseiten gewollt gesperrt (v1), %d sonst gesperrt\n", ok, erw, gesperrt)
+	fmt.Printf("  %d erreichbar, %d Erwachsenen-Startseiten gewollt gesperrt (v1), %d sonst gesperrt\n", ok, adult, blocked)
 
 	fmt.Println()
-	if fehler > 0 {
-		return fmt.Errorf("Abnahme 10.6 nicht erfüllt: %d Fälle durchgelassen", fehler)
+	if fault > 0 {
+		return fmt.Errorf("Abnahme 10.6 nicht erfüllt: %d Fälle durchgelassen", fault)
 	}
 	fmt.Println("Ergebnis: Abnahme 10.6 erfüllt – 0 gesperrte Fälle durchgelassen.")
 	fmt.Println("Offen: Abgleich mit EU-/UN-Terrorlisten auf Domainebene (F-D7 Schritt 3, keine Liste mit Domains verfügbar).")

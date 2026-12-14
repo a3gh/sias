@@ -160,7 +160,7 @@ func StartWatch(ctx context.Context, gw string, rng *rand.Rand) *Watch {
 	go func() {
 		high := 0
 		for {
-			d := time.Duration(vorgaben.NetzPruefMs+rng.IntN(vorgaben.NetzPruefSpanneMs)) * time.Millisecond
+			d := time.Duration(vorgaben.NetCheckMs+rng.IntN(vorgaben.NetCheckSpanMs)) * time.Millisecond
 			select {
 			case <-ctx.Done():
 				return

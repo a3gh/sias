@@ -44,21 +44,21 @@ func TestCheckFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(e.Zugelassen) != 2 || s.Zugelassen["good.example"] == nil || s.Zugelassen["relevant.example"] == nil {
-		t.Errorf("zugelassen %v", e.Zugelassen)
+	if len(e.Admitted) != 2 || s.Admitted["good.example"] == nil || s.Admitted["relevant.example"] == nil {
+		t.Errorf("zugelassen %v", e.Admitted)
 	}
-	if s.Zugelassen["relevant.example"].Bereich != "it-arbeit" {
+	if s.Admitted["relevant.example"].Area != "it-arbeit" {
 		t.Error("Bereich nicht übernommen")
 	}
-	if s.Gesperrt["mal.example"].Grund == "" || s.Gesperrt["adult-cat.example"].Grund != "UT1-Kategorie adult" {
-		t.Errorf("gesperrt %v", s.Gesperrt)
+	if s.Blocked["mal.example"].Reason == "" || s.Blocked["adult-cat.example"].Reason != "UT1-Kategorie adult" {
+		t.Errorf("gesperrt %v", s.Blocked)
 	}
-	if s.Kandidaten["once.example"] == nil {
+	if s.Candidates["once.example"] == nil {
 		t.Error("unreifer Kandidat verloren")
 	}
 	// Blocked stays blocked: further finds are ignored.
 	s.Note("adult-cat.example", "", "pc-gaming", 5, now)
-	if s.Kandidaten["adult-cat.example"] != nil {
+	if s.Candidates["adult-cat.example"] != nil {
 		t.Error("gesperrte Domain wieder Kandidat")
 	}
 	// Save and load, readable only by you.
@@ -72,8 +72,8 @@ func TestCheckFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s2.Zugelassen) != 2 || len(s2.Gesperrt) != 2 || len(s2.Kandidaten) != 1 {
-		t.Errorf("geladen: %d/%d/%d", len(s2.Zugelassen), len(s2.Gesperrt), len(s2.Kandidaten))
+	if len(s2.Admitted) != 2 || len(s2.Blocked) != 2 || len(s2.Candidates) != 1 {
+		t.Errorf("geladen: %d/%d/%d", len(s2.Admitted), len(s2.Blocked), len(s2.Candidates))
 	}
 }
 
@@ -87,19 +87,19 @@ func TestQuotaAndFade(t *testing.T) {
 		s.Note(h, "", "x", 0, now)
 	}
 	e, _ := s.Check(dir, now)
-	if len(e.Zugelassen) != NeuProTag {
-		t.Fatalf("%d am ersten Tag zugelassen", len(e.Zugelassen))
+	if len(e.Admitted) != NewPerDay {
+		t.Fatalf("%d am ersten Tag zugelassen", len(e.Admitted))
 	}
-	if e, _ := s.Check(dir, now.Add(time.Hour)); len(e.Zugelassen) != 0 {
+	if e, _ := s.Check(dir, now.Add(time.Hour)); len(e.Admitted) != 0 {
 		t.Error("Tageskontingent überschritten")
 	}
-	if e, _ := s.Check(dir, now.Add(25*time.Hour)); len(e.Zugelassen) != NeuProTag {
-		t.Errorf("am zweiten Tag %d", len(e.Zugelassen))
+	if e, _ := s.Check(dir, now.Add(25*time.Hour)); len(e.Admitted) != NewPerDay {
+		t.Errorf("am zweiten Tag %d", len(e.Admitted))
 	}
 	// Unused domains fade (F-D5).
-	e, _ = s.Check(dir, now.Add(Verblassen+48*time.Hour))
-	if e.Verblasst != 2*NeuProTag || len(s.Zugelassen) != 0 {
-		t.Errorf("verblasst %d, übrig %d", e.Verblasst, len(s.Zugelassen))
+	e, _ = s.Check(dir, now.Add(Fade+48*time.Hour))
+	if e.Faded != 2*NewPerDay || len(s.Admitted) != 0 {
+		t.Errorf("verblasst %d, übrig %d", e.Faded, len(s.Admitted))
 	}
 }
 
@@ -110,7 +110,7 @@ func TestCheckWithoutLists(t *testing.T) {
 	if _, err := s.Check(t.TempDir(), now); err == nil {
 		t.Error("ohne Listen kein Fehler")
 	}
-	if len(s.Zugelassen) != 0 {
+	if len(s.Admitted) != 0 {
 		t.Error("ohne Listen zugelassen")
 	}
 }
@@ -118,8 +118,8 @@ func TestCheckWithoutLists(t *testing.T) {
 func TestPick(t *testing.T) {
 	s := store(t)
 	now := time.Now()
-	s.Zugelassen["a.example"] = &Domain{Bereich: "x", Seit: now}
-	s.Zugelassen["b.example"] = &Domain{Bereich: "y", Seit: now}
+	s.Admitted["a.example"] = &Domain{Area: "x", Since: now}
+	s.Admitted["b.example"] = &Domain{Area: "y", Since: now}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 20 {
 		if h := s.Pick(rng, "x"); h != "a.example" {
@@ -149,11 +149,11 @@ func TestEligible(t *testing.T) {
 func TestMaxKandidaten(t *testing.T) {
 	s := store(t)
 	now := time.Now()
-	for i := range MaxKandidaten + 10 {
+	for i := range MaxCandidates + 10 {
 		s.Note(fmt.Sprintf("h%d.example", i), "", "x", 0, now.Add(time.Duration(i)*time.Second))
 	}
-	if len(s.Kandidaten) != MaxKandidaten {
-		t.Errorf("%d Kandidaten", len(s.Kandidaten))
+	if len(s.Candidates) != MaxCandidates {
+		t.Errorf("%d Kandidaten", len(s.Candidates))
 	}
 }
 
@@ -161,7 +161,7 @@ func TestMaxKandidaten(t *testing.T) {
 func TestBlockPersists(t *testing.T) {
 	s := store(t)
 	now := time.Now()
-	s.Zugelassen["neu.example"] = &Domain{Bereich: "x", Seit: now}
+	s.Admitted["neu.example"] = &Domain{Area: "x", Since: now}
 	s.changed = true
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestBlockPersists(t *testing.T) {
 	if err := s.Block("neu.example", "Inhaltsprüfung", now); err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := LoadFile(s.path, "jonas"); d.Gesperrt["neu.example"].Grund == "" {
+	if d, _ := LoadFile(s.path, "jonas"); d.Blocked["neu.example"].Reason == "" {
 		t.Fatal("Sperre nicht sofort gespeichert")
 	}
 	old.Note("anderes.example", "", "x", 0, now)
@@ -181,10 +181,10 @@ func TestBlockPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, _ := LoadFile(s.path, "jonas")
-	if d.Gesperrt["neu.example"].Grund == "" || d.Zugelassen["neu.example"] != nil {
+	if d.Blocked["neu.example"].Reason == "" || d.Admitted["neu.example"] != nil {
 		t.Error("älterer Stand hat die Sperre überschrieben")
 	}
-	if d.Kandidaten["anderes.example"] == nil {
+	if d.Candidates["anderes.example"] == nil {
 		t.Error("Änderung des älteren Standes verloren")
 	}
 }

@@ -104,7 +104,7 @@ func ExtractJSON(b []byte) ([]byte, error) {
 type Fingerprint map[string]string
 
 // Fields that must be identical between the real and the controlled Brave.
-var vergleichsfelder = []struct{ name, path string }{
+var compareFields = []struct{ name, path string }{
 	{"HTTP-Version", "http_version"},
 	{"User-Agent", "user_agent"},
 	{"JA4", "tls.ja4"},
@@ -121,7 +121,7 @@ func Parse(raw []byte) (Fingerprint, error) {
 		return nil, err
 	}
 	fp := Fingerprint{}
-	for _, f := range vergleichsfelder {
+	for _, f := range compareFields {
 		if v, ok := lookup(m, f.path); ok {
 			fp[f.name] = fmt.Sprint(v)
 		}
@@ -183,10 +183,10 @@ func headerOrder(m map[string]any) string {
 
 // Diff compares two fingerprints and returns the differing fields.
 type Diff struct {
-	Feld, A, B string
+	Field, A, B string
 }
 
-func Compare(a, b Fingerprint) (gleich []string, diffs []Diff) {
+func Compare(a, b Fingerprint) (same []string, diffs []Diff) {
 	keys := map[string]bool{}
 	for k := range a {
 		keys[k] = true
@@ -201,7 +201,7 @@ func Compare(a, b Fingerprint) (gleich []string, diffs []Diff) {
 	sort.Strings(ks)
 	for _, k := range ks {
 		if a[k] == b[k] {
-			gleich = append(gleich, k)
+			same = append(same, k)
 		} else {
 			diffs = append(diffs, Diff{k, a[k], b[k]})
 		}

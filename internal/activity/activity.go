@@ -78,13 +78,13 @@ func Locked() bool {
 // Decides whether a session starts.
 func (m *Monitor) UserActive() bool { return m.present(IdleLimit) }
 
-// StillThere: a running session only ends after NachIdle without input; the lock ends it at
+// StillThere: a running session only ends after AfterIdle without input; the lock ends it at
 // once. Someone reading or watching a video types nothing for minutes: with 5 min, sessions
 // ended after a median of 15 instead of the planned 31 min (13.12.2026).
-func (m *Monitor) StillThere() bool { return m.present(NachIdle) }
+func (m *Monitor) StillThere() bool { return m.present(AfterIdle) }
 
-// NachIdle: how long a running session may continue without your input.
-const NachIdle = vorgaben.NachIdle
+// AfterIdle: how long a running session may continue without your input.
+const AfterIdle = vorgaben.AfterIdle
 
 func (m *Monitor) present(limit time.Duration) bool {
 	if m == nil {

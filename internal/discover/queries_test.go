@@ -61,28 +61,28 @@ func TestNoteQueryFilters(t *testing.T) {
 		"startseite":                   false, // one word
 	}
 	for q, want := range ok {
-		if got := s.NoteQuery("pc-gaming", q, QuelleVerwandt, now); got != want {
+		if got := s.NoteQuery("pc-gaming", q, SourceRelated, now); got != want {
 			t.Errorf("NoteQuery(%q) = %v", q, got)
 		}
 	}
-	if s.NoteQuery("-", "guter begriff hier", QuelleVerwandt, now) {
+	if s.NoteQuery("-", "guter begriff hier", SourceRelated, now) {
 		t.Error("Begriff ohne Bereich gespeichert")
 	}
-	if s.AnzahlBegriffe() != 1 {
-		t.Errorf("%d Begriffe", s.AnzahlBegriffe())
+	if s.TermCount() != 1 {
+		t.Errorf("%d Begriffe", s.TermCount())
 	}
 }
 
 func TestPickQueryAndLimits(t *testing.T) {
 	s := store(t)
 	now := time.Now()
-	for i := range MaxBegriffe + 15 {
-		s.NoteQuery("x", fmt.Sprintf("begriff nummer %c%c", 'a'+i%26, 'a'+i/26), QuelleUeberschrift, now.Add(time.Duration(i)*time.Second))
+	for i := range MaxTerms + 15 {
+		s.NoteQuery("x", fmt.Sprintf("begriff nummer %c%c", 'a'+i%26, 'a'+i/26), SourceHeading, now.Add(time.Duration(i)*time.Second))
 	}
-	if n := len(s.Begriffe["x"]); n != MaxBegriffe {
+	if n := len(s.Terms["x"]); n != MaxTerms {
 		t.Errorf("%d Begriffe im Bereich", n)
 	}
-	s.NoteQuery("x", "größe der welt messen", QuelleUeberschrift, now)
+	s.NoteQuery("x", "größe der welt messen", SourceHeading, now)
 	rng := rand.New(rand.NewPCG(1, 1))
 	if q := s.PickQuery(rng, "x", "de", now); q != "größe der welt messen" {
 		t.Errorf("PickQuery(de) = %q", q)
@@ -91,9 +91,9 @@ func TestPickQueryAndLimits(t *testing.T) {
 		t.Error("PickQuery ohne passende Begriffe")
 	}
 	// Fade when unused.
-	s.fadeQueries(now.Add(BegriffVerblassen + 24*time.Hour))
-	if s.AnzahlBegriffe() != 0 {
-		t.Errorf("%d nicht verblasst", s.AnzahlBegriffe())
+	s.fadeQueries(now.Add(TermFade + 24*time.Hour))
+	if s.TermCount() != 0 {
+		t.Errorf("%d nicht verblasst", s.TermCount())
 	}
 }
 
@@ -127,10 +127,10 @@ func TestLoadDropsRejectedQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.Begriffe["a"]["io spiele !g"]; ok {
+	if _, ok := s.Terms["a"]["io spiele !g"]; ok {
 		t.Error("Bang beim Laden nicht verworfen")
 	}
-	if _, ok := s.Begriffe["a"]["io spiele shooter"]; !ok {
+	if _, ok := s.Terms["a"]["io spiele shooter"]; !ok {
 		t.Error("gültiger Begriff verworfen")
 	}
 }

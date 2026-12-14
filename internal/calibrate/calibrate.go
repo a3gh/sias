@@ -27,61 +27,61 @@ type Visit struct {
 	Transition int // core transition type (transition & 0xFF)
 	// Opener: opened in a new tab – opener_visit set AND the opener is in another tab. In the same
 	// tab Brave also sets opener_visit for address changes within a page (Maps, web apps):
-	// HerkunftAnsicht.
+	// OriginView.
 	Opener bool
-	// Herkunft: whether the opener or previous visit was on the same site (only the result of the
+	// Origin: whether the opener or previous visit was on the same site (only the result of the
 	// comparison is kept, no address).
-	Herkunft int
-	Karte    bool // Google Maps (every map view is a visit of its own)
-	// Vordergrund: time the page was visible in front, including later views within the same
+	Origin    int
+	MapsShare bool // Google Maps (every map view is a visit of its own)
+	// Foreground: time the page was visible in front, including later views within the same
 	// page; 0 = unknown. Unlike Duration without time in background tabs.
-	Vordergrund time.Duration
-	Typ         int
-	// Ansicht: for a view within a page, the time on the previous view (gap, from AnsichtAb on);
+	Foreground time.Duration
+	PageType   int
+	// View: for a view within a page, the time on the previous view (gap, from ViewFrom on);
 	// 0 = none or unknown.
-	Ansicht time.Duration
-	// Suche: new query or the same one again (paging, back); the term itself is not kept.
-	// Treffer: a result was opened from this results page.
-	Suche   int
-	Treffer bool
+	View time.Duration
+	// Search: new query or the same one again (paging, back); the term itself is not kept.
+	// Hits: a result was opened from this results page.
+	Search int
+	Hits   bool
 }
 
 // Search query of a visit.
 const (
-	SucheKeine = iota
-	SucheNeu
-	SucheGleich
+	SearchNone = iota
+	SearchNew
+	SearchSame
 )
 
-// AnsichtAb: shorter gaps between views are address changes by script, not a view anyone
+// ViewFrom: shorter gaps between views are address changes by script, not a view anyone
 // reads.
-const AnsichtAb = vorgaben.AnsichtAb
+const ViewFrom = vorgaben.ViewFrom
 
 // Page type for the reading time.
 const (
-	TypSeite = iota
-	TypSuche // results page of a search engine
-	TypStart // start page
+	TypePage   = iota
+	TypeSearch // results page of a search engine
+	TypeStart  // start page
 )
 
-// seitentyp estimates the page type from the address (only the type is kept).
-func seitentyp(raw string) int {
+// pageType estimates the page type from the address (only the type is kept).
+func pageType(raw string) int {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return TypSeite
+		return TypePage
 	}
 	switch h := strings.TrimPrefix(u.Hostname(), "www."); {
 	// Google's intermediate address /url?q=… is not a search but the way to the result.
 	case u.Query().Get("q") != "" && (h == "duckduckgo.com" || u.Path == "/search" && (h == "search.brave.com" || h == "bing.com" || strings.HasPrefix(h, "google."))):
-		return TypSuche
+		return TypeSearch
 	case strings.Trim(u.Path, "/") == "" && u.RawQuery == "":
-		return TypStart
+		return TypeStart
 	}
-	return TypSeite
+	return TypePage
 }
 
-// suchbegriff: query of a results page.
-func suchbegriff(raw string) string {
+// query: query of a results page.
+func query(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return ""
@@ -101,12 +101,12 @@ func IsMaps(raw string) bool {
 
 // Origin of a visit.
 const (
-	HerkunftUnbekannt = iota // neither previous visit nor opener (or outside the period)
-	HerkunftGleich           // opener/previous visit on the same site
-	HerkunftFremd            // opener/previous visit on another site
-	HerkunftSync             // synced from another device
-	HerkunftAnsicht          // new view within the same page (opener in the same tab)
-	HerkunftUnklar           // origin known, but tab unknown – does not count
+	OriginUnknown = iota // neither previous visit nor opener (or outside the period)
+	OriginSame           // opener/previous visit on the same site
+	OriginOther          // opener/previous visit on another site
+	OriginSync           // synced from another device
+	OriginView           // new view within the same page (opener in the same tab)
+	OriginUnclear        // origin known, but tab unknown – does not count
 )
 
 // Site: host without "www." – the same comparison as for the noise (same/other site).
@@ -143,78 +143,78 @@ const SessionGap = vorgaben.SessionGap
 
 // Stats are the stored distributions.
 type Stats struct {
-	ErzeugtAm        time.Time      `json:"erzeugt_am"`
-	Zeitraum         [2]string      `json:"zeitraum"`
-	Tage             int            `json:"tage"`
-	Besuche          int            `json:"besuche"`
-	Sitzungen        int            `json:"sitzungen"`
-	Wochenprofil     [7][24]float64 `json:"wochenprofil"` // share of visits per weekday (0=Mon) x hour
-	SitzungenProTag  Quantile       `json:"sitzungen_pro_tag"`
-	SitzungsdauerMin Quantile       `json:"sitzungsdauer_min"`
+	CreatedAt          time.Time      `json:"erzeugt_am"`
+	Period             [2]string      `json:"zeitraum"`
+	Days               int            `json:"tage"`
+	Visits             int            `json:"besuche"`
+	Sessions           int            `json:"sitzungen"`
+	WeekProfile        [7][24]float64 `json:"wochenprofil"` // share of visits per weekday (0=Mon) x hour
+	SessionsPerDay     Quantile       `json:"sitzungen_pro_tag"`
+	SessionDurationMin Quantile       `json:"sitzungsdauer_min"`
 	// Sessions on this computer (without visits via sync): starts per weekday × hour and time in
 	// sessions in hours (plus 5 min lead-in per session). Together with the uptime this gives the
 	// start rate per operating hour and the share of uptime in which you browse.
-	Starts       [7][24]float64 `json:"sitzungsstarts"`
-	InSitzungStd float64        `json:"in_sitzung_std"`
-	// Laufzeit: when the computer ran in the same period, in hours per weekday × hour (boot list,
+	Starts         [7][24]float64 `json:"sitzungsstarts"`
+	InSessionHours float64        `json:"in_sitzung_std"`
+	// Uptime: when the computer ran in the same period, in hours per weekday × hour (boot list,
 	// internal/uptime); empty = unknown. Set by the caller, not by Compute.
-	Laufzeit            [7][24]float64     `json:"laufzeit_std"`
-	SeitenProSitzung    Quantile           `json:"seiten_pro_sitzung"`
-	VerweildauerSek     Quantile           `json:"verweildauer_sek"`
-	AbstandInSitzungSek Quantile           `json:"abstand_in_sitzung_sek"`
-	Uebergaenge         map[string]float64 `json:"uebergaenge"` // share link/typed/bookmark/search/...
+	Uptime          [7][24]float64     `json:"laufzeit_std"`
+	PagesPerSession Quantile           `json:"seiten_pro_sitzung"`
+	DwellSec        Quantile           `json:"verweildauer_sek"`
+	GapInSessionSec Quantile           `json:"abstand_in_sitzung_sek"`
+	Transitions     map[string]float64 `json:"uebergaenge"` // share link/typed/bookmark/search/...
 	// New tabs (P4): share of links opened in a new tab, split into links to the same site and to
-	// another one. Einstieg: share of "other site in new tab" among all links to another site in a
+	// another one. Entry: share of "other site in new tab" among all links to another site in a
 	// new tab or without origin – that is how the noise opens entries and searches (an extension
 	// cannot produce typed visits).
-	NeuerTabGleich   float64 `json:"neuer_tab_gleiche_seite"`
-	NeuerTabFremd    float64 `json:"neuer_tab_andere_seite"`
-	NeuerTabEinstieg float64 `json:"neuer_tab_einstieg"`
+	NewTabSame  float64 `json:"neuer_tab_gleiche_seite"`
+	NewTabOther float64 `json:"neuer_tab_andere_seite"`
+	NewTabEntry float64 `json:"neuer_tab_einstieg"`
 	// number of link visits per origin (synced ones excluded), basis of the shares.
-	LinksGleich       int `json:"links_gleiche_seite"`
-	LinksFremd        int `json:"links_andere_seite"`
-	LinksOhneHerkunft int `json:"links_ohne_herkunft"`
-	// LinksAnsicht: new views within a page (no click to a new page, no new tab); they do not
+	LinksSame     int `json:"links_gleiche_seite"`
+	LinksOther    int `json:"links_andere_seite"`
+	LinksNoOrigin int `json:"links_ohne_herkunft"`
+	// LinksView: new views within a page (no click to a new page, no new tab); they do not
 	// count in the shares.
-	LinksAnsicht int `json:"links_ansichten"`
-	// Lesezeit (P4): foreground time per page in seconds, by page type, from 1 s on (below are
-	// transit pages); LesezeitN: number of pages per type.
-	LesezeitSuche Quantile `json:"lesezeit_suche_sek"`
-	LesezeitStart Quantile `json:"lesezeit_start_sek"`
-	LesezeitSeite Quantile `json:"lesezeit_seite_sek"`
-	LesezeitN     [3]int   `json:"lesezeit_anzahl"`
-	// Ansicht: time per view within a page (web apps), from AnsichtAb on; AnsichtN: count.
-	Ansicht  Quantile `json:"ansicht_sek"`
-	AnsichtN int      `json:"ansicht_anzahl"`
-	// Pausen: share of gaps over PauseAb before a new page (within a session) and their length –
+	LinksView int `json:"links_ansichten"`
+	// ReadTime (P4): foreground time per page in seconds, by page type, from 1 s on (below are
+	// transit pages); ReadTimeN: number of pages per type.
+	ReadTimeSearch Quantile `json:"lesezeit_suche_sek"`
+	ReadTimeStart  Quantile `json:"lesezeit_start_sek"`
+	ReadTimePage   Quantile `json:"lesezeit_seite_sek"`
+	ReadTimeN      [3]int   `json:"lesezeit_anzahl"`
+	// View: time per view within a page (web apps), from ViewFrom on; ViewN: count.
+	View  Quantile `json:"ansicht_sek"`
+	ViewN int      `json:"ansicht_anzahl"`
+	// Pausen: share of gaps over PauseFrom before a new page (within a session) and their length –
 	// another window, a conversation, coffee.
-	PausenAnteil float64 `json:"pausen_anteil"`
+	PausesShare float64 `json:"pausen_anteil"`
 	// Searches (12.12.2026): share of new queries among the new pages; share with an opened result;
 	// share of searches without a result that are directly followed by the next search.
-	SuchenN      int      `json:"suchen_anzahl"`
-	SuchenAnteil float64  `json:"suchen_anteil"`
-	SucheTreffer float64  `json:"suche_treffer"`
-	SucheErneut  float64  `json:"suche_erneut"`
-	PausenSek    Quantile `json:"pausen_sek"`
+	SearchN     int      `json:"suchen_anzahl"`
+	SearchShare float64  `json:"suchen_anteil"`
+	SearchHit   float64  `json:"suche_treffer"`
+	SearchAgain float64  `json:"suche_erneut"`
+	PausesSec   Quantile `json:"pausen_sek"`
 	// New pages: without views within a page, reloads, maps, repetitions of the same search and
 	// bookmarks (folder opened at once). AbstandNeu: time between two of them.
-	NeueSeiten    int      `json:"neue_seiten"`
-	AbstandNeuSek Quantile `json:"abstand_neue_seiten_sek"`
+	NewPages  int      `json:"neue_seiten"`
+	GapNewSec Quantile `json:"abstand_neue_seiten_sek"`
 
 	// Maps (P4): share of sessions with Google Maps and views per trip (visits on Maps without a
 	// longer interruption).
-	KartenSitzungen float64  `json:"karten_sitzungen"`
-	KartenAnsichten Quantile `json:"karten_ansichten"`
+	MapSessions float64  `json:"karten_sitzungen"`
+	MapViews    Quantile `json:"karten_ansichten"`
 }
 
 // Quantile summarises a distribution.
 type Quantile struct {
-	P10    float64 `json:"p10"`
-	P25    float64 `json:"p25"`
-	P50    float64 `json:"p50"`
-	P75    float64 `json:"p75"`
-	P90    float64 `json:"p90"`
-	Mittel float64 `json:"mittel"`
+	P10  float64 `json:"p10"`
+	P25  float64 `json:"p25"`
+	P50  float64 `json:"p50"`
+	P75  float64 `json:"p75"`
+	P90  float64 `json:"p90"`
+	Mean float64 `json:"mittel"`
 }
 
 // Chromium timestamp: microseconds since 1601-01-01 UTC. The difference to the Unix epoch does
@@ -244,11 +244,11 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 		defer rows.Close()
 		site := map[int64]string{}
 		tabs := map[int64]int64{}
-		such := map[int64]int{}       // visit → position in out of the search it came from (results page, redirect)
-		letzte := -1                  // position of the last new search in out
-		lastQ := ""                   // last query, only for comparison
-		doc := map[int64]int{}        // visit → position of its page in out (for views within it)
-		grenze := map[int]time.Time{} // page (position in out) → start of its last view
+		search := map[int64]int{}    // visit → position in out of the search it came from (results page, redirect)
+		lastOne := -1                // position of the last new search in out
+		lastQ := ""                  // last query, only for comparison
+		doc := map[int64]int{}       // visit → position of its page in out (for views within it)
+		limit := map[int]time.Time{} // page (position in out) → start of its last view
 		for rows.Next() {
 			var id, t, d, tr, fv, op, tab, fg int64
 			var sync bool
@@ -264,68 +264,68 @@ func ReadHistory(profileDir string, since time.Time) ([]Visit, error) {
 			if src == 0 {
 				src = fv
 			}
-			istSuche := seitentyp(raw) == TypSuche
-			if i, ok := such[src]; ok && !istSuche {
+			isSearch := pageType(raw) == TypeSearch
+			if i, ok := search[src]; ok && !isSearch {
 				// result, also via intermediate addresses of the search engine (/url?q=…).
 				if here != site[src] || !strings.Contains(here, "google.") {
-					out[i].Treffer = true
+					out[i].Hits = true
 				}
 				if u&qualChainEnd == 0 || strings.Contains(here, "google.") {
-					such[id] = i
+					search[id] = i
 				}
 			}
 			if !keepVisit(u) || fromChrome(t).Before(since) {
 				continue
 			}
-			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), Karte: IsMaps(raw)}
+			v := Visit{Time: fromChrome(t).Local(), Duration: time.Duration(d) * time.Microsecond, Transition: int(u & 0xFF), MapsShare: IsMaps(raw)}
 			from, ok := site[src]
 			switch {
 			case sync:
-				v.Herkunft = HerkunftSync
+				v.Origin = OriginSync
 			case src == 0 || !ok:
-				v.Herkunft = HerkunftUnbekannt
+				v.Origin = OriginUnknown
 			case tab <= 0 || tabs[src] <= 0:
-				v.Herkunft = HerkunftUnklar
+				v.Origin = OriginUnclear
 			case op != 0 && tab == tabs[op]:
-				v.Herkunft = HerkunftAnsicht
+				v.Origin = OriginView
 			case from == here:
-				v.Herkunft = HerkunftGleich
+				v.Origin = OriginSame
 			default:
-				v.Herkunft = HerkunftFremd
+				v.Origin = OriginOther
 			}
-			v.Opener = op != 0 && (v.Herkunft == HerkunftGleich || v.Herkunft == HerkunftFremd)
-			if istSuche && !sync {
-				q := strings.ToLower(strings.TrimSpace(suchbegriff(raw)))
-				if v.Suche = SucheGleich; q != lastQ {
-					v.Suche, lastQ = SucheNeu, q
-					such[id] = len(out)
-				} else if i, ok := such[src]; ok {
-					such[id] = i
-				} else if letzte >= 0 {
-					such[id] = letzte
+			v.Opener = op != 0 && (v.Origin == OriginSame || v.Origin == OriginOther)
+			if isSearch && !sync {
+				q := strings.ToLower(strings.TrimSpace(query(raw)))
+				if v.Search = SearchSame; q != lastQ {
+					v.Search, lastQ = SearchNew, q
+					search[id] = len(out)
+				} else if i, ok := search[src]; ok {
+					search[id] = i
+				} else if lastOne >= 0 {
+					search[id] = lastOne
 				}
-				if v.Suche == SucheNeu {
-					letzte = len(out)
+				if v.Search == SearchNew {
+					lastOne = len(out)
 				}
 			}
-			if fg > 0 && !sync && !v.Karte {
-				v.Vordergrund, v.Typ = time.Duration(fg)*time.Microsecond, seitentyp(raw)
+			if fg > 0 && !sync && !v.MapsShare {
+				v.Foreground, v.PageType = time.Duration(fg)*time.Microsecond, pageType(raw)
 			}
-			if i, ok := doc[op]; ok && v.Herkunft == HerkunftAnsicht {
+			if i, ok := doc[op]; ok && v.Origin == OriginView {
 				doc[id] = i
-				out[i].Vordergrund += v.Vordergrund
-				v.Vordergrund = 0
+				out[i].Foreground += v.Foreground
+				v.Foreground = 0
 				// Time per view: gap between two views. The page's reading time keeps all views (Brave
 				// attributes them to the first visit): many pages change their address by themselves after
 				// seconds; measured up to the first view, the start page would drop from 22 s to 7 s
-				// (13.12.2026). Address changes below AnsichtAb do not count.
-				if g, ok := grenze[i]; !ok {
-					if v.Time.Sub(out[i].Time) >= AnsichtAb {
-						grenze[i] = v.Time
+				// (13.12.2026). Address changes below ViewFrom do not count.
+				if g, ok := limit[i]; !ok {
+					if v.Time.Sub(out[i].Time) >= ViewFrom {
+						limit[i] = v.Time
 					}
-				} else if gap := v.Time.Sub(g); gap >= AnsichtAb {
-					v.Ansicht = gap
-					grenze[i] = v.Time
+				} else if gap := v.Time.Sub(g); gap >= ViewFrom {
+					v.View = gap
+					limit[i] = v.Time
 				}
 			} else {
 				doc[id] = len(out)
@@ -344,10 +344,10 @@ func ScanVisits(profileDir string, since time.Time, fn func(t time.Time, rawURL,
 	return scanVisits(profileDir, since, keepVisit, fn)
 }
 
-// ScanVisitsMitWeiterleitungen like ScanVisits, but with all entries of redirects (only
+// ScanVisitsWithRedirects like ScanVisits, but with all entries of redirects (only
 // embedded frames are missing): check pages (captchas, Cloudflare) are almost always
 // redirects (sias captchas, acceptance 10.7).
-func ScanVisitsMitWeiterleitungen(profileDir string, since time.Time, fn func(t time.Time, rawURL, title string)) error {
+func ScanVisitsWithRedirects(profileDir string, since time.Time, fn func(t time.Time, rawURL, title string)) error {
 	return scanVisits(profileDir, since, func(u uint32) bool {
 		core := int(u & 0xFF)
 		return core != tAutoSubframe && core != tManualSubframe
@@ -422,9 +422,9 @@ func keepVisit(u uint32) bool {
 	return false
 }
 
-// lokaleSitzungen: sessions only from visits on this computer (sync from the phone excluded):
+// localSessions: sessions only from visits on this computer (sync from the phone excluded):
 // starts per weekday × hour and time in sessions including 5 min lead-in, in hours.
-func lokaleSitzungen(vs []Visit) (starts [7][24]float64, std float64) {
+func localSessions(vs []Visit) (starts [7][24]float64, std float64) {
 	var start, prev time.Time
 	flush := func() {
 		if start.IsZero() {
@@ -435,7 +435,7 @@ func lokaleSitzungen(vs []Visit) (starts [7][24]float64, std float64) {
 		std += (prev.Sub(start) + 5*time.Minute).Hours()
 	}
 	for _, v := range vs {
-		if v.Herkunft == HerkunftSync {
+		if v.Origin == OriginSync {
 			continue
 		}
 		if start.IsZero() || v.Time.Sub(prev) > SessionGap {
@@ -450,34 +450,34 @@ func lokaleSitzungen(vs []Visit) (starts [7][24]float64, std float64) {
 
 // Compute computes the distributions from sorted visits.
 func Compute(vs []Visit) Stats {
-	st := Stats{ErzeugtAm: time.Now(), Besuche: len(vs), Uebergaenge: map[string]float64{}}
+	st := Stats{CreatedAt: time.Now(), Visits: len(vs), Transitions: map[string]float64{}}
 	if len(vs) == 0 {
 		return st
 	}
 	sort.Slice(vs, func(i, j int) bool { return vs[i].Time.Before(vs[j].Time) })
 	first, last := vs[0].Time, vs[len(vs)-1].Time
-	st.Zeitraum = [2]string{first.Format("2006-01-02"), last.Format("2006-01-02")}
-	st.Tage = int(last.Sub(first).Hours()/24) + 1
+	st.Period = [2]string{first.Format("2006-01-02"), last.Format("2006-01-02")}
+	st.Days = int(last.Sub(first).Hours()/24) + 1
 
 	// weekly profile
 	for _, v := range vs {
 		wd := (int(v.Time.Weekday()) + 6) % 7 // Mon=0
-		st.Wochenprofil[wd][v.Time.Hour()]++
+		st.WeekProfile[wd][v.Time.Hour()]++
 	}
-	for d := range st.Wochenprofil {
-		for h := range st.Wochenprofil[d] {
-			st.Wochenprofil[d][h] /= float64(len(vs))
+	for d := range st.WeekProfile {
+		for h := range st.WeekProfile[d] {
+			st.WeekProfile[d][h] /= float64(len(vs))
 		}
 	}
 
 	// sessions
-	var dauer, seiten, abstand []float64
-	proTag := map[string]float64{}
+	var duration, pages, gapsSec []float64
+	perDay := map[string]float64{}
 	start, prev, n := vs[0].Time, vs[0].Time, 1
 	flush := func() {
-		dauer = append(dauer, prev.Sub(start).Minutes())
-		seiten = append(seiten, float64(n))
-		proTag[start.Format("2006-01-02")]++
+		duration = append(duration, prev.Sub(start).Minutes())
+		pages = append(pages, float64(n))
+		perDay[start.Format("2006-01-02")]++
 	}
 	for _, v := range vs[1:] {
 		gap := v.Time.Sub(prev)
@@ -485,102 +485,102 @@ func Compute(vs []Visit) Stats {
 			flush()
 			start, n = v.Time, 0
 		} else {
-			abstand = append(abstand, gap.Seconds())
+			gapsSec = append(gapsSec, gap.Seconds())
 		}
 		prev = v.Time
 		n++
 	}
 	flush()
-	st.Sitzungen = len(dauer)
-	st.Starts, st.InSitzungStd = lokaleSitzungen(vs)
+	st.Sessions = len(duration)
+	st.Starts, st.InSessionHours = localSessions(vs)
 
-	tage := make([]float64, 0, st.Tage)
-	for d := 0; d < st.Tage; d++ {
-		tage = append(tage, proTag[first.AddDate(0, 0, d).Format("2006-01-02")])
+	days := make([]float64, 0, st.Days)
+	for d := 0; d < st.Days; d++ {
+		days = append(days, perDay[first.AddDate(0, 0, d).Format("2006-01-02")])
 	}
 
-	var verweil []float64
+	var dwell []float64
 	for _, v := range vs {
 		if v.Duration > 0 && v.Duration < 2*time.Hour {
-			verweil = append(verweil, v.Duration.Seconds())
+			dwell = append(dwell, v.Duration.Seconds())
 		}
 	}
 
-	st.KartenSitzungen, st.KartenAnsichten = karten(vs)
-	st.suchen(vs)
-	st.PausenAnteil, st.PausenSek = pausen(vs)
-	st.NeueSeiten, st.AbstandNeuSek = neueSeiten(vs)
-	var lese [3][]float64
+	st.MapSessions, st.MapViews = mapsStats(vs)
+	st.search(vs)
+	st.PausesShare, st.PausesSec = pauses(vs)
+	st.NewPages, st.GapNewSec = newPages(vs)
+	var reads [3][]float64
 	for _, v := range vs {
-		if v.Vordergrund >= time.Second && v.Vordergrund < 2*time.Hour && v.Transition != tReload {
-			lese[v.Typ] = append(lese[v.Typ], v.Vordergrund.Seconds())
+		if v.Foreground >= time.Second && v.Foreground < 2*time.Hour && v.Transition != tReload {
+			reads[v.PageType] = append(reads[v.PageType], v.Foreground.Seconds())
 		}
 	}
-	st.LesezeitSeite, st.LesezeitSuche, st.LesezeitStart = quantile(lese[TypSeite]), quantile(lese[TypSuche]), quantile(lese[TypStart])
-	for i := range lese {
-		st.LesezeitN[i] = len(lese[i])
+	st.ReadTimePage, st.ReadTimeSearch, st.ReadTimeStart = quantile(reads[TypePage]), quantile(reads[TypeSearch]), quantile(reads[TypeStart])
+	for i := range reads {
+		st.ReadTimeN[i] = len(reads[i])
 	}
-	var ansicht []float64
+	var view []float64
 	for _, v := range vs {
-		if v.Ansicht > 0 && v.Ansicht < 2*time.Hour {
-			ansicht = append(ansicht, v.Ansicht.Seconds())
+		if v.View > 0 && v.View < 2*time.Hour {
+			view = append(view, v.View.Seconds())
 		}
 	}
-	st.Ansicht, st.AnsichtN = quantile(ansicht), len(ansicht)
-	st.SitzungenProTag = quantile(tage)
-	st.SitzungsdauerMin = quantile(dauer)
-	st.SeitenProSitzung = quantile(seiten)
-	st.VerweildauerSek = quantile(verweil)
-	st.AbstandInSitzungSek = quantile(abstand)
+	st.View, st.ViewN = quantile(view), len(view)
+	st.SessionsPerDay = quantile(days)
+	st.SessionDurationMin = quantile(duration)
+	st.PagesPerSession = quantile(pages)
+	st.DwellSec = quantile(dwell)
+	st.GapInSessionSec = quantile(gapsSec)
 
-	neuGleich, neuFremd := 0, 0
+	newSame, newOther := 0, 0
 	for _, v := range vs {
-		st.Uebergaenge[transitionName(v.Transition)]++
+		st.Transitions[transitionName(v.Transition)]++
 		if v.Transition != tLink {
 			continue
 		}
-		switch v.Herkunft {
-		case HerkunftGleich:
-			st.LinksGleich++
+		switch v.Origin {
+		case OriginSame:
+			st.LinksSame++
 			if v.Opener {
-				neuGleich++
+				newSame++
 			}
-		case HerkunftFremd:
-			st.LinksFremd++
+		case OriginOther:
+			st.LinksOther++
 			if v.Opener {
-				neuFremd++
+				newOther++
 			}
-		case HerkunftUnbekannt:
-			st.LinksOhneHerkunft++
-		case HerkunftAnsicht:
-			st.LinksAnsicht++
+		case OriginUnknown:
+			st.LinksNoOrigin++
+		case OriginView:
+			st.LinksView++
 		}
 	}
-	if st.LinksGleich > 0 {
-		st.NeuerTabGleich = float64(neuGleich) / float64(st.LinksGleich)
+	if st.LinksSame > 0 {
+		st.NewTabSame = float64(newSame) / float64(st.LinksSame)
 	}
-	if st.LinksFremd > 0 {
-		st.NeuerTabFremd = float64(neuFremd) / float64(st.LinksFremd)
+	if st.LinksOther > 0 {
+		st.NewTabOther = float64(newOther) / float64(st.LinksOther)
 	}
-	if n := neuFremd + st.LinksOhneHerkunft; n > 0 {
-		st.NeuerTabEinstieg = float64(neuFremd) / float64(n)
+	if n := newOther + st.LinksNoOrigin; n > 0 {
+		st.NewTabEntry = float64(newOther) / float64(n)
 	}
-	for k := range st.Uebergaenge {
-		st.Uebergaenge[k] /= float64(len(vs))
+	for k := range st.Transitions {
+		st.Transitions[k] /= float64(len(vs))
 	}
 	return st
 }
 
-// neueSeite: views, reloads, maps, the same search again and bookmarks (folder opened at
+// newPage: views, reloads, maps, the same search again and bookmarks (folder opened at
 // once) are not new pages.
-func (v *Visit) neueSeite() bool {
-	return v.Herkunft != HerkunftSync && (v.Herkunft != HerkunftAnsicht || v.Suche == SucheNeu) && v.Transition != tReload &&
-		!v.Karte && v.Suche != SucheGleich && v.Transition != tAutoBookmark
+func (v *Visit) newPage() bool {
+	return v.Origin != OriginSync && (v.Origin != OriginView || v.Search == SearchNew) && v.Transition != tReload &&
+		!v.MapsShare && v.Search != SearchSame && v.Transition != tAutoBookmark
 }
 
-// Sitzungen splits time-sorted visits at gaps over SessionGap; sessions with fewer than minB
+// Sessions splits time-sorted visits at gaps over SessionGap; sessions with fewer than minB
 // visits are dropped (as with the classifier).
-func Sitzungen(vs []Visit, minB int) [][]Visit {
+func Sessions(vs []Visit, minB int) [][]Visit {
 	var out [][]Visit
 	a := 0
 	for i := 1; i <= len(vs); i++ {
@@ -595,13 +595,13 @@ func Sitzungen(vs []Visit, minB int) [][]Visit {
 	return out
 }
 
-// neueSeiten: number of new pages and the gap between them within a session.
-func neueSeiten(vs []Visit) (int, Quantile) {
+// newPages: number of new pages and the gap between them within a session.
+func newPages(vs []Visit) (int, Quantile) {
 	n := 0
 	var gaps []float64
 	var last time.Time
 	for i := range vs {
-		if !vs[i].neueSeite() {
+		if !vs[i].newPage() {
 			continue
 		}
 		if g := vs[i].Time.Sub(last); n > 0 && g <= SessionGap {
@@ -613,37 +613,37 @@ func neueSeiten(vs []Visit) (int, Quantile) {
 	return n, quantile(gaps)
 }
 
-// suchen: share of new searches among the new pages and what follows a search.
-func (st *Stats) suchen(vs []Visit) {
-	n, treffer, ohne, erneut, seiten := 0, 0, 0, 0, 0
-	var offen *Visit // last search without a result
+// search: share of new searches among the new pages and what follows a search.
+func (st *Stats) search(vs []Visit) {
+	n, hits, without, again, pages := 0, 0, 0, 0, 0
+	var open *Visit // last search without a result
 	for i := range vs {
 		v := &vs[i]
-		if !v.neueSeite() {
+		if !v.newPage() {
 			continue
 		}
-		seiten++
-		if offen != nil && v.Suche == SucheNeu && v.Time.Sub(offen.Time) <= SessionGap {
-			erneut++
+		pages++
+		if open != nil && v.Search == SearchNew && v.Time.Sub(open.Time) <= SessionGap {
+			again++
 		}
-		offen = nil
-		if v.Suche != SucheNeu {
+		open = nil
+		if v.Search != SearchNew {
 			continue
 		}
 		n++
-		if v.Treffer {
-			treffer++
+		if v.Hits {
+			hits++
 		} else {
-			ohne++
-			offen = v
+			without++
+			open = v
 		}
 	}
-	st.SuchenN = n
+	st.SearchN = n
 	if n > 0 {
-		st.SuchenAnteil, st.SucheTreffer = float64(n)/float64(seiten), float64(treffer)/float64(n)
+		st.SearchShare, st.SearchHit = float64(n)/float64(pages), float64(hits)/float64(n)
 	}
-	if ohne > 0 {
-		st.SucheErneut = float64(erneut) / float64(ohne)
+	if without > 0 {
+		st.SearchAgain = float64(again) / float64(without)
 	}
 }
 
@@ -685,7 +685,7 @@ func quantile(xs []float64) Quantile {
 		sum += x
 	}
 	r := func(x float64) float64 { return math.Round(x*100) / 100 }
-	return Quantile{P10: r(at(.1)), P25: r(at(.25)), P50: r(at(.5)), P75: r(at(.75)), P90: r(at(.9)), Mittel: r(sum / float64(len(s)))}
+	return Quantile{P10: r(at(.1)), P25: r(at(.25)), P50: r(at(.5)), P75: r(at(.75)), P90: r(at(.9)), Mean: r(sum / float64(len(s)))}
 }
 
 func copyFile(src, dst string) error {
@@ -705,21 +705,21 @@ func copyFile(src, dst string) error {
 	return out.Close()
 }
 
-// PauseAb: from this gap on, the time before a new page counts as a pause.
-const PauseAb = vorgaben.PauseAb
+// PauseFrom: from this gap on, the time before a new page counts as a pause.
+const PauseFrom = vorgaben.PauseFrom
 
-// pausen measures the gaps before new pages; new views and reloads end a pause but do not
+// pauses measures the gaps before new pages; new views and reloads end a pause but do not
 // count as a new page (Maps and pages that reload themselves).
-func pausen(vs []Visit) (float64, Quantile) {
+func pauses(vs []Visit) (float64, Quantile) {
 	n, long := 0, []float64(nil)
 	for i := 1; i < len(vs); i++ {
 		v := vs[i]
 		gap := v.Time.Sub(vs[i-1].Time)
-		if gap > SessionGap || v.Herkunft == HerkunftAnsicht || v.Transition == tReload {
+		if gap > SessionGap || v.Origin == OriginView || v.Transition == tReload {
 			continue
 		}
 		n++
-		if gap > PauseAb {
+		if gap > PauseFrom {
 			long = append(long, gap.Seconds())
 		}
 	}
@@ -729,9 +729,9 @@ func pausen(vs []Visit) (float64, Quantile) {
 	return float64(len(long)) / float64(n), quantile(long)
 }
 
-// karten: share of sessions with Maps and views per trip. A trip ends when more than 2 min of
+// mapsStats: share of sessions with Maps and views per trip. A trip ends when more than 2 min of
 // other pages lie in between or no map view came for 10 min.
-func karten(vs []Visit) (float64, Quantile) {
+func mapsStats(vs []Visit) (float64, Quantile) {
 	var trips []float64
 	sessions, withMaps := 0, 0
 	run, inSession := 0, false
@@ -749,7 +749,7 @@ func karten(vs []Visit) (float64, Quantile) {
 			inSession = false
 		}
 		prev = v.Time
-		if v.Karte {
+		if v.MapsShare {
 			if run > 0 && v.Time.Sub(last) > 10*time.Minute {
 				flush()
 			}

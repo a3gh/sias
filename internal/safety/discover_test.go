@@ -53,9 +53,9 @@ func TestCategoryHitsMissingCategory(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Archive without one of the categories: an error instead of a silent gap.
-	saved := safety.UT1Kategorien
-	safety.UT1Kategorien = append(append([]string(nil), saved...), "gibt-es-nicht")
-	defer func() { safety.UT1Kategorien = saved }()
+	saved := safety.UT1Categories
+	safety.UT1Categories = append(append([]string(nil), saved...), "gibt-es-nicht")
+	defer func() { safety.UT1Categories = saved }()
 	if _, err := safety.CategoryHits(dir, []string{"x.example"}); err == nil {
 		t.Error("fehlende Kategorie ohne Fehler")
 	}

@@ -22,17 +22,17 @@ import (
 // next session (AddDiscovered) and thus the extension's rule.
 
 // UT1 are the category lists of Université Toulouse Capitole (CC BY-SA 4.0), a tar.gz with one
-// folder per category. sias only reads the files <category>/domains of UT1Kategorien from it,
+// folder per category. sias only reads the files <category>/domains of UT1Categories from it,
 // directly from the archive (nothing is unpacked). They only apply to newly discovered domains,
 // never to the personas' start pages (those are curated; UT1 also lists e.g. big forums and
 // shops).
 var UT1 = Source{"ut1-blacklists.tar.gz", "https://dsi.ut-capitole.fr/blacklists/download/blacklists.tar.gz",
 	"UT1 Toulouse (CC BY-SA 4.0): Kategorien für neu entdeckte Domains"}
 
-// UT1Kategorien: categories whose domains are never admitted (F-X1, F-X1a, F-X2, F-X3,
+// UT1Categories: categories whose domains are never admitted (F-X1, F-X1a, F-X2, F-X3,
 // F-D10). According to F-D8 adult domains would go into a suggestion list; as long as the
 // allow list F-X1a is missing, they are simply blocked.
-var UT1Kategorien = []string{
+var UT1Categories = []string{
 	// adult (F-X1a, F-D8)
 	"adult", "mixed_adult", "lingerie", "dating",
 	// criminal or dangerous (F-X1)
@@ -71,7 +71,7 @@ func UT1Age(dir string) (time.Duration, bool) {
 	return time.Since(st.ModTime()), true
 }
 
-// CategoryHits matches hosts (and their parent domains) against UT1Kategorien and returns
+// CategoryHits matches hosts (and their parent domains) against UT1Categories and returns
 // host → category for every hit. Reads the archive as a stream; if it is missing or one of
 // the categories is not in it, that is an error (then nothing is admitted).
 func CategoryHits(dir string, hosts []string) (map[string]string, error) {
@@ -85,7 +85,7 @@ func CategoryHits(dir string, hosts []string) (map[string]string, error) {
 		return nil, err
 	}
 	want := map[string]string{} // path in the archive → category
-	for _, c := range UT1Kategorien {
+	for _, c := range UT1Categories {
 		want["blacklists/"+c+"/domains"] = c
 	}
 	// All domains covering one of the hosts: a.b.example.org → a.b.example.org, b.example.org,
@@ -127,7 +127,7 @@ func CategoryHits(dir string, hosts []string) (map[string]string, error) {
 		}
 	}
 	var missing []string
-	for _, c := range UT1Kategorien {
+	for _, c := range UT1Categories {
 		if !seen[c] {
 			missing = append(missing, c)
 		}

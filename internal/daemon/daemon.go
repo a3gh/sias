@@ -54,7 +54,7 @@ type Config struct {
 type Status struct {
 	PID   int       `json:"pid"`
 	Since time.Time `json:"since"`
-	Phase string    `json:"phase"` // wartet | Sitzung
+	Phase string    `json:"phase"` // wartet | Session
 }
 
 // StatusFile returns the path of the status file.
@@ -66,11 +66,11 @@ func StatusFile() (string, error) {
 	return filepath.Join(d, "daemon.json"), nil
 }
 
-// aktuellePhase: last written phase, for the samples (acceptance 10.5).
-var aktuellePhase atomic.Value
+// currentPhase: last written phase, for the samples (acceptance 10.5).
+var currentPhase atomic.Value
 
 func writeStatus(phase string, since time.Time) {
-	aktuellePhase.Store(phase)
+	currentPhase.Store(phase)
 	p, err := StatusFile()
 	if err != nil {
 		return
@@ -102,14 +102,14 @@ func ReadStatus() (Status, bool) {
 // RecalibrateAfter: age of the calibration from which the daemon recalibrates.
 const RecalibrateAfter = vorgaben.RecalibrateAfter
 
-// EchtesProfil: folder of your real Brave profile (configured with sias profiles echt,
+// RealProfileDir: folder of your real Brave profile (configured with sias profiles echt,
 // otherwise "Default").
-func EchtesProfil() string { return brave.RealProfile(echtesWunsch()) }
+func RealProfileDir() string { return brave.RealProfile(realWanted()) }
 
-// echtesWunsch: configured real profile, empty = automatic.
-func echtesWunsch() string {
+// realWanted: configured real profile, empty = automatic.
+func realWanted() string {
 	st, _ := state.Load()
-	return st.EchtesProfil
+	return st.RealProfileDir
 }
 
 // Recalibrate re-evaluates your profile's history (90 days) and stores the distributions.
@@ -119,31 +119,31 @@ func Recalibrate() (calibrate.Stats, error) {
 		return calibrate.Stats{}, err
 	}
 	since := time.Now().AddDate(0, 0, -90)
-	vs, err := calibrate.ReadHistory(filepath.Join(dd, EchtesProfil()), since)
+	vs, err := calibrate.ReadHistory(filepath.Join(dd, RealProfileDir()), since)
 	if err != nil {
 		return calibrate.Stats{}, err
 	}
 	st := calibrate.Compute(vs)
-	MitLaufzeit(&st, since)
+	WithUptime(&st, since)
 	return st, SaveCalibration(st)
 }
 
-// MitLaufzeit records when the computer ran since since (boot list). If the list does not
+// WithUptime records when the computer ran since since (boot list). If the list does not
 // reach back that far, the uptime stays empty and sias plans by the weekly profile.
-func MitLaufzeit(st *calibrate.Stats, since time.Time) {
+func WithUptime(st *calibrate.Stats, since time.Time) {
 	bs, err := uptime.Boots()
-	if err != nil || len(bs) == 0 || bs[0].Von.After(since) {
+	if err != nil || len(bs) == 0 || bs[0].From.After(since) {
 		return
 	}
-	st.Laufzeit = uptime.Slots(bs, since, time.Now())
+	st.Uptime = uptime.Slots(bs, since, time.Now())
 }
 
-// RegenerateBasis regenerates the base persona (F-P5) from the topics of your profile over the
+// RegenerateBase regenerates the base persona (F-P5) from the topics of your profile over the
 // last days days and writes it to persona.GeneratedFile. Only shares remain from the history;
 // they are returned for display.
-func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, error) {
-	var in basis.Interessen
-	k, err := basis.LoadKatalog()
+func RegenerateBase(days int) (*persona.Persona, basis.Interests, string, error) {
+	var in basis.Interests
+	k, err := basis.LoadCatalog()
 	if err != nil {
 		return nil, in, "", err
 	}
@@ -151,12 +151,12 @@ func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, erro
 	if err != nil {
 		return nil, in, "", err
 	}
-	echt := EchtesProfil()
-	in, err = basis.Read(k, filepath.Join(dd, echt), time.Now().AddDate(0, 0, -days))
+	realProf := RealProfileDir()
+	in, err = basis.Read(k, filepath.Join(dd, realProf), time.Now().AddDate(0, 0, -days))
 	if err != nil {
 		return nil, in, "", err
 	}
-	langs, _ := brave.Languages(dd, echt)
+	langs, _ := brave.Languages(dd, realProf)
 	p, err := basis.Build(k, in, langs)
 	if err != nil {
 		return nil, in, "", err
@@ -172,7 +172,7 @@ func RegenerateBasis(days int) (*persona.Persona, basis.Interessen, string, erro
 // (F-D7) if discovery is switched on and the persona may use it; otherwise nil.
 // Logs only numbers, never hosts.
 func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, logf, vlog func(string, ...any)) *discover.Store {
-	if !st.Entdeckung {
+	if !st.Discovery {
 		return nil
 	}
 	if ok, _ := discover.Eligible(p); !ok {
@@ -186,8 +186,8 @@ func PrepareDiscovery(st state.State, p *persona.Persona, blocklistDir string, l
 	if e, err := ds.Check(blocklistDir, time.Now()); err != nil {
 		// Without lists nothing new is admitted; already checked domains stay usable.
 		logf("Entdeckung: Prüfung entfällt: %v", err)
-	} else if e.Geprueft > 0 || e.Verblasst > 0 {
-		vlog("Entdeckung: %d geprüft, %d zugelassen, %d gesperrt, %d verblasst", e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
+	} else if e.Checked > 0 || e.Faded > 0 {
+		vlog("Entdeckung: %d geprüft, %d zugelassen, %d gesperrt, %d verblasst", e.Checked, len(e.Admitted), len(e.Blocked), e.Faded)
 	}
 	if err := ds.Save(); err != nil {
 		logf("Entdeckung speichern: %v", err)
@@ -233,8 +233,8 @@ func pauseFor(d time.Duration) error {
 	return nil
 }
 
-// basisEnabled: the base persona is only regenerated if you created it with 'sias basis'.
-func basisEnabled() bool {
+// baseEnabled: the base persona is only regenerated if you created it with 'sias basis'.
+func baseEnabled() bool {
 	path, err := persona.GeneratedFile()
 	if err != nil {
 		return false
@@ -334,7 +334,7 @@ func Run(ctx context.Context, c Config) error {
 
 	go watchBrave(ctx, c.PersonaDir, vlog, logf)
 	// Samples for acceptance 10.5 (data volume, memory) – local only, no network traffic.
-	go messung.Sammeln(ctx, sd, func() bool { v, _ := aktuellePhase.Load().(string); return v == "Sitzung" })
+	go messung.Collect(ctx, sd, func() bool { v, _ := currentPhase.Load().(string); return v == "Sitzung" })
 
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	logf("gestartet (Modus %s)", st.ModeAt(time.Now()))
@@ -352,16 +352,16 @@ func Run(ctx context.Context, c Config) error {
 	now := time.Now()
 	for {
 		// Recalibration (F-K3): weekly, sliding 90-day window.
-		if time.Since(cal.ErzeugtAm) > RecalibrateAfter {
+		if time.Since(cal.CreatedAt) > RecalibrateAfter {
 			if nc, err := Recalibrate(); err != nil {
 				logf("Neukalibrierung fehlgeschlagen: %v", err)
-				cal.ErzeugtAm = time.Now() // do not retry in every round
+				cal.CreatedAt = time.Now() // do not retry in every round
 			} else if nm, err := schedule.FromStats(nc); err == nil {
 				cal, model, mix = nc, nm, drive.MixFromStats(nc)
 				vlog("Neu kalibriert")
 			}
-			if basisEnabled() {
-				if _, _, _, err := RegenerateBasis(90); err != nil {
+			if baseEnabled() {
+				if _, _, _, err := RegenerateBase(90); err != nil {
 					logf("Basis-Persona nicht neu erzeugt: %v", err)
 				}
 			}
@@ -461,7 +461,7 @@ func Run(ctx context.Context, c Config) error {
 					vlog("Sperrlisten aktualisiert")
 				}
 			}
-			if age, ok := safety.UT1Age(bl); st.Entdeckung && (!ok || age > safety.UpdateAfter) {
+			if age, ok := safety.UT1Age(bl); st.Discovery && (!ok || age > safety.UpdateAfter) {
 				listsTried = time.Now()
 				if err := safety.UpdateUT1(ctx, bl); err != nil {
 					logf("UT1-Listen nicht aktualisiert: %v", err)
@@ -515,8 +515,8 @@ func Run(ctx context.Context, c Config) error {
 					logf("Budget speichern: %v", err)
 				}
 			},
-			OnZeit: func(z drive.Zeit) {
-				if err := messung.Seitenzeit(sd, time.Now(), z); err != nil {
+			OnTiming: func(z drive.Timing) {
+				if err := messung.PageTime(sd, time.Now(), z); err != nil {
 					logf("Seitenzeit speichern: %v", err)
 				}
 			},
@@ -560,9 +560,9 @@ func Run(ctx context.Context, c Config) error {
 		default:
 			fails++
 			logf("Sitzung fehlgeschlagen: %v", err)
-			if fails >= vorgaben.FehlerFolge {
+			if fails >= vorgaben.FailStreak {
 				// Errors lead to a pause, never to endless loops (7.4).
-				back := time.Duration(vorgaben.FehlerPauseMin+rng.IntN(vorgaben.FehlerPauseSpanne)) * time.Minute
+				back := time.Duration(vorgaben.ErrorPauseMin+rng.IntN(vorgaben.ErrorPauseSpan)) * time.Minute
 				logf("%d Fehlschläge in Folge — Pause %s", fails, back.Round(time.Minute))
 				if err := waitUntil(ctx, time.Now().Add(back)); err != nil {
 					return nil
@@ -621,7 +621,7 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 	}
 	names := map[string]*persona.Persona{}
 	for _, p := range ps {
-		names[p.Persona.Profil] = p
+		names[p.Persona.Profile] = p
 	}
 	langs = map[string]string{}
 	for _, pr := range profs {
@@ -631,7 +631,7 @@ func noiseProfilesLangs(personaDir string) (dd, user string, noise []string, lan
 			langs[pr.Dir] = p.BraveLanguages()
 		}
 	}
-	user = brave.UserDir(profs, lastUsed, noise, echtesWunsch())
+	user = brave.UserDir(profs, lastUsed, noise, realWanted())
 	return
 }
 
@@ -756,5 +756,5 @@ func profileDir(p *persona.Persona) (string, error) {
 	for _, pr := range profs {
 		byDir[pr.Dir] = pr.Name
 	}
-	return drive.ProfileDirFor(byDir, p.Persona.Profil)
+	return drive.ProfileDirFor(byDir, p.Persona.Profile)
 }

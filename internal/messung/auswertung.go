@@ -7,109 +7,109 @@ import (
 
 // Limits from spec 7.1/7.2 and acceptance 10.5.
 const (
-	TagGrenze      = int64(10) << 30   // 10 GB/day
-	MonatGrenze    = int64(200) << 30  // 200 GB/month
-	RAMZielKB      = int64(1536) << 10 // 1.5 GB extra in normal operation
-	RAMHartKB      = int64(2560) << 10 // hard limit 2.5 GB
-	Betriebstage   = 7
-	MinSitzungen   = 10
-	vorlauf        = 3 * time.Minute // baseline at most this long before session start
-	sitzungsLuecke = 2 * Takt        // sample gap that separates a session
+	DayLimit      = int64(10) << 30   // 10 GB/day
+	MonthLimit    = int64(200) << 30  // 200 GB/month
+	RAMTargetKB   = int64(1536) << 10 // 1.5 GB extra in normal operation
+	RAMHardKB     = int64(2560) << 10 // hard limit 2.5 GB
+	OperatingDays = 7
+	MinSessions   = 10
+	lead          = 3 * time.Minute // baseline at most this long before session start
+	sessionGap    = 2 * Interval    // sample gap that separates a session
 )
 
-// SitzungRAM: extra memory of a session (peak minus the baseline right before).
-type SitzungRAM struct {
+// SessionRAM: extra memory of a session (peak minus the baseline right before).
+type SessionRAM struct {
 	Start   time.Time
 	DeltaKB int64
 }
 
-// Tag: data volume of a day (highest counter reading).
-type Tag struct {
-	Datum     string
-	Bytes     int64
-	Sitzungen bool
+// Day: data volume of a day (highest counter reading).
+type Day struct {
+	Date     string
+	Bytes    int64
+	Sessions bool
 }
 
 // Report of the evaluation.
-type Bericht struct {
-	Proben       int
-	Von, Bis     time.Time
-	Tage         []Tag
-	Betriebstage int
-	MonatMax     int64
-	Sitzungen    []SitzungRAM
-	OhneBasis    int // sessions without a baseline before (e.g. right after the start)
-	DaemonMaxKB  int64
-	RAMMedianKB  int64
-	RAMMaxKB     int64
+type Report struct {
+	Samples       int
+	From, Until   time.Time
+	Days          []Day
+	OperatingDays int
+	MonthMax      int64
+	Sessions      []SessionRAM
+	NoBase        int // sessions without a baseline before (e.g. right after the start)
+	DaemonMaxKB   int64
+	RAMMedianKB   int64
+	RAMMaxKB      int64
 }
 
-// Auswerten summarises samples (sorted by time).
-func Auswerten(ps []Probe) Bericht {
-	var r Bericht
-	r.Proben = len(ps)
+// Evaluate summarises samples (sorted by time).
+func Evaluate(ps []Probe) Report {
+	var r Report
+	r.Samples = len(ps)
 	if len(ps) == 0 {
 		return r
 	}
-	r.Von, r.Bis = ps[0].T, ps[len(ps)-1].T
-	tage := map[string]*Tag{}
+	r.From, r.Until = ps[0].T, ps[len(ps)-1].T
+	days := map[string]*Day{}
 	var order []string
 	for _, p := range ps {
 		d := p.T.Format("2006-01-02")
-		t := tage[d]
+		t := days[d]
 		if t == nil {
-			t = &Tag{Datum: d}
-			tage[d] = t
+			t = &Day{Date: d}
+			days[d] = t
 			order = append(order, d)
 		}
-		if p.TagBytes > t.Bytes {
-			t.Bytes = p.TagBytes
+		if p.DayBytes > t.Bytes {
+			t.Bytes = p.DayBytes
 		}
-		if p.Sitzung {
-			t.Sitzungen = true
+		if p.Session {
+			t.Sessions = true
 		}
-		if p.MonatByte > r.MonatMax {
-			r.MonatMax = p.MonatByte
+		if p.MonthBytes > r.MonthMax {
+			r.MonthMax = p.MonthBytes
 		}
 		if p.DaemonKB > r.DaemonMaxKB {
 			r.DaemonMaxKB = p.DaemonKB
 		}
 	}
 	for _, d := range order {
-		r.Tage = append(r.Tage, *tage[d])
-		if tage[d].Sitzungen {
-			r.Betriebstage++
+		r.Days = append(r.Days, *days[d])
+		if days[d].Sessions {
+			r.OperatingDays++
 		}
 	}
 
-	// Sitzungen: contiguous samples with Sitzung=true.
+	// Sessions: contiguous samples with Session=true.
 	for i := 0; i < len(ps); {
-		if !ps[i].Sitzung {
+		if !ps[i].Session {
 			i++
 			continue
 		}
 		j := i
 		peak := ps[i].BravePSS
-		for j+1 < len(ps) && ps[j+1].Sitzung && ps[j+1].T.Sub(ps[j].T) <= sitzungsLuecke {
+		for j+1 < len(ps) && ps[j+1].Session && ps[j+1].T.Sub(ps[j].T) <= sessionGap {
 			j++
 			if ps[j].BravePSS > peak {
 				peak = ps[j].BravePSS
 			}
 		}
-		if i > 0 && !ps[i-1].Sitzung && ps[i].T.Sub(ps[i-1].T) <= vorlauf && ps[i-1].BravePSS > 0 {
+		if i > 0 && !ps[i-1].Session && ps[i].T.Sub(ps[i-1].T) <= lead && ps[i-1].BravePSS > 0 {
 			d := peak - ps[i-1].BravePSS
 			if d < 0 {
 				d = 0
 			}
-			r.Sitzungen = append(r.Sitzungen, SitzungRAM{Start: ps[i].T, DeltaKB: d})
+			r.Sessions = append(r.Sessions, SessionRAM{Start: ps[i].T, DeltaKB: d})
 		} else {
-			r.OhneBasis++
+			r.NoBase++
 		}
 		i = j + 1
 	}
-	if n := len(r.Sitzungen); n > 0 {
+	if n := len(r.Sessions); n > 0 {
 		ds := make([]int64, n)
-		for i, s := range r.Sitzungen {
+		for i, s := range r.Sessions {
 			ds[i] = s.DeltaKB
 		}
 		sort.Slice(ds, func(a, b int) bool { return ds[a] < ds[b] })
@@ -123,17 +123,17 @@ func Auswerten(ps []Probe) Bericht {
 	return r
 }
 
-// Bandbreite: "erfüllt", "überschritten" or "läuft" (too few operating days).
-func (r Bericht) Bandbreite() string {
-	for _, t := range r.Tage {
-		if t.Bytes > TagGrenze {
+// Bandwidth: "erfüllt", "überschritten" or "läuft" (too few operating days).
+func (r Report) Bandwidth() string {
+	for _, t := range r.Days {
+		if t.Bytes > DayLimit {
 			return "überschritten"
 		}
 	}
-	if r.MonatMax > MonatGrenze {
+	if r.MonthMax > MonthLimit {
 		return "überschritten"
 	}
-	if r.Betriebstage < Betriebstage {
+	if r.OperatingDays < OperatingDays {
 		return "läuft"
 	}
 	return "erfüllt"
@@ -141,14 +141,14 @@ func (r Bericht) Bandbreite() string {
 
 // RAM: "erfüllt", "nicht entscheidbar" (the upper limit also contains your own tabs) or
 // "läuft" (too few operating days or sessions).
-func (r Bericht) RAM() string {
-	if len(r.Sitzungen) > 0 && r.RAMMedianKB+r.DaemonMaxKB <= RAMZielKB && r.RAMMaxKB+r.DaemonMaxKB <= RAMHartKB {
-		if r.Betriebstage < Betriebstage || len(r.Sitzungen) < MinSitzungen {
+func (r Report) RAM() string {
+	if len(r.Sessions) > 0 && r.RAMMedianKB+r.DaemonMaxKB <= RAMTargetKB && r.RAMMaxKB+r.DaemonMaxKB <= RAMHardKB {
+		if r.OperatingDays < OperatingDays || len(r.Sessions) < MinSessions {
 			return "läuft"
 		}
 		return "erfüllt"
 	}
-	if r.Betriebstage < Betriebstage || len(r.Sitzungen) < MinSitzungen {
+	if r.OperatingDays < OperatingDays || len(r.Sessions) < MinSessions {
 		return "läuft"
 	}
 	return "nicht entscheidbar"

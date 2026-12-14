@@ -32,7 +32,7 @@ func TestCheckPersonasAndFormats(t *testing.T) {
 		t.Fatal("reddit.com nicht gefunden")
 	}
 	for _, h := range hits {
-		if h.Eintrag != "reddit.com" {
+		if h.Record != "reddit.com" {
 			t.Errorf("falscher Treffer %+v", h)
 		}
 	}

@@ -13,7 +13,7 @@ import (
 
 func TestTopicClusters(t *testing.T) {
 	p, f, _ := setup(t)
-	share := make([]float64, len(p.Bereiche))
+	share := make([]float64, len(p.Areas))
 	const sessions, entries = 4000, 12
 	inTopic, total := 0, 0
 	// Shares follow the weights with drift (F-P3) at a fixed point in time.
@@ -39,7 +39,7 @@ func TestTopicClusters(t *testing.T) {
 	if r := float64(inTopic) / float64(total); r < 0.6 {
 		t.Errorf("nur %.2f der Einstiege im Sitzungsthema", r)
 	}
-	for i, b := range p.Bereiche {
+	for i, b := range p.Areas {
 		got := share[i] / float64(total)
 		if math.Abs(got-want[i]/sum) > 0.03 {
 			t.Errorf("Bereich %s: Anteil %.3f, Gewicht %.3f", b.Name, got, want[i]/sum)
@@ -51,7 +51,7 @@ func TestAreaSearchOnlyWithQueries(t *testing.T) {
 	p, f, _ := setup(t)
 	for i := 0; i < 500; i++ {
 		s := newSession(Options{Rand: rand.New(rand.NewPCG(uint64(i), 3))}, p, f, nil)
-		if a := s.area(true); a < 0 || len(p.Bereiche[a].Suchen) == 0 {
+		if a := s.area(true); a < 0 || len(p.Areas[a].Searches) == 0 {
 			t.Fatalf("Suche aus Bereich ohne Suchbegriffe: %d", a)
 		}
 	}
@@ -60,7 +60,7 @@ func TestAreaSearchOnlyWithQueries(t *testing.T) {
 func TestChooseLinkPrefersTopic(t *testing.T) {
 	p, f, rng := setup(t)
 	var gaming, work int
-	for i, b := range p.Bereiche {
+	for i, b := range p.Areas {
 		switch b.Name {
 		case "browsergames":
 			gaming = i
@@ -68,7 +68,7 @@ func TestChooseLinkPrefersTopic(t *testing.T) {
 			work = i
 		}
 	}
-	tg, tw := p.Bereiche[gaming].Themen[0], p.Bereiche[work].Themen[0]
+	tg, tw := p.Areas[gaming].Topics[0], p.Areas[work].Topics[0]
 	pg := pageInfo{Page: safety.Page{URL: "https://www.reddit.com/r/x/"}, Links: []link{
 		{"https://www.reddit.com/r/x/a/", "Thread " + tg, "", ""},
 		{"https://www.reddit.com/r/x/b/", "Thread " + tw, "", ""},

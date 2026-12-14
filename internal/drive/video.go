@@ -25,11 +25,11 @@ func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration
 	}
 	var sec float64
 	if rng.Float64() < vorgaben.VideoBounce {
-		sec = vorgaben.VideoKurzMin + rng.Float64()*vorgaben.VideoKurzSpanne // peeked in, gone
+		sec = vorgaben.VideoShortMin + rng.Float64()*vorgaben.VideoShortSpan // peeked in, gone
 	} else {
 		// Part or whole: share uniform between 20 % and 100 %, a quarter to the end.
-		f := vorgaben.VideoTeilMin + vorgaben.VideoTeilSpanne*rng.Float64()
-		if rng.Float64() < vorgaben.VideoGanz {
+		f := vorgaben.VideoPartMin + vorgaben.VideoPartSpan*rng.Float64()
+		if rng.Float64() < vorgaben.VideoWhole {
 			f = 1
 		}
 		sec = f * length
@@ -112,7 +112,7 @@ func (s *session) watch(ctx context.Context, page string) (bool, error) {
 	}
 	// Video on a start page (lead item): only take a short look.
 	if u, err := url.Parse(page); err == nil && strings.Trim(u.Path, "/") == "" {
-		plan = min(plan, time.Duration(vorgaben.VideoKurzMin+s.rng.IntN(vorgaben.VideoKurzSpanne))*time.Second)
+		plan = min(plan, time.Duration(vorgaben.VideoShortMin+s.rng.IntN(vorgaben.VideoShortSpan))*time.Second)
 	}
 	quality, rate := "large", float64(budget.Video480)
 	if s.o.LowVideo != nil && s.o.LowVideo() {

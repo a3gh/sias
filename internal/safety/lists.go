@@ -131,7 +131,7 @@ func loadCached(dir string) (map[string]bool, error) {
 
 // Hit is a hit of the check: a persona's start page or search engine on a block list.
 type Hit struct {
-	Persona, Bereich, Seite, Eintrag string
+	Persona, Area, Page, Record string
 }
 
 // CheckPersonas matches all start pages and search engines against the block lists in dir.
@@ -142,23 +142,23 @@ func CheckPersonas(ps []*persona.Persona, dir string) (hits []Hit, hosts, entrie
 		return nil, 0, 0, err
 	}
 	seen := map[string]bool{}
-	check := func(pid, bereich, seite string) {
-		h := normHost(strings.SplitN(seite, "/", 2)[0])
+	check := func(pid, area, page string) {
+		h := normHost(strings.SplitN(page, "/", 2)[0])
 		if !seen[pid+h] {
 			seen[pid+h] = true
 			hosts++
 		}
 		if e := blockedBy(blocked, h); e != "" {
-			hits = append(hits, Hit{pid, bereich, seite, e})
+			hits = append(hits, Hit{pid, area, page, e})
 		}
 	}
 	for _, p := range ps {
-		for _, b := range p.Bereiche {
-			for _, s := range b.Seiten {
+		for _, b := range p.Areas {
+			for _, s := range b.Pages {
 				check(p.Persona.ID, b.Name, s)
 			}
 		}
-		for s := range p.Persona.Suchmaschinen {
+		for s := range p.Persona.SearchEngines {
 			check(p.Persona.ID, "suchmaschinen", s)
 		}
 	}

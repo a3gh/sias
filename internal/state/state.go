@@ -25,12 +25,12 @@ type State struct {
 	// bandwidth budget in MB (0 = default 10 GB/day, 200 GB/month, spec 7.1).
 	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
-	// Entdeckung: discover new domains and visit them after checking (F-D1–F-D7). Off by default.
-	Entdeckung bool `json:"entdeckung,omitempty"`
-	// EchtesProfil: folder of your own Brave profile (calibration, template for the settings,
+	// Discovery: discover new domains and visit them after checking (F-D1–F-D7). Off by default.
+	Discovery bool `json:"entdeckung,omitempty"`
+	// RealProfileDir: folder of your own Brave profile (calibration, template for the settings,
 	// comparison); empty = "Default".
-	EchtesProfil string    `json:"echtes_profil,omitempty"`
-	ChangedAt    time.Time `json:"changed_at"`
+	RealProfileDir string    `json:"echtes_profil,omitempty"`
+	ChangedAt      time.Time `json:"changed_at"`
 }
 
 // Dir returns the state directory ($XDG_STATE_HOME/<Name()> or ~/.local/state/<Name()>).

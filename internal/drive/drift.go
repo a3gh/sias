@@ -46,10 +46,10 @@ func hashUnit(key string, i int64) float64 {
 
 // areaWeights: weights of the areas at time t, with drift.
 func areaWeights(p *persona.Persona, t time.Time) []float64 {
-	w := make([]float64, len(p.Bereiche))
-	for i, b := range p.Bereiche {
-		w[i] = b.Gewicht
-		if b.Art != "abschweifung" {
+	w := make([]float64, len(p.Areas))
+	for i, b := range p.Areas {
+		w[i] = b.Weight
+		if b.Kind != "abschweifung" {
 			w[i] *= math.Exp(vorgaben.AreaDriftAmp * smoothNoise(p.Persona.ID+"|"+b.Name, t))
 		}
 	}

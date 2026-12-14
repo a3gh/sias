@@ -57,7 +57,7 @@ func (s *session) play(ctx context.Context, start time.Time) error {
 	}
 	s.trace("    Spielseite: %s im Leerlauf", d.Round(time.Second))
 	if s.srv != nil && s.rng.Float64() < vorgaben.GameScroll {
-		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": vorgaben.ScrollSpielMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 30*time.Second)
+		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": vorgaben.ScrollGameMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 30*time.Second)
 	}
 	t0 := time.Now()
 	err := sleep(ctx, d, s.checkStop)
@@ -82,7 +82,7 @@ func (s *session) gameContext(pg pageInfo) bool {
 		}
 	}
 	if i := s.areaOfPage(pg.URL); i >= 0 {
-		n := strings.ToLower(s.p.Bereiche[i].Name)
+		n := strings.ToLower(s.p.Areas[i].Name)
 		return strings.Contains(n, "game") || strings.Contains(n, "spiel")
 	}
 	return false

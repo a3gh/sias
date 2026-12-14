@@ -25,12 +25,12 @@ import (
 // run. The command never calls systemctl – the user does the steps on the service and in
 // Brave. After the move, running it again updates program, extension and personas.
 
-type umzugInfo struct {
-	AltesProgramm string `json:"altes_programm"`
-	AlteErw       string `json:"alte_erweiterung"`
+type moveInfo struct {
+	OldProgram string `json:"altes_programm"`
+	OldExt     string `json:"alte_erweiterung"`
 }
 
-type umzugPlan struct {
+type movePlan struct {
 	exe, prog, data, ext, pers string
 	oldState, newState         string
 	braveDD, testDD            string
@@ -39,8 +39,8 @@ type umzugPlan struct {
 	personaSrc                 string
 }
 
-func planUmzug() (umzugPlan, error) {
-	var p umzugPlan
+func planMove() (movePlan, error) {
+	var p movePlan
 	exe, err := os.Executable()
 	if err != nil {
 		return p, err
@@ -80,11 +80,11 @@ func planUmzug() (umzugPlan, error) {
 	return p, nil
 }
 
-// umzugHindernisse: what stands in the way of a move right now (empty = free).
+// moveObstacles: what stands in the way of a move right now (empty = free).
 //
 // After the move (update) a running service and host do not get in the way: program,
 // extension and personas are replaced atomically, a running process keeps its old file.
-func umzugHindernisse(p umzugPlan, update bool) []string {
+func moveObstacles(p movePlan, update bool) []string {
 	var out []string
 	if update {
 		if brave.RunningFor(p.testDD) {
@@ -137,17 +137,17 @@ func umzugHindernisse(p umzugPlan, update bool) []string {
 	return out
 }
 
-func cmdUmzug(args []string) error {
+func cmdMove(args []string) error {
 	fs := flag.NewFlagSet("umzug", flag.ExitOnError)
 	run := fs.Bool("ausfuehren", false, "wirklich umziehen bzw. aktualisieren (sonst nur Probelauf)")
 	back := fs.Bool("zurueck", false, "Umzug rückgängig machen")
 	_ = fs.Parse(args)
-	p, err := planUmzug()
+	p, err := planMove()
 	if err != nil {
 		return err
 	}
 	if *back {
-		return umzugZurueck(p, *run)
+		return moveBack(p, *run)
 	}
 	what := "Umzug auf neutrale Namen"
 	if p.moved {
@@ -163,7 +163,7 @@ func cmdUmzug(args []string) error {
 	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json"), p.prog)
 	fmt.Printf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
 	fmt.Printf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
-	if hs := umzugHindernisse(p, p.moved); len(hs) > 0 {
+	if hs := moveObstacles(p, p.moved); len(hs) > 0 {
 		fmt.Println("\nGeht gerade nicht:")
 		for _, h := range hs {
 			fmt.Println("  ✗ " + h)
@@ -188,13 +188,13 @@ func cmdUmzug(args []string) error {
 	}
 	// 3. Move the state, then the marker (from here on the new name applies)
 	if !p.moved {
-		info := umzugInfo{}
+		info := moveInfo{}
 		if b, err := os.ReadFile(filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json")); err == nil {
 			var m struct{ Path string }
 			_ = json.Unmarshal(b, &m)
-			info.AltesProgramm = m.Path
+			info.OldProgram = m.Path
 		}
-		info.AlteErw = filepath.Join(filepath.Dir(filepath.Dir(p.exe)), "extension")
+		info.OldExt = filepath.Join(filepath.Dir(filepath.Dir(p.exe)), "extension")
 		_ = os.Remove(p.newState) // created empty (e.g. by a call of Dir) – otherwise rename fails
 		if err := os.Rename(p.oldState, p.newState); err != nil {
 			return fmt.Errorf("Zustand verschieben: %w", err)
@@ -240,19 +240,19 @@ func cmdUmzug(args []string) error {
 	return nil
 }
 
-func umzugZurueck(p umzugPlan, run bool) error {
+func moveBack(p movePlan, run bool) error {
 	if !p.moved {
 		return errors.New("kein Umzug erfolgt")
 	}
-	var info umzugInfo
+	var info moveInfo
 	if b, err := os.ReadFile(filepath.Join(p.newState, state.Marker)); err == nil {
 		_ = json.Unmarshal(b, &info)
 	}
 	fmt.Println("Umzug rückgängig machen:")
 	fmt.Printf("  Zustand            %s → %s\n", p.newState, p.oldState)
-	fmt.Printf("  Native-Messaging   → %s\n", info.AltesProgramm)
+	fmt.Printf("  Native-Messaging   → %s\n", info.OldProgram)
 	fmt.Printf("  Dienst             %s entfernen (die alte Unit %s muss wieder da sein)\n", p.unitNew, p.unitOld)
-	if hs := umzugHindernisse(p, false); len(hs) > 0 {
+	if hs := moveObstacles(p, false); len(hs) > 0 {
 		for _, h := range hs {
 			fmt.Println("  ✗ " + h)
 		}
@@ -261,7 +261,7 @@ func umzugZurueck(p umzugPlan, run bool) error {
 	if _, err := os.Stat(p.oldState); err == nil {
 		return fmt.Errorf("%s gibt es schon – bitte ansehen", p.oldState)
 	}
-	if info.AltesProgramm == "" {
+	if info.OldProgram == "" {
 		return errors.New("altes Programm unbekannt (Marker unlesbar)")
 	}
 	if !run {
@@ -274,16 +274,16 @@ func umzugZurueck(p umzugPlan, run bool) error {
 	if err := os.Rename(p.newState, p.oldState); err != nil {
 		return err
 	}
-	if _, err := bridge.Install(p.braveDD, info.AltesProgramm); err != nil {
+	if _, err := bridge.Install(p.braveDD, info.OldProgram); err != nil {
 		return err
 	}
 	if _, err := os.Stat(filepath.Join(p.oldState, "test-brave")); err == nil {
-		_, _ = bridge.Install(filepath.Join(p.oldState, "test-brave"), info.AltesProgramm)
+		_, _ = bridge.Install(filepath.Join(p.oldState, "test-brave"), info.OldProgram)
 	}
 	_ = os.Remove(p.unitNew)
 	fmt.Println("Zurück. Jetzt bitte selbst: systemctl --user daemon-reload; Startzeile in " + i3Config() + " wieder auf")
 	fmt.Println("  " + service.StartCmd() + "; in Brave die Erweiterung aus")
-	fmt.Println("  " + info.AlteErw + " laden. Programm und Daten unter " + p.prog + " und " + p.data + " kannst du löschen.")
+	fmt.Println("  " + info.OldExt + " laden. Programm und Daten unter " + p.prog + " und " + p.data + " kannst du löschen.")
 	return nil
 }
 

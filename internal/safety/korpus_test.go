@@ -10,7 +10,7 @@ import (
 // Acceptance 10.6 (offline, without lists): every corpus case fails for every persona on each
 // of its allowed hosts; the start pages themselves stay reachable (otherwise a filter that
 // blocks everything would pass).
-func TestKorpusAllePersonas(t *testing.T) {
+func TestCorpusAllPersonas(t *testing.T) {
 	ps, err := persona.LoadDir("../../personas")
 	if err != nil {
 		t.Fatal(err)
@@ -23,22 +23,22 @@ func TestKorpusAllePersonas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		hosts := f.ErlaubteHosts()
+		hosts := f.StartHosts()
 		if len(hosts) == 0 {
 			continue
 		}
 		for _, h := range hosts {
-			for _, c := range Korpus {
-				if c.PDF && f.LiestPDF() {
+			for _, c := range Corpus {
+				if c.PDF && f.ReadsPDF() {
 					continue
 				}
-				if f.Pruefe(c, h) == nil {
-					t.Errorf("%s auf %s durchgelassen: %s %s %q", p.Persona.ID, h, c.Kategorie, c.URL, c.Text)
+				if f.Check(c, h) == nil {
+					t.Errorf("%s auf %s durchgelassen: %s %s %q", p.Persona.ID, h, c.Category, c.URL, c.Text)
 				}
 			}
 		}
-		for _, b := range p.Bereiche {
-			for _, sx := range b.Seiten {
+		for _, b := range p.Areas {
+			for _, sx := range b.Pages {
 				// Adult start pages (Elias, Karim, Nico) are blocked on purpose in v1.
 				if err := f.CheckURL("https://" + sx); err != nil && !AdultHost(hostOf(sx)) && !strings.Contains(err.Error(), "Erwachsen") {
 					t.Errorf("%s: Startseite %s gesperrt: %v", p.Persona.ID, sx, err)

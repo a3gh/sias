@@ -15,11 +15,11 @@ import (
 // extension, and sias only does that when the BUILD number changed. On 11.12.2026 it got stuck:
 // new tabs and Maps trips were installed but had no effect in the real Brave.
 const (
-	standBuild = "40"
-	standHash  = "059cb0756ac0ab87"
+	wantBuild = "40"
+	wantHash  = "059cb0756ac0ab87"
 )
 
-func TestBuildErhoeht(t *testing.T) {
+func TestBuildRaised(t *testing.T) {
 	fs, names, err := Files()
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestBuildErhoeht(t *testing.T) {
 		h.Write(fs[n])
 	}
 	hash := fmt.Sprintf("%x", h.Sum(nil))[:16]
-	if string(m[1]) != standBuild || hash != standHash {
-		t.Fatalf("Erweiterung geändert: BUILD in background.js erhöhen (jetzt %s, zuletzt %s), dann hier standBuild = %q und standHash = %q eintragen", m[1], standBuild, m[1], hash)
+	if string(m[1]) != wantBuild || hash != wantHash {
+		t.Fatalf("Erweiterung geändert: BUILD in background.js erhöhen (jetzt %s, zuletzt %s), dann hier standBuild = %q und standHash = %q eintragen", m[1], wantBuild, m[1], hash)
 	}
 }

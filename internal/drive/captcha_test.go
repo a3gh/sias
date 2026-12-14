@@ -45,7 +45,7 @@ func TestOnCaptcha(t *testing.T) {
 	p, f, _ := setup(t)
 	n := 0
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(1, 1)), Log: func(string, ...any) {}, Trace: func(string, ...any) {}, OnCaptcha: func() { n++ }}, p, f, nil)
-	seed := "https://" + p.Bereiche[0].Seiten[0]
+	seed := "https://" + p.Areas[0].Pages[0]
 	if s.onCaptcha(safety.Page{URL: seed, Title: "Just a moment..."}, "Titel") {
 		t.Error("Captcha auf gewöhnlicher Seite beendet die Sitzung")
 	}
@@ -56,7 +56,7 @@ func TestOnCaptcha(t *testing.T) {
 		t.Error("gemiedener Host aufgerufen")
 	}
 	var engine string
-	for m := range p.Persona.Suchmaschinen {
+	for m := range p.Persona.SearchEngines {
 		engine = m
 	}
 	if !s.onCaptcha(safety.Page{URL: "https://" + engine + "/sorry/index"}, "Google") {

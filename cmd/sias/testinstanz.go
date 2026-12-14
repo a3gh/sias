@@ -116,7 +116,7 @@ func testBraveArgs(dd string) []string {
 		"--disable-features=DisableLoadExtensionCommandLineSwitch", "--load-extension=" + testExtDir(dd)}
 }
 
-func cmdTestinstanz(args []string) error {
+func cmdTestInstance(args []string) error {
 	dd, err := testDataDir()
 	if err != nil {
 		return err

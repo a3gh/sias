@@ -117,9 +117,9 @@ func (s *session) inBackground(next string) bool {
 // newTabRate: probability of opening link next from page cur in a new tab.
 func (s *session) newTabRate(cur, next string) float64 {
 	if calibrate.Site(cur) != calibrate.Site(next) {
-		return s.o.Mix.NeuerTabFremd
+		return s.o.Mix.NewTabOther
 	}
-	return s.o.Mix.NeuerTabGleich
+	return s.o.Mix.NewTabSame
 }
 
 // openNewTab opens target in a new tab and switches there at once, like a click on a link that

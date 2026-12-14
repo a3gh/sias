@@ -27,49 +27,49 @@ import (
 )
 
 //go:embed katalog.toml
-var katalogTOML []byte
+var catalogTOML []byte
 
 // ID and profile name of the generated persona.
 const (
-	ID     = "basis"
-	Profil = "Alltag"
+	ID      = "basis"
+	Profile = "Alltag"
 )
 
-// Kategorie is an entry of the topic catalogue.
-type Kategorie struct {
-	Name             string              `toml:"name"`
-	Art              string              `toml:"art"`
-	Seiten           []string            `toml:"seiten"`
-	ErkennungDomains []string            `toml:"erkennung_domains"`
-	ErkennungWoerter []string            `toml:"erkennung_woerter"`
-	Suchen           map[string][]string `toml:"suchen"`
-	Themen           []string            `toml:"themen"`
+// Category is an entry of the topic catalogue.
+type Category struct {
+	Name          string              `toml:"name"`
+	Kind          string              `toml:"art"`
+	Pages         []string            `toml:"seiten"`
+	DetectDomains []string            `toml:"erkennung_domains"`
+	DetectWords   []string            `toml:"erkennung_woerter"`
+	Searches      map[string][]string `toml:"suchen"`
+	Topics        []string            `toml:"themen"`
 }
 
-// Katalog holds all categories and the neutral platforms.
-type Katalog struct {
-	Neutral    []string    `toml:"neutral"`
-	Kategorien []Kategorie `toml:"kategorie"`
+// Catalog holds all categories and the neutral platforms.
+type Catalog struct {
+	Neutral    []string   `toml:"neutral"`
+	Categories []Category `toml:"kategorie"`
 
 	hosts map[string]int // domain → index of the category
 }
 
-// LoadKatalog reads the embedded catalogue.
-func LoadKatalog() (*Katalog, error) {
-	var k Katalog
-	md, err := toml.NewDecoder(bytes.NewReader(katalogTOML)).Decode(&k)
+// LoadCatalog reads the embedded catalogue.
+func LoadCatalog() (*Catalog, error) {
+	var k Catalog
+	md, err := toml.NewDecoder(bytes.NewReader(catalogTOML)).Decode(&k)
 	if err != nil {
 		return nil, fmt.Errorf("katalog.toml: %w", err)
 	}
-	if und := md.Undecoded(); len(und) > 0 {
-		return nil, fmt.Errorf("katalog.toml: unbekannte Felder: %v", und)
+	if both := md.Undecoded(); len(both) > 0 {
+		return nil, fmt.Errorf("katalog.toml: unbekannte Felder: %v", both)
 	}
 	k.hosts = map[string]int{}
-	for i, c := range k.Kategorien {
-		for _, s := range c.Seiten {
+	for i, c := range k.Categories {
+		for _, s := range c.Pages {
 			k.hosts[bareHost(s)] = i
 		}
-		for _, d := range c.ErkennungDomains {
+		for _, d := range c.DetectDomains {
 			k.hosts[bareHost(d)] = i
 		}
 	}
@@ -84,16 +84,16 @@ func bareHost(s string) string {
 
 // Classification of a visit.
 const (
-	ignorieren = -2 // no web page (local, internal), does not count
-	sonstige   = -1 // web page, but not assignable to a category
+	ignored = -2 // no web page (local, internal), does not count
+	other   = -1 // web page, but not assignable to a category
 )
 
 // Classify assigns a visit to a category (index) or returns other/ignore. First by host, for
 // neutral platforms and unknown hosts by title.
-func (k *Katalog) Classify(host, title string) int {
+func (k *Catalog) Classify(host, title string) int {
 	host = strings.TrimPrefix(strings.ToLower(host), "www.")
 	if host == "" || host == "localhost" || net.ParseIP(strings.Trim(host, "[]")) != nil || !strings.Contains(host, ".") {
-		return ignorieren
+		return ignored
 	}
 	if !k.isNeutral(host) {
 		for h := host; ; {
@@ -110,7 +110,7 @@ func (k *Katalog) Classify(host, title string) int {
 	return k.byTitle(title)
 }
 
-func (k *Katalog) isNeutral(host string) bool {
+func (k *Catalog) isNeutral(host string) bool {
 	for _, n := range k.Neutral {
 		if host == n || strings.HasSuffix(host, "."+n) {
 			return true
@@ -120,16 +120,16 @@ func (k *Katalog) isNeutral(host string) bool {
 }
 
 // byTitle: category with the most hits in the title; on a tie the first in the catalogue.
-func (k *Katalog) byTitle(title string) int {
+func (k *Catalog) byTitle(title string) int {
 	words := normWords(title)
 	if len(words) == 0 {
-		return sonstige
+		return other
 	}
 	joined := " " + strings.Join(words, " ") + " "
-	best, bestN := sonstige, 0
-	for i, c := range k.Kategorien {
+	best, bestN := other, 0
+	for i, c := range k.Categories {
 		n := 0
-		for _, w := range c.ErkennungWoerter {
+		for _, w := range c.DetectWords {
 			if matchWord(words, joined, w) {
 				n++
 			}
@@ -168,26 +168,26 @@ func normWords(s string) []string {
 	})
 }
 
-// Interessen are the only results from your history: shares, no addresses.
-type Interessen struct {
-	Anteile       map[string]float64 // category → share of the recognised units
-	Einheiten     int                // counted units (host, day, category), including other
-	Erkannt       int                // of which assigned to a category
-	Suchmaschinen map[string]int     // search engine of the personas → number of searches
+// Interests are the only results from your history: shares, no addresses.
+type Interests struct {
+	Shares        map[string]float64 // category → share of the recognised units
+	Units         int                // counted units (host, day, category), including other
+	Detected      int                // of which assigned to a category
+	SearchEngines map[string]int     // search engine of the personas → number of searches
 }
 
-// Abdeckung: share of the units assigned to a category.
-func (in Interessen) Abdeckung() float64 {
-	if in.Einheiten == 0 {
+// Coverage: share of the units assigned to a category.
+func (in Interests) Coverage() float64 {
+	if in.Units == 0 {
 		return 0
 	}
-	return float64(in.Erkannt) / float64(in.Einheiten)
+	return float64(in.Detected) / float64(in.Units)
 }
 
 // Counter counts visits. Each (host, day, category) counts once, so that a tab with many
 // reloads or a long session on one page does not dominate the picture.
 type Counter struct {
-	k       *Katalog
+	k       *Catalog
 	seen    map[string]bool
 	cats    map[int]int
 	total   int
@@ -198,7 +198,7 @@ type Counter struct {
 	Missed map[string]int
 }
 
-func NewCounter(k *Katalog) *Counter {
+func NewCounter(k *Catalog) *Counter {
 	return &Counter{k: k, seen: map[string]bool{}, cats: map[int]int{}, engines: map[string]int{}}
 }
 
@@ -213,7 +213,7 @@ func (c *Counter) Add(t time.Time, rawURL, title string) {
 		c.engines[e]++
 	}
 	cat := c.k.Classify(host, title)
-	if cat == ignorieren {
+	if cat == ignored {
 		return
 	}
 	key := fmt.Sprintf("%s|%s|%d", host, t.Format("2006-01-02"), cat)
@@ -230,16 +230,16 @@ func (c *Counter) Add(t time.Time, rawURL, title string) {
 }
 
 // Result returns the shares.
-func (c *Counter) Result() Interessen {
-	in := Interessen{Anteile: map[string]float64{}, Einheiten: c.total, Suchmaschinen: map[string]int{}}
+func (c *Counter) Result() Interests {
+	in := Interests{Shares: map[string]float64{}, Units: c.total, SearchEngines: map[string]int{}}
 	for _, n := range c.cats {
-		in.Erkannt += n
+		in.Detected += n
 	}
 	for i, n := range c.cats {
-		in.Anteile[c.k.Kategorien[i].Name] = float64(n) / float64(in.Erkannt)
+		in.Shares[c.k.Categories[i].Name] = float64(n) / float64(in.Detected)
 	}
 	for e, n := range c.engines {
-		in.Suchmaschinen[e] = n
+		in.SearchEngines[e] = n
 	}
 	return in
 }
@@ -262,17 +262,17 @@ func engineOf(host string, u *url.URL) string {
 }
 
 // Read evaluates a profile's history since since.
-func Read(k *Katalog, profileDir string, since time.Time) (Interessen, error) {
+func Read(k *Catalog, profileDir string, since time.Time) (Interests, error) {
 	c := NewCounter(k)
 	if err := calibrate.ScanVisits(profileDir, since, c.Add); err != nil {
-		return Interessen{}, err
+		return Interests{}, err
 	}
 	return c.Result(), nil
 }
 
-// Unbekannte returns the n most frequent hosts without a category (number of days), so you
+// Unknown returns the n most frequent hosts without a category (number of days), so you
 // can see which of your topics the catalogue does not know. Display only, nothing is stored.
-func Unbekannte(k *Katalog, profileDir string, since time.Time, n int) ([]string, []int, error) {
+func Unknown(k *Catalog, profileDir string, since time.Time, n int) ([]string, []int, error) {
 	c := NewCounter(k)
 	c.Missed = map[string]int{}
 	if err := calibrate.ScanVisits(profileDir, since, c.Add); err != nil {
@@ -289,23 +289,23 @@ func Unbekannte(k *Katalog, profileDir string, since time.Time, n int) ([]string
 	if len(hosts) > n {
 		hosts = hosts[:n]
 	}
-	tage := make([]int, len(hosts))
+	days := make([]int, len(hosts))
 	for i, h := range hosts {
-		tage[i] = c.Missed[h]
+		days[i] = c.Missed[h]
 	}
-	return hosts, tage, nil
+	return hosts, days, nil
 }
 
 // Selection of the categories.
 const (
-	minAnteil     = 0.04 // less than 4 % of the recognised units: do not include
-	maxBereiche   = 6
-	minGewicht    = 0.06
-	maxGewicht    = 0.35
-	abschweifung  = 0.08
-	MinEinheiten  = 30 // below this the history is too thin to say anything
-	minSuchen     = 10
-	defaultSprach = "de-DE,de,en-US,en"
+	minShare    = 0.04 // less than 4 % of the recognised units: do not include
+	maxAreas    = 6
+	minWeight   = 0.06
+	maxWeight   = 0.35
+	digression  = 0.08
+	MinUnits    = 30 // below this the history is too thin to say anything
+	minSearches = 10
+	defaultLang = "de-DE,de,en-US,en"
 )
 
 var defaultEngines = map[string]float64{"search.brave.com": 0.6, "www.google.com": 0.35, "duckduckgo.com": 0.05}
@@ -313,17 +313,17 @@ var defaultEngines = map[string]float64{"search.brave.com": 0.6, "www.google.com
 // Build generates the base persona from your interests and your language setting
 // (intl.accept_languages of your profile, e.g. "de-DE,de,en-US,en"; empty = default).
 // The same categories yield the same page lists.
-func Build(k *Katalog, in Interessen, langs string) (*persona.Persona, error) {
-	if in.Erkannt < MinEinheiten {
-		return nil, fmt.Errorf("zu wenig erkannte Themen im Verlauf (%d von mindestens %d)", in.Erkannt, MinEinheiten)
+func Build(k *Catalog, in Interests, langs string) (*persona.Persona, error) {
+	if in.Detected < MinUnits {
+		return nil, fmt.Errorf("zu wenig erkannte Themen im Verlauf (%d von mindestens %d)", in.Detected, MinUnits)
 	}
 	type kv struct {
 		i int
 		a float64
 	}
 	var sel []kv
-	for i, c := range k.Kategorien {
-		if a := in.Anteile[c.Name]; a >= minAnteil {
+	for i, c := range k.Categories {
+		if a := in.Shares[c.Name]; a >= minShare {
 			sel = append(sel, kv{i, a})
 		}
 	}
@@ -331,92 +331,92 @@ func Build(k *Katalog, in Interessen, langs string) (*persona.Persona, error) {
 		return nil, errors.New("keine Kategorie erreicht den Mindestanteil")
 	}
 	sort.SliceStable(sel, func(a, b int) bool { return sel[a].a > sel[b].a })
-	if len(sel) > maxBereiche {
-		sel = sel[:maxBereiche]
+	if len(sel) > maxAreas {
+		sel = sel[:maxAreas]
 	}
 	raw := make([]float64, len(sel))
 	for j, s := range sel {
 		raw[j] = s.a
 	}
-	w := weights(raw, 1-abschweifung)
+	w := weights(raw, 1-digression)
 
-	sprachen, accept := languages(langs)
+	languages, accept := languages(langs)
 	p := &persona.Persona{
 		Persona: persona.Meta{
 			ID:             ID,
-			Profil:         Profil,
+			Profile:        Profile,
 			Avatar:         "compass",
-			Sprachen:       sprachen,
+			Languages:      languages,
 			AcceptLanguage: accept,
-			Suchmaschinen:  engines(in.Suchmaschinen),
+			SearchEngines:  engines(in.SearchEngines),
 		},
-		Entdeckung: persona.Entdeckung{Stammseiten: 0.6, NeuImThema: 0.3, Abdriften: 0.1, MaxTiefe: 15},
+		Discovery: persona.Discovery{CoreSites: 0.6, NewInTopic: 0.3, DriftAway: 0.1, MaxDepth: 15},
 	}
-	var namen []string
+	var nameList []string
 	for j, s := range sel {
-		c := k.Kategorien[s.i]
-		namen = append(namen, c.Name)
+		c := k.Categories[s.i]
+		nameList = append(nameList, c.Name)
 		su := map[string][]string{}
-		for l, qs := range c.Suchen {
-			if _, ok := sprachen[l]; ok {
+		for l, qs := range c.Searches {
+			if _, ok := languages[l]; ok {
 				su[l] = append([]string(nil), qs...)
 			}
 		}
-		p.Bereiche = append(p.Bereiche, persona.Bereich{
-			Name: c.Name, Art: c.Art, Gewicht: w[j],
-			Seiten: append([]string(nil), c.Seiten...), Suchen: su,
-			Themen: append([]string(nil), c.Themen...),
+		p.Areas = append(p.Areas, persona.Area{
+			Name: c.Name, Kind: c.Kind, Weight: w[j],
+			Pages: append([]string(nil), c.Pages...), Searches: su,
+			Topics: append([]string(nil), c.Topics...),
 		})
 	}
-	p.Bereiche = append(p.Bereiche, persona.Bereich{
-		Name: "abschweifung", Art: "abschweifung", Gewicht: abschweifung,
-		Seiten: []string{"de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "en.wikipedia.org/wiki/Special:Random", "www.reddit.com/r/todayilearned"},
-		Suchen: map[string][]string{"de": {"warum ist der himmel blau", "geschichte des internets"}, "en": {"how do airplanes fly", "history of the printing press"}},
-		Themen: []string{},
+	p.Areas = append(p.Areas, persona.Area{
+		Name: "abschweifung", Kind: "abschweifung", Weight: digression,
+		Pages:    []string{"de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "en.wikipedia.org/wiki/Special:Random", "www.reddit.com/r/todayilearned"},
+		Searches: map[string][]string{"de": {"warum ist der himmel blau", "geschichte des internets"}, "en": {"how do airplanes fly", "history of the printing press"}},
+		Topics:   []string{},
 	})
-	for l := range p.Bereiche[len(p.Bereiche)-1].Suchen {
-		if _, ok := sprachen[l]; !ok {
-			delete(p.Bereiche[len(p.Bereiche)-1].Suchen, l)
+	for l := range p.Areas[len(p.Areas)-1].Searches {
+		if _, ok := languages[l]; !ok {
+			delete(p.Areas[len(p.Areas)-1].Searches, l)
 		}
 	}
-	p.Persona.Beschreibung = "Automatisch aus deinen Themen erzeugt (F-P5): " + strings.Join(namen, ", ")
+	p.Persona.Description = "Automatisch aus deinen Themen erzeugt (F-P5): " + strings.Join(nameList, ", ")
 	if errs := p.Validate(); len(errs) > 0 {
 		return nil, fmt.Errorf("erzeugte Persona ungültig: %v", errs)
 	}
 	return p, nil
 }
 
-// KatalogPersona merges all categories into one persona, so that 'sias blocklists check'
+// CatalogPersona merges all categories into one persona, so that 'sias blocklists check'
 // checks the whole catalogue and not only the currently selected categories.
-func KatalogPersona(k *Katalog) *persona.Persona {
+func CatalogPersona(k *Catalog) *persona.Persona {
 	p := &persona.Persona{
-		Persona: persona.Meta{ID: "basis-katalog", Profil: "-", Sprachen: map[string]float64{"de": 0.5, "en": 0.5},
-			AcceptLanguage: "de-DE,de;q=0.9,en;q=0.8", Suchmaschinen: engines(nil)},
-		Entdeckung: persona.Entdeckung{Stammseiten: 0.6, NeuImThema: 0.3, Abdriften: 0.1, MaxTiefe: 15},
+		Persona: persona.Meta{ID: "basis-katalog", Profile: "-", Languages: map[string]float64{"de": 0.5, "en": 0.5},
+			AcceptLanguage: "de-DE,de;q=0.9,en;q=0.8", SearchEngines: engines(nil)},
+		Discovery: persona.Discovery{CoreSites: 0.6, NewInTopic: 0.3, DriftAway: 0.1, MaxDepth: 15},
 	}
-	w := make([]float64, len(k.Kategorien))
+	w := make([]float64, len(k.Categories))
 	for i := range w {
 		w[i] = 1
 	}
 	w = weightsPlain(w, 1)
-	for i, c := range k.Kategorien {
-		p.Bereiche = append(p.Bereiche, persona.Bereich{Name: c.Name, Art: c.Art, Gewicht: w[i],
-			Seiten: c.Seiten, Suchen: c.Suchen, Themen: c.Themen})
+	for i, c := range k.Categories {
+		p.Areas = append(p.Areas, persona.Area{Name: c.Name, Kind: c.Kind, Weight: w[i],
+			Pages: c.Pages, Searches: c.Searches, Topics: c.Topics})
 	}
 	return p
 }
 
-// weights distributes total proportionally to raw, each weight in [minGewicht, maxGewicht]
+// weights distributes total proportionally to raw, each weight in [minWeight, maxWeight]
 // (the upper limit rises if few areas would otherwise make it unsatisfiable), rounded to two
 // places, sum exactly total.
 func weights(raw []float64, total float64) []float64 {
 	w := proportional(raw, total)
 	if len(w) > 1 {
-		hi := math.Max(maxGewicht, total/float64(len(w)))
+		hi := math.Max(maxWeight, total/float64(len(w)))
 		for range 5 {
 			s := 0.0
 			for i := range w {
-				w[i] = math.Max(minGewicht, math.Min(hi, w[i]))
+				w[i] = math.Max(minWeight, math.Min(hi, w[i]))
 				s += w[i]
 			}
 			for i := range w {
@@ -463,7 +463,7 @@ func round2(w []float64, total float64) []float64 {
 // profile's language setting, so that the base persona's header matches yours.
 func languages(langs string) (map[string]float64, string) {
 	if strings.TrimSpace(langs) == "" {
-		langs = defaultSprach
+		langs = defaultLang
 	}
 	var tags, base []string
 	seen := map[string]bool{}
@@ -480,12 +480,12 @@ func languages(langs string) (map[string]float64, string) {
 		}
 	}
 	if len(base) == 0 {
-		return languages(defaultSprach)
+		return languages(defaultLang)
 	}
 	shares := map[int][]float64{1: {1}, 2: {0.7, 0.3}, 3: {0.6, 0.3, 0.1}}[len(base)]
-	sprachen := map[string]float64{}
+	languages := map[string]float64{}
 	for i, b := range base {
-		sprachen[b] = shares[i]
+		languages[b] = shares[i]
 	}
 	var acc []string
 	for i, t := range tags {
@@ -496,7 +496,7 @@ func languages(langs string) (map[string]float64, string) {
 		q := math.Max(0.1, 1-0.1*float64(i))
 		acc = append(acc, fmt.Sprintf("%s;q=%.1f", t, q))
 	}
-	return sprachen, strings.Join(acc, ",")
+	return languages, strings.Join(acc, ",")
 }
 
 func validTag(t string) bool {
@@ -522,7 +522,7 @@ func engines(n map[string]int) map[string]float64 {
 	for _, x := range n {
 		total += x
 	}
-	if total < minSuchen {
+	if total < minSearches {
 		out := map[string]float64{}
 		for k, v := range defaultEngines {
 			out[k] = v
@@ -546,10 +546,10 @@ func engines(n map[string]int) map[string]float64 {
 }
 
 // Write saves the persona as TOML (readable only by you).
-func Write(p *persona.Persona, path string, in Interessen) error {
+func Write(p *persona.Persona, path string, in Interests) error {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "# Basis-Persona (F-P5), erzeugt von 'sias basis' am %s.\n", time.Now().Format("2006-01-02"))
-	fmt.Fprintf(&b, "# Aus deinem Verlauf stammen nur die Anteile der Kategorien (Abdeckung %.0f %%);\n", 100*in.Abdeckung())
+	fmt.Fprintf(&b, "# Aus deinem Verlauf stammen nur die Anteile der Kategorien (Abdeckung %.0f %%);\n", 100*in.Coverage())
 	fmt.Fprintln(&b, "# alle Seiten kommen aus dem Katalog in sias. Wird bei der Neukalibrierung neu erzeugt.")
 	fmt.Fprintln(&b)
 	if err := toml.NewEncoder(&b).Encode(p); err != nil {

@@ -48,16 +48,16 @@ var metaParts = map[string]bool{
 // placeWeight damps links in the footer and menus as well as pages about the site itself.
 func placeWeight(l link) float64 {
 	w := 1.0
-	switch l.Ort {
+	switch l.Place {
 	case "fuss":
-		w = vorgaben.LinkFuss
+		w = vorgaben.LinkFooter
 	case "nav":
 		w = vorgaben.LinkNav
 	}
 	if u, err := url.Parse(l.Href); err == nil {
 		for _, p := range strings.Split(strings.ToLower(u.Path), "/") {
 			if metaParts[p] {
-				return min(w, vorgaben.LinkFuss)
+				return min(w, vorgaben.LinkFooter)
 			}
 		}
 	}

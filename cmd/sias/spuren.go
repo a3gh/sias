@@ -18,12 +18,12 @@ import (
 	"sias/internal/state"
 )
 
-// cmdSpuren (P3, adversary G3): what does a program with your rights see of sias? Read-only,
+// cmdTraces (P3, adversary G3): what does a program with your rights see of sias? Read-only,
 // no network requests. Only traits of sias itself are printed – never processes, windows,
 // addresses or titles of the user; from the noise profiles only counts.
-func cmdSpuren() error {
-	verrät, neutral := 0, 0
-	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); verrät++ }
+func cmdTraces() error {
+	reveals, neutral := 0, 0
+	bad := func(f string, a ...any) { fmt.Printf("  ✗ "+f+"\n", a...); reveals++ }
 	ok := func(f string, a ...any) { fmt.Printf("  ✓ "+f+"\n", a...); neutral++ }
 	tell := func(s string) bool { return strings.Contains(strings.ToLower(s), "sias") }
 
@@ -103,7 +103,7 @@ func cmdSpuren() error {
 				ok("Native-Messaging-Host %s → %s", bridge.HostName, m.Path)
 			}
 		}
-		spurenProfile(dd, bad, ok)
+		tracesProfile(dd, bad, ok)
 	}
 	if b, err := os.ReadFile(i3Config()); err == nil {
 		if strings.Contains(string(b), bridge.ParkTitle) {
@@ -152,15 +152,15 @@ func cmdSpuren() error {
 			}
 		}
 	}
-	fmt.Printf("\n%d Merkmal(e) verraten sias, %d neutral. Grenze laut Pflichtenheft: Wer gezielt nach sias\n", verrät, neutral)
+	fmt.Printf("\n%d Merkmal(e) verraten sias, %d neutral. Grenze laut Pflichtenheft: Wer gezielt nach sias\n", reveals, neutral)
 	fmt.Println("sucht, findet es; Ziel ist, dass Rauschen und echtes Surfen in den Profildaten nicht zu trennen sind.")
 	return nil
 }
 
-// popupAusnahmen counts the popup exceptions in the Preferences of profile folder dir. The popup
+// popupExceptions counts the popup exceptions in the Preferences of profile folder dir. The popup
 // permission of clickNew (new tab like Ctrl+click) lasts only seconds; if it stays (crash in the
 // middle of a click), it shows in the profile's settings.
-func popupAusnahmen(dir string) (int, error) {
+func popupExceptions(dir string) (int, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "Preferences"))
 	if err != nil {
 		return 0, err
@@ -180,8 +180,8 @@ func popupAusnahmen(dir string) (int, error) {
 	return len(m.Profile.ContentSettings.Exceptions.Popups), nil
 }
 
-// spurenProfile checks the noise profiles: path of the extension and history traits (numbers only).
-func spurenProfile(dd string, bad, ok func(string, ...any)) {
+// tracesProfile checks the noise profiles: path of the extension and history traits (numbers only).
+func tracesProfile(dd string, bad, ok func(string, ...any)) {
 	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
 		return
@@ -192,7 +192,7 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 	}
 	names := map[string]bool{}
 	for _, p := range ps {
-		names[p.Persona.Profil] = true
+		names[p.Persona.Profile] = true
 	}
 	noise := map[string]bool{}
 	for _, d := range brave.NoiseDirs(dd, profs, names, bridge.ExtensionID) {
@@ -226,7 +226,7 @@ func spurenProfile(dd string, bad, ok func(string, ...any)) {
 				}
 			}
 		}
-		if n, err := popupAusnahmen(dir); err == nil {
+		if n, err := popupExceptions(dir); err == nil {
 			if n > 0 {
 				bad("Profil „%s“: %d Popup-Ausnahme(n) in den Einstellungen", pr.Name, n)
 			} else {

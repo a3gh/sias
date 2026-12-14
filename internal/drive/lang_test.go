@@ -9,9 +9,9 @@ import (
 
 func langPersona(de, en, ar float64) *persona.Persona {
 	return &persona.Persona{
-		Persona: persona.Meta{ID: "t", Sprachen: map[string]float64{"de": de, "en": en, "ar": ar}},
-		Bereiche: []persona.Bereich{{Name: "a", Gewicht: 1, Seiten: []string{"a.example"},
-			Suchen: map[string][]string{"de": {"de eins", "de zwei"}, "en": {"en one", "en two"}, "ar": {"عربي واحد", "عربي اثنان"}}}},
+		Persona: persona.Meta{ID: "t", Languages: map[string]float64{"de": de, "en": en, "ar": ar}},
+		Areas: []persona.Area{{Name: "a", Weight: 1, Pages: []string{"a.example"},
+			Searches: map[string][]string{"de": {"de eins", "de zwei"}, "en": {"en one", "en two"}, "ar": {"عربي واحد", "عربي اثنان"}}}},
 	}
 }
 

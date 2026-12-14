@@ -20,56 +20,56 @@ import (
 
 // Sample interval and retention.
 const (
-	Takt         = time.Minute
-	Aufbewahrung = 30 * 24 * time.Hour
+	Interval  = time.Minute
+	Retention = 30 * 24 * time.Hour
 )
 
 // Probe: one sample.
 type Probe struct {
-	T         time.Time `json:"t"`
-	Sitzung   bool      `json:"sitzung"`
-	DaemonKB  int64     `json:"daemon_kb"` // RSS of the daemon
-	BravePSS  int64     `json:"brave_pss_kb"`
-	BraveN    int       `json:"brave_n"`
-	Last1     float64   `json:"last1"`
-	TagBytes  int64     `json:"tag_bytes"`   // estimated data volume today (budget)
-	MonatByte int64     `json:"monat_bytes"` // estimated data volume this month
+	T          time.Time `json:"t"`
+	Session    bool      `json:"sitzung"`
+	DaemonKB   int64     `json:"daemon_kb"` // RSS of the daemon
+	BravePSS   int64     `json:"brave_pss_kb"`
+	BraveN     int       `json:"brave_n"`
+	Load1      float64   `json:"last1"`
+	DayBytes   int64     `json:"tag_bytes"`   // estimated data volume today (budget)
+	MonthBytes int64     `json:"monat_bytes"` // estimated data volume this month
 }
 
 // Dir: storage under the state folder.
 func Dir(stateDir string) string { return filepath.Join(stateDir, "messung") }
 
-// Sammeln writes a sample every minute until ctx ends. sitzung reports whether a session is
+// Collect writes a sample every minute until ctx ends. sitzung reports whether a session is
 // running.
-func Sammeln(ctx context.Context, stateDir string, sitzung func() bool) {
+func Collect(ctx context.Context, stateDir string, session func() bool) {
 	d := Dir(stateDir)
 	_ = os.MkdirAll(d, 0o700)
-	aufraeumen(d, time.Now())
-	t := time.NewTicker(Takt)
+	cleanup(d, time.Now())
+	t := time.NewTicker(Interval)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
-			p := Probe{T: now, Sitzung: sitzung(), DaemonKB: selfRSS(), Last1: last1()}
+			p := Probe{T: now, Session: session(), DaemonKB: selfRSS(), Load1: last1()}
 			p.BravePSS, p.BraveN = bravePSS(stateDir)
 			if u, err := budget.Load(stateDir); err == nil {
 				day, month := u.Today(now)
-				p.TagBytes, p.MonatByte = day<<20, month<<20
+				p.DayBytes, p.MonthBytes = day<<20, month<<20
 			}
-			_ = anhaengen(d, p.T, p)
+			_ = appendLine(d, p.T, p)
 			if now.Hour() == 0 && now.Minute() == 0 {
-				aufraeumen(d, now)
+				cleanup(d, now)
 			}
 		}
 	}
 }
 
-func datei(d string, t time.Time) string { return filepath.Join(d, t.Format("2006-01-02")+".jsonl") }
+func fileFor(d string, t time.Time) string { return filepath.Join(d, t.Format("2006-01-02")+".jsonl") }
 
-func anhaengen(d string, t time.Time, p any) error {
-	f, err := os.OpenFile(datei(d, t), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+func appendLine(d string, t time.Time, p any) error {
+	f, err := os.OpenFile(fileFor(d, t), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -81,33 +81,33 @@ func anhaengen(d string, t time.Time, p any) error {
 	return err
 }
 
-// SeitenzeitDir: times per page from real sessions (drive.Zeit), numbers only.
-func SeitenzeitDir(stateDir string) string { return filepath.Join(stateDir, "seitenzeit") }
+// PageTimeDir: times per page from real sessions (drive.Timing), numbers only.
+func PageTimeDir(stateDir string) string { return filepath.Join(stateDir, "seitenzeit") }
 
-// Seitenzeit appends a page's times to the day's file.
-func Seitenzeit(stateDir string, now time.Time, z any) error {
-	d := SeitenzeitDir(stateDir)
+// PageTime appends a page's times to the day's file.
+func PageTime(stateDir string, now time.Time, z any) error {
+	d := PageTimeDir(stateDir)
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return err
 	}
-	if _, err := os.Stat(datei(d, now)); os.IsNotExist(err) {
-		aufraeumen(d, now)
+	if _, err := os.Stat(fileFor(d, now)); os.IsNotExist(err) {
+		cleanup(d, now)
 	}
-	return anhaengen(d, now, map[string]any{"t": now.Format(time.RFC3339), "zeit": z})
+	return appendLine(d, now, map[string]any{"t": now.Format(time.RFC3339), "zeit": z})
 }
 
-func aufraeumen(d string, now time.Time) {
+func cleanup(d string, now time.Time) {
 	es, _ := os.ReadDir(d)
 	for _, e := range es {
 		t, err := time.ParseInLocation("2006-01-02.jsonl", e.Name(), time.Local)
-		if err == nil && now.Sub(t) > Aufbewahrung {
+		if err == nil && now.Sub(t) > Retention {
 			_ = os.Remove(filepath.Join(d, e.Name()))
 		}
 	}
 }
 
-// Lesen reads all samples since since, sorted by time.
-func Lesen(stateDir string, since time.Time) ([]Probe, error) {
+// Read reads all samples since since, sorted by time.
+func Read(stateDir string, since time.Time) ([]Probe, error) {
 	es, err := os.ReadDir(Dir(stateDir))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -163,7 +163,7 @@ func kbField(b []byte, key string) int64 {
 // the test instance and sias's S1 browser). PSS counts shared pages proportionally, so the sum
 // is the real usage.
 func bravePSS(stateDir string) (int64, int) {
-	eigene := [][]byte{[]byte(filepath.Join(stateDir, "test-brave")), []byte(filepath.Join(stateDir, "browser"))}
+	own := [][]byte{[]byte(filepath.Join(stateDir, "test-brave")), []byte(filepath.Join(stateDir, "browser"))}
 	es, err := os.ReadDir("/proc")
 	if err != nil {
 		return 0, 0
@@ -179,7 +179,7 @@ func bravePSS(stateDir string) (int64, int) {
 			continue
 		}
 		cl, _ := os.ReadFile(filepath.Join("/proc", e.Name(), "cmdline"))
-		if bytes.Contains(cl, eigene[0]) || bytes.Contains(cl, eigene[1]) {
+		if bytes.Contains(cl, own[0]) || bytes.Contains(cl, own[1]) {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join("/proc", e.Name(), "smaps_rollup"))

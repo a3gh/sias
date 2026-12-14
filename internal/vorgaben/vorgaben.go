@@ -28,9 +28,9 @@ const (
 	// IdleLimit: whoever has made no input for longer counts as absent; new sessions only start
 	// before that.
 	IdleLimit = 5 * time.Minute
-	// NachIdle: how long a running session may continue without your input (reading and videos
+	// AfterIdle: how long a running session may continue without your input (reading and videos
 	// without a key press). A screen lock ends it at once.
-	NachIdle = 15 * time.Minute
+	AfterIdle = 15 * time.Minute
 )
 
 // Session planning (schedule).
@@ -38,27 +38,27 @@ const (
 	// Limits of the session duration.
 	MinSession = 3 * time.Minute
 	MaxSession = 150 * time.Minute
-	// MinLaufzeit: below this many hours of uptime sias plans by the weekly profile instead of per
+	// MinUptime: below this many hours of uptime sias plans by the weekly profile instead of per
 	// operating hour.
-	MinLaufzeit = 20.0
-	// Glaett: hours of uptime with which every hour is pulled towards the total rate (few
+	MinUptime = 20.0
+	// Smooth: hours of uptime with which every hour is pulled towards the total rate (few
 	// observations of an hour fluctuate a lot).
-	Glaett = 3.0
-	// AktivMin, AktivMax: limits for the share of the uptime in which you browse (the compensation
-	// in mode parallel is 1/Aktiv).
-	AktivMin = 0.2
-	AktivMax = 1.0
+	Smooth = 3.0
+	// ActiveMin, ActiveMax: limits for the share of the uptime in which you browse (the compensation
+	// in mode parallel is 1/Active).
+	ActiveMin = 0.2
+	ActiveMax = 1.0
 	// Boost: factor during activity without uptime data (weekly profile); also the lower limit of
 	// the factor with uptime.
 	Boost = 1.5
-	// WeckMin, WeckSpanne: earliest wake-up after a decision (WeckMin to WeckMin+WeckSpanne,
+	// WakeMin, WakeSpan: earliest wake-up after a decision (WakeMin to WakeMin+WakeSpan,
 	// uniform).
-	WeckMin    = 20 * time.Second
-	WeckSpanne = 10 * time.Second
-	// WeckRauschen, DauerRauschen: random addition to wake-up time and session duration (uniform up
+	WakeMin  = 20 * time.Second
+	WakeSpan = 10 * time.Second
+	// WakeNoise, DurationNoise: random addition to wake-up time and session duration (uniform up
 	// to this value), so that nothing lies on round times.
-	WeckRauschen  = time.Second
-	DauerRauschen = 30 * time.Second
+	WakeNoise     = time.Second
+	DurationNoise = 30 * time.Second
 )
 
 // Service (daemon).
@@ -70,15 +70,15 @@ const (
 	// AdultMax: personas with a higher adult share stay out of the mix as long as safety filter v1
 	// blocks adult content for everyone (allow list F-X1a missing).
 	AdultMax = 0.1
-	// After FehlerFolge failed sessions in a row the service rests FehlerPauseMin to
-	// FehlerPauseMin+FehlerPauseSpanne minutes (7.4: errors lead to a pause, never to endless
+	// After FailStreak failed sessions in a row the service rests ErrorPauseMin to
+	// ErrorPauseMin+ErrorPauseSpan minutes (7.4: errors lead to a pause, never to endless
 	// loops).
-	FehlerFolge       = 3
-	FehlerPauseMin    = 20
-	FehlerPauseSpanne = 40
-	// Network watch: interval of the latency measurements in ms (NetzPruefMs to …+NetzPruefSpanneMs).
-	NetzPruefMs       = 20000
-	NetzPruefSpanneMs = 20000
+	FailStreak     = 3
+	ErrorPauseMin  = 20
+	ErrorPauseSpan = 40
+	// Network watch: interval of the latency measurements in ms (NetCheckMs to …+NetCheckSpanMs).
+	NetCheckMs     = 20000
+	NetCheckSpanMs = 20000
 )
 
 // Data volume (budget): default limits (proposal from 7.1), in MB.
@@ -91,15 +91,15 @@ const (
 const (
 	// SessionGap separates sessions.
 	SessionGap = 30 * time.Minute
-	// PauseAb: from this gap on the time before a new page counts as a pause.
-	PauseAb = 2 * time.Minute
-	// AnsichtAb: shorter gaps between views are address changes by script, not a view someone
+	// PauseFrom: from this gap on the time before a new page counts as a pause.
+	PauseFrom = 2 * time.Minute
+	// ViewFrom: shorter gaps between views are address changes by script, not a view someone
 	// reads (developer: 62 % below 3 s, half below 1 s; 13.12.2026).
-	AnsichtAb = time.Second
-	// Check pages (sias captchas): entries of the same host closer together than PruefGruppe are
-	// one event; let through if the host follows within PruefDurch without a check mark.
-	PruefGruppe = time.Minute
-	PruefDurch  = 20 * time.Second
+	ViewFrom = time.Second
+	// Check pages (sias captchas): entries of the same host closer together than CheckGroup are
+	// one event; let through if the host follows within CheckPass without a check mark.
+	CheckGroup = time.Minute
+	CheckPass  = 20 * time.Second
 )
 
 // Reading times (drive).
@@ -108,15 +108,15 @@ const (
 	DwellSearch  = 0.35 // median ≈ 9 s
 	DwellHome    = 0.6  // median ≈ 15 s
 	DwellArticle = 1.4  // median ≈ 35 s
-	// LeseMin, LeseMax: limits of a reading time in seconds. Nobody reads longer than 5 min in one
+	// ReadMin, ReadMax: limits of a reading time in seconds. Nobody reads longer than 5 min in one
 	// go; the pause covers that (start page 10 min for the developer, 12.12.2026).
-	LeseMin = 1.5
-	LeseMax = 300.0
+	ReadMin = 1.5
+	ReadMax = 300.0
 	// Views in web apps: limits for median (s) and spread from the calibration.
-	AnsichtMedianMin = 1.5
-	AnsichtMedianMax = 30.0
-	AnsichtSigmaMin  = 0.6
-	AnsichtSigmaMax  = 1.4
+	ViewMedianMin = 1.5
+	ViewMedianMax = 30.0
+	ViewSigmaMin  = 0.6
+	ViewSigmaMax  = 1.4
 	// Reading time without calibration: log-normal with median DwellMedian (s), spread DwellSigma,
 	// limited to DwellMin to DwellMax (s); the factors Dwell* per page type on top.
 	DwellMedian = 25.0
@@ -125,11 +125,11 @@ const (
 	DwellMax    = 600.0
 	// With calibration: articles, threads and book pages a little longer than other pages (the
 	// measured median covers both; developer: deep pages in front 1.2 times as long, 12.12.2026).
-	LeseFaktorSeite   = 0.9
-	LeseFaktorArtikel = 1.1
-	// Pauses: length log-normal around the calibration's median, at most PauseLaengeMax (s).
-	PauseSigma     = 0.6
-	PauseLaengeMax = 1200.0
+	ReadFactorPage    = 0.9
+	ReadFactorArticle = 1.1
+	// Pauses: length log-normal around the calibration's median, at most PauseLenMax (s).
+	PauseSigma  = 0.6
+	PauseLenMax = 1200.0
 	// MinLinksTab: a share from the calibration needs this many cases, otherwise the default
 	// applies.
 	MinLinksTab = 50
@@ -138,33 +138,33 @@ const (
 // Plausible ranges for values from the calibration (drive.MixFromStats). If your history lies
 // outside, the limit applies.
 const (
-	SuchenMin         = 0.02 // share of searches among the actions
-	SuchenMax         = 0.15
-	EinstiegMin       = 0.04 // typed or bookmark
-	EinstiegMax       = 0.2
+	SearchMin         = 0.02 // share of searches among the actions
+	SearchMax         = 0.15
+	EntryMin          = 0.04 // typed or bookmark
+	EntryMax          = 0.2
 	OmniboxMin        = 0.1 // share of searches via the address bar
 	OmniboxMax        = 0.9
-	NeuerTabGleichMin = 0.1 // links to the same site in a new tab
-	NeuerTabMin       = 0.05
-	NeuerTabMax       = 0.9
-	LesezeitMedianMin = 4.0 // s; start pages often simply stay open
-	LesezeitMedianMax = 30.0
-	LesezeitSigmaMin  = 0.6
-	LesezeitSigmaMax  = 1.4
-	// PauseAnteil: part of the gaps above PauseAb that counts as a pause (about a quarter of them
+	NewTabSameMin     = 0.1 // links to the same site in a new tab
+	NewTabMin         = 0.05
+	NewTabMax         = 0.9
+	ReadTimeMedianMin = 4.0 // s; start pages often simply stay open
+	ReadTimeMedianMax = 30.0
+	ReadTimeSigmaMin  = 0.6
+	ReadTimeSigmaMax  = 1.4
+	// PauseShare: part of the gaps above PauseFrom that counts as a pause (about a quarter of them
 	// are long reading times already); at most PauseMax per page, median at most PauseMedianMax (s).
-	PauseAnteil    = 0.75
+	PauseShare     = 0.75
 	PauseMax       = 0.25
 	PauseMedianMax = 600.0
-	TrefferMin     = 0.1 // open a result after a search
-	TrefferMax     = 0.9
-	ErneutMax      = 0.6 // otherwise search again
-	// Maps: only from MinSitzungenKarte sessions in the history on; share of sessions with a trip
-	// at most KarteMax, median of the views per trip in KarteAnsichtenMin to …Max.
-	MinSitzungenKarte = 30
-	KarteMax          = 0.5
-	KarteAnsichtenMin = 3.0
-	KarteAnsichtenMax = 60.0
+	HitsMin        = 0.1 // open a result after a search
+	HitsMax        = 0.9
+	AgainMax       = 0.6 // otherwise search again
+	// Maps: only from MinSessionsMaps sessions in the history on; share of sessions with a trip
+	// at most MapsShareMax, median of the views per trip in MapsViewsMin to …Max.
+	MinSessionsMaps = 30
+	MapsShareMax    = 0.5
+	MapsViewsMin    = 3.0
+	MapsViewsMax    = 60.0
 )
 
 // Loading and clicking (drive).
@@ -182,60 +182,60 @@ const (
 const (
 	// Scrolling: interval of the steps (the extension draws between min and max); a little calmer
 	// on game pages.
-	ScrollMinDelayMs      = 600
-	ScrollMaxDelayMs      = 2500
-	ScrollSpielMinDelayMs = 800
-	// Reading: one step per ScrollAlleSek seconds of remaining time, at most ScrollMaxMin+[0,
-	// ScrollMaxSpanne) steps; below ScrollAb remaining time none at all (quick click onwards).
-	ScrollAlleSek   = 3
-	ScrollMaxMin    = 2
-	ScrollMaxSpanne = 6
-	ScrollAb        = 800 * time.Millisecond
+	ScrollMinDelayMs     = 600
+	ScrollMaxDelayMs     = 2500
+	ScrollGameMinDelayMs = 800
+	// Reading: one step per ScrollEverySec seconds of remaining time, at most ScrollMaxMin+[0,
+	// ScrollMaxSpan) steps; below ScrollFrom remaining time none at all (quick click onwards).
+	ScrollEverySec = 3
+	ScrollMaxMin   = 2
+	ScrollMaxSpan  = 6
+	ScrollFrom     = 800 * time.Millisecond
 	// After a video scroll briefly below it (comments, recommendations).
-	ScrollVideoMin    = 1
-	ScrollVideoSpanne = 3
+	ScrollVideoMin  = 1
+	ScrollVideoSpan = 3
 	// Reaction after a page has appeared.
-	ReaktionMs       = 50
-	ReaktionSpanneMs = 600
+	ReactionMs     = 50
+	ReactionSpanMs = 600
 	// Pausing in front of an error page before the persona makes a new entry.
-	InnehaltenMs       = 2000
-	InnehaltenSpanneMs = 4000
+	HesitateMs     = 2000
+	HesitateSpanMs = 4000
 	// Checking whether a page is a game (twice).
-	SpielNachsehenMs       = 2000
-	SpielNachsehenSpanneMs = 1500
+	GameCheckMs     = 2000
+	GameCheckSpanMs = 1500
 	// Waiting whether a captcha check resolves by itself (up to three times).
-	CaptchaWarteMs       = 3500
-	CaptchaWarteSpanneMs = 1000
+	CaptchaWaitMs     = 3500
+	CaptchaWaitSpanMs = 1000
 	// Letting Google Maps load before the map is moved.
-	MapsLadenMs       = 2500
-	MapsLadenSpanneMs = 2500
+	MapsLoadMs     = 2500
+	MapsLoadSpanMs = 2500
 	// Start page check (sias drive -startseiten -testinstanz): let the page load.
-	PruefLadenMs       = 2500
-	PruefLadenSpanneMs = 2000
+	CheckLoadMs     = 2500
+	CheckLoadSpanMs = 2000
 )
 
-// Typing (typing): intervals between keys log-normal around TippMedianMs with spread TippSigma,
-// limited to TippMinMs to TippMaxMs; factors for the first key, the start of a word, after an
+// Typing (typing): intervals between keys log-normal around TypeMedianMs with spread TypeSigma,
+// limited to TypeMinMs to TypeMaxMs; factors for the first key, the start of a word, after an
 // error and when deleting.
 const (
-	TippMedianMs   = 170.0 // practised touch typist
-	TippSigma      = 0.45
-	TippMinMs      = 35.0
-	TippMaxMs      = 4000.0
-	TippErsteTaste = 2.5
-	TippWortanfang = 1.4
-	TippNachFehler = 1.2
-	TippLoeschen   = 0.7
+	TypeMedianMs   = 170.0 // practised touch typist
+	TypeSigma      = 0.45
+	TypeMinMs      = 35.0
+	TypeMaxMs      = 4000.0
+	TypeFirstKey   = 2.5
+	TypeWordStart  = 1.4
+	TypeAfterError = 1.2
+	TypeDelete     = 0.7
 	// thinking pause at a word boundary: share and length.
-	TippDenkpause    = 0.12
-	TippDenkMs       = 400
-	TippDenkSpanneMs = 1500
-	// Typos per letter; afterwards up to TippWeiterMax further characters until the error is
+	TypeThinkPause  = 0.12
+	TypeThinkMs     = 400
+	TypeThinkSpanMs = 1500
+	// Typos per letter; afterwards up to TypeOnMax further characters until the error is
 	// noticed, then noticing and deleting.
-	TippFehler           = 0.035
-	TippWeiterMax        = 2
-	TippBemerkenMs       = 250
-	TippBemerkenSpanneMs = 500
+	TypeError        = 0.035
+	TypeOnMax        = 2
+	TypeNoticeMs     = 250
+	TypeNoticeSpanMs = 500
 )
 
 // Tabs (drive). At most MaxBgTabs extra tabs (7.2: RAM).
@@ -250,22 +250,22 @@ const (
 // Link choice (drive): weight of links in footer and menus as well as on pages about the site
 // itself (imprint, help, jobs …) compared to links in the content (1).
 const (
-	LinkFuss = 0.005
-	LinkNav  = 0.4
+	LinkFooter = 0.005
+	LinkNav    = 0.4
 	// Further factors: start page of the same site, parent page, video on YouTube, link text in a
 	// script the persona does not read.
-	LinkStartseite  = 0.15
-	LinkElternseite = 0.3
-	LinkVideo       = 3.0
-	LinkUnlesbar    = 0.03
-	// Link texts longer than LinkTitelAb characters (article, thread titles) get LinkTitel added.
-	LinkTitelAb = 15
-	LinkTitel   = 1.0
-	// SpracheMin: sias does not choose languages with a smaller share of the persona for
+	LinkHome       = 0.15
+	LinkParent     = 0.3
+	LinkVideo      = 3.0
+	LinkUnreadable = 0.03
+	// Link texts longer than LinkTitleFrom characters (article, thread titles) get LinkTitle added.
+	LinkTitleFrom = 15
+	LinkTitle     = 1.0
+	// LangMin: sias does not choose languages with a smaller share of the persona for
 	// follow-up searches.
-	SpracheMin = 0.1
-	// RelevanzAndere: weight of other areas' topics when discovering (session area: 1).
-	RelevanzAndere = 0.25
+	LangMin = 0.1
+	// RelevanceOther: weight of other areas' topics when discovering (session area: 1).
+	RelevanceOther = 0.25
 )
 
 // Topics and searches (drive).
@@ -275,15 +275,15 @@ const (
 	// CrossLang: share of follow-up searches in the same area that switch to another language (F-P9).
 	CrossLang = 0.3
 	// Link choice by topic: weight of an area's topics, the session area's clearly more.
-	ThemaGewicht        = 4.0
-	ThemaGewichtSitzung = 12.0
+	TopicWeight        = 4.0
+	TopicWeightSession = 12.0
 	// Growing search terms (F-D2).
 	LearnedQueryShare = 0.4  // share of searches with a learned term, if there are any
 	VaryLearned       = 0.25 // sometimes vary learned terms
 	VaryFixed         = 0.15 // fixed terms less often
 	// kind of variation (discover.Vary): extra word, otherwise a year, otherwise drop the last word.
-	VaryZusatz           = 0.55
-	VaryJahr             = 0.2
+	VaryExtra            = 0.55
+	VaryYear             = 0.2
 	MaxRelatedPerPage    = 8
 	MaxCandidatesPerPage = 20
 	// Search on sites.
@@ -314,28 +314,28 @@ const (
 	VideoMax      = 25 * time.Minute // longest watching in one go
 	VideoCheckMin = 20 * time.Second // interval of the state queries
 	VideoCheckMax = 45 * time.Second
-	// Short look (after an abort and on start pages): VideoKurzMin to
-	// VideoKurzMin+VideoKurzSpanne seconds.
-	VideoKurzMin    = 8
-	VideoKurzSpanne = 50
-	// Otherwise a share between VideoTeilMin and VideoTeilMin+VideoTeilSpanne of the video, in
-	// VideoGanz of the cases to the end.
-	VideoTeilMin    = 0.2
-	VideoTeilSpanne = 0.8
-	VideoGanz       = 0.25
+	// Short look (after an abort and on start pages): VideoShortMin to
+	// VideoShortMin+VideoShortSpan seconds.
+	VideoShortMin  = 8
+	VideoShortSpan = 50
+	// Otherwise a share between VideoPartMin and VideoPartMin+VideoPartSpan of the video, in
+	// VideoWhole of the cases to the end.
+	VideoPartMin  = 0.2
+	VideoPartSpan = 0.8
+	VideoWhole    = 0.25
 )
 
 // Google Maps (drive).
 const (
-	MapsAusflug = 0.2 // per opportunity: trip to the map if one is planned for the session
-	MapsZoom    = 0.3 // share of map moves that zoom instead of pan
-	// Glance after a move in ms: mostly MapsBlickMs+[0, MapsBlickSpanneMs), in MapsGenau of the
-	// cases MapsGenauMs+[0, MapsGenauSpanneMs).
-	MapsBlickMs       = 100
-	MapsBlickSpanneMs = 900
-	MapsGenau         = 0.2
-	MapsGenauMs       = 2000
-	MapsGenauSpanneMs = 6000
+	MapsTrip = 0.2 // per opportunity: trip to the map if one is planned for the session
+	MapsZoom = 0.3 // share of map moves that zoom instead of pan
+	// Glance after a move in ms: mostly MapsGlanceMs+[0, MapsGlanceSpanMs), in MapsClose of the
+	// cases MapsCloseMs+[0, MapsCloseSpanMs).
+	MapsGlanceMs     = 100
+	MapsGlanceSpanMs = 900
+	MapsClose        = 0.2
+	MapsCloseMs      = 2000
+	MapsCloseSpanMs  = 6000
 	// Number of moves per trip: log-normal around the calibration's median.
 	MapsSigma    = 1.4
 	MapsMovesMin = 2

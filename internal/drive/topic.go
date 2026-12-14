@@ -26,35 +26,35 @@ func newSession(o Options, p *persona.Persona, f *safety.Filter, srv *bridge.Ser
 		s.now = time.Now()
 	}
 	s.areaW = areaWeights(p, s.now)
-	s.topic = s.weighted(func(b persona.Bereich) bool { return len(b.Seiten) > 0 })
+	s.topic = s.weighted(func(b persona.Area) bool { return len(b.Pages) > 0 })
 	return s
 }
 
 // area picks the area for the next entry (search: for the next search, then only areas with
 // search terms). -1 if no area fits.
 func (s *session) area(search bool) int {
-	ok := func(b persona.Bereich) bool {
+	ok := func(b persona.Area) bool {
 		if search {
-			return len(b.Suchen) > 0
+			return len(b.Searches) > 0
 		}
-		return len(b.Seiten) > 0
+		return len(b.Pages) > 0
 	}
-	if s.topic >= 0 && ok(s.p.Bereiche[s.topic]) && s.rng.Float64() < vorgaben.TopicStay {
+	if s.topic >= 0 && ok(s.p.Areas[s.topic]) && s.rng.Float64() < vorgaben.TopicStay {
 		return s.topic
 	}
 	i := s.weighted(ok)
-	if i >= 0 && i != s.topic && s.p.Bereiche[i].Art != "abschweifung" && s.rng.Float64() < vorgaben.TopicSwitch {
-		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Bereiche[i].Name)
+	if i >= 0 && i != s.topic && s.p.Areas[i].Kind != "abschweifung" && s.rng.Float64() < vorgaben.TopicSwitch {
+		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Areas[i].Name)
 		s.topic = i
 	}
 	return i
 }
 
 // weighted draws an area by weight among those for which ok holds; -1 if none.
-func (s *session) weighted(ok func(persona.Bereich) bool) int {
+func (s *session) weighted(ok func(persona.Area) bool) int {
 	var total float64
 	last := -1
-	for i, b := range s.p.Bereiche {
+	for i, b := range s.p.Areas {
 		if ok(b) {
 			total += s.weight(i)
 			last = i
@@ -64,7 +64,7 @@ func (s *session) weighted(ok func(persona.Bereich) bool) int {
 		return last
 	}
 	x := s.rng.Float64() * total
-	for i, b := range s.p.Bereiche {
+	for i, b := range s.p.Areas {
 		if !ok(b) {
 			continue
 		}
@@ -81,7 +81,7 @@ func (s *session) weight(i int) float64 {
 	if i < len(s.areaW) {
 		return s.areaW[i]
 	}
-	return s.p.Bereiche[i].Gewicht
+	return s.p.Areas[i].Weight
 }
 
 // areaOfPage: area a page belongs to – the start page with the longest matching prefix
@@ -94,8 +94,8 @@ func (s *session) areaOfPage(raw string) int {
 	}
 	page := strings.ToLower(strings.TrimPrefix(u.Hostname(), "www.") + strings.TrimSuffix(u.Path, "/"))
 	best, bestLen, tie := -1, 0, map[int]bool{}
-	for i, b := range s.p.Bereiche {
-		for _, seed := range b.Seiten {
+	for i, b := range s.p.Areas {
+		for _, seed := range b.Pages {
 			sd := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(seed, "www."), "/"))
 			if page != sd && !strings.HasPrefix(page, sd+"/") {
 				continue
@@ -119,8 +119,8 @@ func (s *session) areaOfPage(raw string) int {
 
 // areaOf: index of the area that lists seed as start page, or -1.
 func areaOf(p *persona.Persona, seed string) int {
-	for i, b := range p.Bereiche {
-		for _, x := range b.Seiten {
+	for i, b := range p.Areas {
+		for _, x := range b.Pages {
 			if x == seed {
 				return i
 			}
@@ -130,10 +130,10 @@ func areaOf(p *persona.Persona, seed string) int {
 }
 
 func (s *session) areaName(i int) string {
-	if i < 0 || i >= len(s.p.Bereiche) {
+	if i < 0 || i >= len(s.p.Areas) {
 		return "-"
 	}
-	return s.p.Bereiche[i].Name
+	return s.p.Areas[i].Name
 }
 
 // wantPage decides after reading whether to page on to the next page, and returns its address
@@ -174,7 +174,7 @@ func (s *session) wantPage(pg pageInfo) string {
 }
 
 func (s *session) pageMean() float64 {
-	if m := s.p.Entdeckung.Blaettern; m >= 1 {
+	if m := s.p.Discovery.Paging; m >= 1 {
 		return m
 	}
 	return vorgaben.PageMean

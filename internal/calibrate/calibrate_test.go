@@ -18,25 +18,25 @@ func TestComputeSessions(t *testing.T) {
 		{Time: base.Add(2 * time.Hour), Transition: tAutoBookmark},
 	}
 	st := Compute(vs)
-	if st.Sitzungen != 2 {
-		t.Fatalf("Sitzungen = %d, erwartet 2", st.Sitzungen)
+	if st.Sessions != 2 {
+		t.Fatalf("Sitzungen = %d, erwartet 2", st.Sessions)
 	}
-	if st.SeitenProSitzung.Mittel != 2 || st.SeitenProSitzung.P50 != 2 {
-		t.Fatalf("Seiten pro Sitzung unplausibel: %+v", st.SeitenProSitzung)
+	if st.PagesPerSession.Mean != 2 || st.PagesPerSession.P50 != 2 {
+		t.Fatalf("Seiten pro Sitzung unplausibel: %+v", st.PagesPerSession)
 	}
-	if got := st.Wochenprofil[0][20]; got != 0.75 {
+	if got := st.WeekProfile[0][20]; got != 0.75 {
 		t.Fatalf("Wochenprofil Mo 20h = %v, erwartet 0.75", got)
 	}
-	if st.Uebergaenge["link"] != 0.5 || st.Uebergaenge["getippt"] != 0.25 {
-		t.Fatalf("Übergänge falsch: %v", st.Uebergaenge)
+	if st.Transitions["link"] != 0.5 || st.Transitions["getippt"] != 0.25 {
+		t.Fatalf("Übergänge falsch: %v", st.Transitions)
 	}
-	if st.VerweildauerSek.P50 != 45 {
-		t.Fatalf("Verweildauer-Median = %v, erwartet 45", st.VerweildauerSek.P50)
+	if st.DwellSec.P50 != 45 {
+		t.Fatalf("Verweildauer-Median = %v, erwartet 45", st.DwellSec.P50)
 	}
 }
 
 func TestComputeEmpty(t *testing.T) {
-	if st := Compute(nil); st.Besuche != 0 || st.Sitzungen != 0 {
+	if st := Compute(nil); st.Visits != 0 || st.Sessions != 0 {
 		t.Fatalf("leere Eingabe: %+v", st)
 	}
 }
@@ -70,29 +70,29 @@ func TestKeepVisit(t *testing.T) {
 	}
 }
 
-func TestComputeNeuerTab(t *testing.T) {
+func TestComputeNewTab(t *testing.T) {
 	base := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
 	var vs []Visit
 	add := func(n int, h int, opener bool) {
 		for i := 0; i < n; i++ {
-			vs = append(vs, Visit{Time: base.Add(time.Duration(len(vs)) * time.Second), Transition: tLink, Herkunft: h, Opener: opener})
+			vs = append(vs, Visit{Time: base.Add(time.Duration(len(vs)) * time.Second), Transition: tLink, Origin: h, Opener: opener})
 		}
 	}
-	add(8, HerkunftGleich, true)
-	add(2, HerkunftGleich, false)
-	add(1, HerkunftFremd, true)
-	add(3, HerkunftFremd, false)
-	add(3, HerkunftUnbekannt, false)
-	add(5, HerkunftSync, true) // does not count
-	add(7, HerkunftAnsicht, false)
-	add(2, HerkunftUnklar, false)
-	vs = append(vs, Visit{Time: base.Add(time.Hour), Transition: tTyped, Herkunft: HerkunftUnbekannt})
+	add(8, OriginSame, true)
+	add(2, OriginSame, false)
+	add(1, OriginOther, true)
+	add(3, OriginOther, false)
+	add(3, OriginUnknown, false)
+	add(5, OriginSync, true) // does not count
+	add(7, OriginView, false)
+	add(2, OriginUnclear, false)
+	vs = append(vs, Visit{Time: base.Add(time.Hour), Transition: tTyped, Origin: OriginUnknown})
 	st := Compute(vs)
-	if st.LinksGleich != 10 || st.LinksFremd != 4 || st.LinksOhneHerkunft != 3 || st.LinksAnsicht != 7 {
-		t.Fatalf("Anzahlen: %d %d %d", st.LinksGleich, st.LinksFremd, st.LinksOhneHerkunft)
+	if st.LinksSame != 10 || st.LinksOther != 4 || st.LinksNoOrigin != 3 || st.LinksView != 7 {
+		t.Fatalf("Anzahlen: %d %d %d", st.LinksSame, st.LinksOther, st.LinksNoOrigin)
 	}
-	if st.NeuerTabGleich != 0.8 || st.NeuerTabFremd != 0.25 || st.NeuerTabEinstieg != 0.25 {
-		t.Fatalf("Anteile: %v %v %v", st.NeuerTabGleich, st.NeuerTabFremd, st.NeuerTabEinstieg)
+	if st.NewTabSame != 0.8 || st.NewTabOther != 0.25 || st.NewTabEntry != 0.25 {
+		t.Fatalf("Anteile: %v %v %v", st.NewTabSame, st.NewTabOther, st.NewTabEntry)
 	}
 }
 
@@ -108,21 +108,21 @@ func TestSite(t *testing.T) {
 	}
 }
 
-func TestKarten(t *testing.T) {
+func TestMaps(t *testing.T) {
 	base := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
 	at := func(m float64) time.Time { return base.Add(time.Duration(m * float64(time.Minute))) }
 	vs := []Visit{
 		// session 1: trip with 3 views, another site, after 5 min a second one with 2
-		{Time: at(0)}, {Time: at(1), Karte: true}, {Time: at(1.1), Karte: true}, {Time: at(1.2), Karte: true},
-		{Time: at(2)}, {Time: at(7)}, {Time: at(8), Karte: true}, {Time: at(8.1), Karte: true},
+		{Time: at(0)}, {Time: at(1), MapsShare: true}, {Time: at(1.1), MapsShare: true}, {Time: at(1.2), MapsShare: true},
+		{Time: at(2)}, {Time: at(7)}, {Time: at(8), MapsShare: true}, {Time: at(8.1), MapsShare: true},
 		// session 2: without Maps
 		{Time: at(120)}, {Time: at(121)},
 	}
-	share, q := karten(vs)
+	share, q := mapsStats(vs)
 	if share != 0.5 {
 		t.Fatalf("Anteil = %v, erwartet 0.5", share)
 	}
-	if q.Mittel != 2.5 {
+	if q.Mean != 2.5 {
 		t.Fatalf("Ansichten je Ausflug: %+v, erwartet Mittel 2.5", q)
 	}
 }
@@ -168,29 +168,29 @@ func TestReadHistoryTabs(t *testing.T) {
 	want := []struct {
 		h  int
 		op bool
-	}{{HerkunftUnbekannt, false}, {HerkunftAnsicht, false}, {HerkunftGleich, true}, {HerkunftFremd, true}, {HerkunftFremd, false}, {HerkunftUnklar, false}}
+	}{{OriginUnknown, false}, {OriginView, false}, {OriginSame, true}, {OriginOther, true}, {OriginOther, false}, {OriginUnclear, false}}
 	// Visit 2 is a view of visit 1: the reading time counts there.
-	if len(vs) == len(want) && (vs[0].Vordergrund != 4*time.Second || vs[1].Vordergrund != 0 || vs[0].Typ != TypStart) {
-		t.Errorf("Lesezeit: %v %v Typ %d", vs[0].Vordergrund, vs[1].Vordergrund, vs[0].Typ)
+	if len(vs) == len(want) && (vs[0].Foreground != 4*time.Second || vs[1].Foreground != 0 || vs[0].PageType != TypeStart) {
+		t.Errorf("Lesezeit: %v %v Typ %d", vs[0].Foreground, vs[1].Foreground, vs[0].PageType)
 	}
 	if len(vs) != len(want) {
 		t.Fatalf("%d Besuche, erwartet %d", len(vs), len(want))
 	}
 	for i, w := range want {
-		if vs[i].Herkunft != w.h || vs[i].Opener != w.op {
-			t.Errorf("Besuch %d: Herkunft %d Opener %v, erwartet %d %v", i+1, vs[i].Herkunft, vs[i].Opener, w.h, w.op)
+		if vs[i].Origin != w.h || vs[i].Opener != w.op {
+			t.Errorf("Besuch %d: Herkunft %d Opener %v, erwartet %d %v", i+1, vs[i].Origin, vs[i].Opener, w.h, w.op)
 		}
 	}
 }
 
-func TestPausen(t *testing.T) {
+func TestPauses(t *testing.T) {
 	base := time.Date(2026, 12, 12, 12, 0, 0, 0, time.Local)
 	at := func(sec int) time.Time { return base.Add(time.Duration(sec) * time.Second) }
-	share, q := pausen([]Visit{
+	share, q := pauses([]Visit{
 		{Time: at(0)}, {Time: at(10)},
-		{Time: at(310)}, // 300 s: pause
-		{Time: at(610), Herkunft: HerkunftAnsicht}, // no new page
-		{Time: at(910), Transition: tReload},       // no new page
+		{Time: at(310)},                      // 300 s: pause
+		{Time: at(610), Origin: OriginView},  // no new page
+		{Time: at(910), Transition: tReload}, // no new page
 		{Time: at(915)}, {Time: at(920)},
 		{Time: at(920 + 7200)}, // new session
 	})
@@ -199,7 +199,7 @@ func TestPausen(t *testing.T) {
 	}
 }
 
-func TestSuchen(t *testing.T) {
+func TestSearches(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	dir := t.TempDir()
 	db, err := sql.Open("sqlite", filepath.Join(dir, "History"))
@@ -239,42 +239,42 @@ func TestSuchen(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := Compute(vs)
-	if st.SuchenN != 3 || math.Abs(st.SucheTreffer-1.0/3) > 1e-9 || st.SucheErneut != 0.5 {
-		t.Fatalf("Suchen %d, Treffer %v, erneut %v; erwartet 3, 1/3, 0.5", st.SuchenN, st.SucheTreffer, st.SucheErneut)
+	if st.SearchN != 3 || math.Abs(st.SearchHit-1.0/3) > 1e-9 || st.SearchAgain != 0.5 {
+		t.Fatalf("Suchen %d, Treffer %v, erneut %v; erwartet 3, 1/3, 0.5", st.SearchN, st.SearchHit, st.SearchAgain)
 	}
 }
 
 // Sessions split at gaps over 30 min; the gap only counts between new pages.
-func TestSitzungen(t *testing.T) {
+func TestSessions(t *testing.T) {
 	t0 := time.Date(2026, 12, 12, 16, 0, 0, 0, time.Local)
-	at := func(sek int, h int) Visit {
-		return Visit{Time: t0.Add(time.Duration(sek) * time.Second), Herkunft: h}
+	at := func(sec int, h int) Visit {
+		return Visit{Time: t0.Add(time.Duration(sec) * time.Second), Origin: h}
 	}
 	vs := []Visit{
-		at(0, HerkunftUnbekannt), at(5, HerkunftAnsicht), at(20, HerkunftFremd), at(30, HerkunftGleich),
-		at(7200, HerkunftUnbekannt), // single visit: no session
-		at(20000, HerkunftUnbekannt), at(20008, HerkunftFremd),
+		at(0, OriginUnknown), at(5, OriginView), at(20, OriginOther), at(30, OriginSame),
+		at(7200, OriginUnknown), // single visit: no session
+		at(20000, OriginUnknown), at(20008, OriginOther),
 	}
-	ss := Sitzungen(vs, 2)
+	ss := Sessions(vs, 2)
 	if len(ss) != 2 || len(ss[0]) != 4 || len(ss[1]) != 2 {
 		t.Fatalf("Sitzungen: %v", ss)
 	}
 	st := Compute(ss[0])
-	if st.Sitzungen != 1 || st.NeueSeiten != 3 || st.AbstandNeuSek.P50 != 15 {
-		t.Errorf("erste Sitzung: %d Sitzungen, %d neue Seiten, Abstand %v", st.Sitzungen, st.NeueSeiten, st.AbstandNeuSek)
+	if st.Sessions != 1 || st.NewPages != 3 || st.GapNewSec.P50 != 15 {
+		t.Errorf("erste Sitzung: %d Sitzungen, %d neue Seiten, Abstand %v", st.Sessions, st.NewPages, st.GapNewSec)
 	}
 	// Over all visits: the gaps between sessions do not count as gap.
-	if st := Compute(vs); st.NeueSeiten != 6 || st.AbstandNeuSek.P90 > 20 {
-		t.Errorf("zusammen: %d neue Seiten, Abstand %v", st.NeueSeiten, st.AbstandNeuSek)
+	if st := Compute(vs); st.NewPages != 6 || st.GapNewSec.P90 > 20 {
+		t.Errorf("zusammen: %d neue Seiten, Abstand %v", st.NewPages, st.GapNewSec)
 	}
-	if Sitzungen(nil, 2) != nil {
+	if Sessions(nil, 2) != nil {
 		t.Error("ohne Besuche keine Sitzung")
 	}
 }
 
-// Views (13.12.2026): every view counts until the next one; address changes below AnsichtAb
+// Views (13.12.2026): every view counts until the next one; address changes below ViewFrom
 // do not count. The page keeps its whole foreground time.
-func TestReadHistoryAnsichten(t *testing.T) {
+func TestReadHistoryViews(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	dir := t.TempDir()
 	db, err := sql.Open("sqlite", filepath.Join(dir, "History"))
@@ -311,12 +311,12 @@ func TestReadHistoryAnsichten(t *testing.T) {
 	if len(vs) != 6 {
 		t.Fatalf("%d Besuche, erwartet 6", len(vs))
 	}
-	if vs[0].Vordergrund != 40*time.Second {
-		t.Errorf("Seite: %v, erwartet 40s", vs[0].Vordergrund)
+	if vs[0].Foreground != 40*time.Second {
+		t.Errorf("Seite: %v, erwartet 40s", vs[0].Foreground)
 	}
 	var got []time.Duration
 	for _, v := range vs {
-		got = append(got, v.Ansicht)
+		got = append(got, v.View)
 	}
 	want := []time.Duration{0, 0, 0, 7 * time.Second, 0, 8 * time.Second}
 	for i := range want {

@@ -23,8 +23,8 @@ type seedResult struct {
 func (s *session) checkSeeds(ctx context.Context) []seedResult {
 	var out []seedResult
 	seen := map[string]bool{}
-	for _, b := range s.p.Bereiche {
-		for _, seed := range b.Seiten {
+	for _, b := range s.p.Areas {
+		for _, seed := range b.Pages {
 			if seen[seed] {
 				continue
 			}
@@ -67,7 +67,7 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 	if s.o.OnPage != nil {
 		s.o.OnPage()
 	}
-	_ = sleep(ctx, time.Duration(vorgaben.PruefLadenMs+s.rng.IntN(vorgaben.PruefLadenSpanneMs))*time.Millisecond, s.checkStop)
+	_ = sleep(ctx, time.Duration(vorgaben.CheckLoadMs+s.rng.IntN(vorgaben.CheckLoadSpanMs))*time.Millisecond, s.checkStop)
 	pg, err := s.page()
 	consented := ""
 	// Answer the consent page as in operation (7.4), then read again.

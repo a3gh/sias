@@ -55,8 +55,8 @@ type Options struct {
 	OnPage func()
 	// OnVideo: estimated bytes after every watched video (budget count).
 	OnVideo func(bytes int64)
-	// OnZeit: where the time on a page went – numbers only, no addresses.
-	OnZeit func(Zeit)
+	// OnTiming: where the time on a page went – numbers only, no addresses.
+	OnTiming func(Timing)
 	// LowVideo: true = videos in 360p instead of 480p (e.g. when the daily budget runs short).
 	LowVideo func() bool
 	Rand     *rand.Rand
@@ -93,90 +93,90 @@ type Mix struct {
 	// the page's search field and thus without suggestion requests); the rest types in the page
 	// form.
 	Omnibox float64
-	// New tabs: share of links to the same site (NeuerTabGleich) and to another site
-	// (NeuerTabFremd) opened in a new tab, and of entries and searches once a page is already
-	// open (NeuerTabEinstieg).
-	NeuerTabGleich   float64
-	NeuerTabFremd    float64
-	NeuerTabEinstieg float64
-	// Karte: share of sessions with a Maps trip; KarteAnsichten: median of the map views per trip
+	// New tabs: share of links to the same site (NewTabSame) and to another site
+	// (NewTabOther) opened in a new tab, and of entries and searches once a page is already
+	// open (NewTabEntry).
+	NewTabSame  float64
+	NewTabOther float64
+	NewTabEntry float64
+	// MapsShare: share of sessions with a Maps trip; MapsViews: median of the map views per trip
 	// (only personas with places).
-	Karte          float64
-	KarteAnsichten float64
-	// reading time per page type (calibrate.TypSeite, TypSuche, TypStart); median 0 = default.
-	Lesezeit [3]Lesezeit
-	// Ansicht: time on a new view within the same page (web apps, the address changes without a
+	MapsShare float64
+	MapsViews float64
+	// reading time per page type (calibrate.TypePage, TypeSearch, TypeStart); median 0 = default.
+	ReadTime [3]ReadTime
+	// View: time on a new view within the same page (web apps, the address changes without a
 	// new load); median 0 = like a page.
-	Ansicht Lesezeit
+	View ReadTime
 	// Pause: share of pages after which the persona does nothing for minutes, and median of the
 	// pause in seconds (only from the calibration; together with the short reading time).
 	Pause    float64
-	PauseSek float64
-	// After a search: open a result; otherwise search again right away with Erneut, otherwise
-	// something else. Treffer 0 = without calibration, the shares above apply.
-	Treffer float64
-	Erneut  float64
+	PauseSec float64
+	// After a search: open a result; otherwise search again right away with Again, otherwise
+	// something else. Hits 0 = without calibration, the shares above apply.
+	Hits  float64
+	Again float64
 }
 
-// Lesezeit: log-normal distribution of the time on a page, scrolling included.
-type Lesezeit struct{ Median, Sigma float64 }
+// ReadTime: log-normal distribution of the time on a page, scrolling included.
+type ReadTime struct{ Median, Sigma float64 }
 
 // DefaultMix applies without calibration.
 var DefaultMix = Mix{Search: 0.06, Entry: 0.10, Back: 0.06, StartSearch: 0.25, Omnibox: 0.5,
-	NeuerTabGleich: 0.6, NeuerTabFremd: 0.25, NeuerTabEinstieg: 0.25,
-	Karte: 0.15, KarteAnsichten: 15}
+	NewTabSame: 0.6, NewTabOther: 0.25, NewTabEntry: 0.25,
+	MapsShare: 0.15, MapsViews: 15}
 
 // MixFromStats takes from the calibration only the ratios of the transition kinds
 // (form/search, typed/bookmark), limited to plausible ranges.
 func MixFromStats(st calibrate.Stats) Mix {
 	m := DefaultMix
-	if st.Besuche == 0 {
+	if st.Visits == 0 {
 		return m
 	}
-	u := st.Uebergaenge
-	m.Search = clamp(u["formular"]+u["suche_adressleiste"], vorgaben.SuchenMin, vorgaben.SuchenMax)
-	m.Entry = clamp(u["getippt"]+u["lesezeichen"], vorgaben.EinstiegMin, vorgaben.EinstiegMax)
+	u := st.Transitions
+	m.Search = clamp(u["formular"]+u["suche_adressleiste"], vorgaben.SearchMin, vorgaben.SearchMax)
+	m.Entry = clamp(u["getippt"]+u["lesezeichen"], vorgaben.EntryMin, vorgaben.EntryMax)
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, vorgaben.OmniboxMin, vorgaben.OmniboxMax)
 	}
 	// New tabs (12.12.2026, your history): links to the same site 43 % in a new tab, to another
 	// site 64 %.
-	if st.LinksGleich >= vorgaben.MinLinksTab {
-		m.NeuerTabGleich = clamp(st.NeuerTabGleich, vorgaben.NeuerTabGleichMin, vorgaben.NeuerTabMax)
+	if st.LinksSame >= vorgaben.MinLinksTab {
+		m.NewTabSame = clamp(st.NewTabSame, vorgaben.NewTabSameMin, vorgaben.NewTabMax)
 	}
-	if st.LinksFremd >= vorgaben.MinLinksTab {
-		m.NeuerTabFremd = clamp(st.NeuerTabFremd, vorgaben.NeuerTabMin, vorgaben.NeuerTabMax)
+	if st.LinksOther >= vorgaben.MinLinksTab {
+		m.NewTabOther = clamp(st.NewTabOther, vorgaben.NewTabMin, vorgaben.NewTabMax)
 	}
-	if st.LinksOhneHerkunft >= vorgaben.MinLinksTab {
-		m.NeuerTabEinstieg = clamp(st.NeuerTabEinstieg, vorgaben.NeuerTabMin, vorgaben.NeuerTabMax)
+	if st.LinksNoOrigin >= vorgaben.MinLinksTab {
+		m.NewTabEntry = clamp(st.NewTabEntry, vorgaben.NewTabMin, vorgaben.NewTabMax)
 	}
 	// Reading time from the foreground time. Start pages often simply stay open for you (90 %:
 	// 396 s) – median and spread are therefore limited.
-	for typ, q := range map[int]calibrate.Quantile{calibrate.TypSeite: st.LesezeitSeite, calibrate.TypSuche: st.LesezeitSuche, calibrate.TypStart: st.LesezeitStart} {
-		if st.LesezeitN[typ] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-			m.Lesezeit[typ] = Lesezeit{Median: clamp(q.P50, vorgaben.LesezeitMedianMin, vorgaben.LesezeitMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.LesezeitSigmaMin, vorgaben.LesezeitSigmaMax)}
+	for kind, q := range map[int]calibrate.Quantile{calibrate.TypePage: st.ReadTimePage, calibrate.TypeSearch: st.ReadTimeSearch, calibrate.TypeStart: st.ReadTimeStart} {
+		if st.ReadTimeN[kind] >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+			m.ReadTime[kind] = ReadTime{Median: clamp(q.P50, vorgaben.ReadTimeMedianMin, vorgaben.ReadTimeMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.ReadTimeSigmaMin, vorgaben.ReadTimeSigmaMax)}
 		}
 	}
 	// views within a page (13.12.2026, your history: median 4 s, 90 % below 2 min).
-	if q := st.Ansicht; st.AnsichtN >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
-		m.Ansicht = Lesezeit{Median: clamp(q.P50, vorgaben.AnsichtMedianMin, vorgaben.AnsichtMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.AnsichtSigmaMin, vorgaben.AnsichtSigmaMax)}
+	if q := st.View; st.ViewN >= vorgaben.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
+		m.View = ReadTime{Median: clamp(q.P50, vorgaben.ViewMedianMin, vorgaben.ViewMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, vorgaben.ViewSigmaMin, vorgaben.ViewSigmaMax)}
 	}
-	if m.Lesezeit[calibrate.TypSeite].Median > 0 && st.PausenSek.P50 > 0 {
-		m.Pause = clamp(vorgaben.PauseAnteil*st.PausenAnteil, 0, vorgaben.PauseMax)
-		m.PauseSek = clamp(st.PausenSek.P50, calibrate.PauseAb.Seconds(), vorgaben.PauseMedianMax)
+	if m.ReadTime[calibrate.TypePage].Median > 0 && st.PausesSec.P50 > 0 {
+		m.Pause = clamp(vorgaben.PauseShare*st.PausesShare, 0, vorgaben.PauseMax)
+		m.PauseSec = clamp(st.PausesSec.P50, calibrate.PauseFrom.Seconds(), vorgaben.PauseMedianMax)
 	}
 	// Searches (12.12.2026, your history): Search applies to pages that are not results pages;
-	// follow-up searches come in via Erneut and are taken out here.
-	if st.SuchenN >= vorgaben.MinLinksTab && st.SuchenAnteil < 1 {
-		m.Treffer, m.Erneut = clamp(st.SucheTreffer, vorgaben.TrefferMin, vorgaben.TrefferMax), clamp(st.SucheErneut, 0, vorgaben.ErneutMax)
-		folge := (1 - m.Treffer) * m.Erneut
-		m.Search = clamp(st.SuchenAnteil*(1-folge)/(1-st.SuchenAnteil), vorgaben.SuchenMin, vorgaben.SuchenMax)
+	// follow-up searches come in via Again and are taken out here.
+	if st.SearchN >= vorgaben.MinLinksTab && st.SearchShare < 1 {
+		m.Hits, m.Again = clamp(st.SearchHit, vorgaben.HitsMin, vorgaben.HitsMax), clamp(st.SearchAgain, 0, vorgaben.AgainMax)
+		streak := (1 - m.Hits) * m.Again
+		m.Search = clamp(st.SearchShare*(1-streak)/(1-st.SearchShare), vorgaben.SearchMin, vorgaben.SearchMax)
 	}
 	// Maps (11.12.2026, your history): 26 % of sessions, median 21 views per trip.
-	if st.Sitzungen >= vorgaben.MinSitzungenKarte {
-		m.Karte = clamp(st.KartenSitzungen, 0, vorgaben.KarteMax)
-		if st.KartenAnsichten.P50 > 0 {
-			m.KarteAnsichten = clamp(st.KartenAnsichten.P50, vorgaben.KarteAnsichtenMin, vorgaben.KarteAnsichtenMax)
+	if st.Sessions >= vorgaben.MinSessionsMaps {
+		m.MapsShare = clamp(st.MapSessions, 0, vorgaben.MapsShareMax)
+		if st.MapViews.P50 > 0 {
+			m.MapsViews = clamp(st.MapViews.P50, vorgaben.MapsViewsMin, vorgaben.MapsViewsMax)
 		}
 	}
 	return m
@@ -227,7 +227,7 @@ type session struct {
 	swallow      map[string]bool    // sites that swallow clicks (games, web apps)
 	docs         map[string]float64 // tab → document (performance.timeOrigin) of the page read last
 	onResults    bool               // the page read last is a results page
-	readEnd      time.Time          // end of reading the previous page (Zeit.Weg)
+	readEnd      time.Time          // end of reading the previous page (Timing.Weg)
 	moved        bool               // active tab vanished, switched to another one (tabEvents)
 	skipCount    bool               // next page read already counted when it was opened
 	bgOpened     int
@@ -509,17 +509,17 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		if foreign() {
 			return false, nil
 		}
-		z := Zeit{Laden: -1}
+		z := Timing{Loading: -1}
 		top := time.Now()
 		if !s.arrived.IsZero() {
-			z.Laden = max(top.Sub(s.arrived), 0)
+			z.Loading = max(top.Sub(s.arrived), 0)
 		}
 		if !s.readEnd.IsZero() {
-			z.Weg = max(top.Sub(s.readEnd)-max(z.Laden, 0), 0)
+			z.Gap = max(top.Sub(s.readEnd)-max(z.Loading, 0), 0)
 			s.readEnd = time.Time{}
 		}
 		page, err := s.page()
-		z.Einlesen = time.Since(top)
+		z.ReadIn = time.Since(top)
 		if errors.Is(err, bridge.ErrLost) {
 			s.summary(start)
 			return false, err
@@ -611,42 +611,42 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		mark = time.Now()
 		// If the session ends in the middle of the page, the started part counts (13.12.2026: a page
 		// stayed in front for 325 s without a measurement).
-		abbruch := func(err error) {
-			z.Gesamt, z.Abbruch = time.Since(t0), err.Error()
-			s.zeit(z)
+		abort := func(err error) {
+			z.Total, z.Abort = time.Since(t0), err.Error()
+			s.timing(z)
 		}
 		watched, err := s.watch(ctx, page.URL)
 		z.Video = time.Since(mark)
 		if err != nil {
-			abbruch(err)
+			abort(err)
 			s.summary(start)
 			return false, err
 		}
 		if !watched && s.wantPlay(page) {
-			z.Art = "spiel"
+			z.Kind = "spiel"
 			if err := s.play(ctx, start); err != nil {
-				abbruch(err)
+				abort(err)
 				s.summary(start)
 				return false, err
 			}
 		} else if watched {
-			z.Art = "video"
+			z.Kind = "video"
 			// afterwards scroll briefly below the video (comments, recommendations)
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": vorgaben.ScrollVideoMin + s.rng.IntN(vorgaben.ScrollVideoSpanne), "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": vorgaben.ScrollVideoMin + s.rng.IntN(vorgaben.ScrollVideoSpan), "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
 		} else {
 			// Scrolling is part of the reading time: short glances barely scroll, long ones up to seven
 			// times.
 			d := s.readTime(page, view)
-			z.Art, z.Plan = "lesen", d
+			z.Kind, z.Plan = "lesen", d
 			if view {
-				z.Art = "ansicht"
+				z.Kind = "ansicht"
 			}
 			// If the time is almost up, the persona does not scroll at all (quick click onwards).
-			if rest := d - time.Since(t0) - time.Second; rest > vorgaben.ScrollAb {
-				steps := min(max(int(rest.Seconds()/vorgaben.ScrollAlleSek), 1), vorgaben.ScrollMaxMin+s.rng.IntN(vorgaben.ScrollMaxSpanne))
+			if rest := d - time.Since(t0) - time.Second; rest > vorgaben.ScrollFrom {
+				steps := min(max(int(rest.Seconds()/vorgaben.ScrollEverySec), 1), vorgaben.ScrollMaxMin+s.rng.IntN(vorgaben.ScrollMaxSpan))
 				mark = time.Now()
 				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": vorgaben.ScrollMinDelayMs, "maxDelay": vorgaben.ScrollMaxDelayMs}, 60*time.Second)
-				z.Scrollen = time.Since(mark)
+				z.Scrolling = time.Since(mark)
 			}
 			// A good second still passes until the next click (pageClick, new tab).
 			d = max(d-time.Since(t0)-time.Second, 300*time.Millisecond)
@@ -662,13 +662,13 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 				d = min(d, max(o.Duration-time.Since(start), 3*time.Second))
 			}
 			if err := sleep(ctx, d, s.checkStop); err != nil {
-				abbruch(err)
+				abort(err)
 				s.summary(start)
 				return false, err
 			}
 		}
-		z.Gesamt = time.Since(t0)
-		s.zeit(z)
+		z.Total = time.Since(t0)
+		s.timing(z)
 		if foreign() {
 			return false, nil
 		}
@@ -701,7 +701,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		if s.wantMaps() && s.mapsTrip(ctx) {
 			continue
 		}
-		if o.Mix.Treffer > 0 && s.resultPage(page.URL) {
+		if o.Mix.Hits > 0 && s.resultPage(page.URL) {
 			s.afterSearch(ctx, page)
 			continue
 		}
@@ -709,7 +709,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		switch {
 		case x < o.Mix.Search:
 			s.search(ctx)
-		case x < o.Mix.Search+o.Mix.Entry || s.depth >= max(1, p.Entdeckung.MaxTiefe):
+		case x < o.Mix.Search+o.Mix.Entry || s.depth >= max(1, p.Discovery.MaxDepth):
 			o.Trace("    Lust auf etwas anderes (Tiefe %d)", s.depth)
 			s.entry()
 		case x < o.Mix.Search+o.Mix.Entry+o.Mix.Back && s.canBack():
@@ -729,12 +729,12 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 	return true, nil
 }
 
-// zeit reports the times of a page.
-func (s *session) zeit(z Zeit) {
+// timing reports the times of a page.
+func (s *session) timing(z Timing) {
 	s.readEnd = time.Now()
 	s.trace("    Zeit: %s", z)
-	if s.o.OnZeit != nil {
-		s.o.OnZeit(z)
+	if s.o.OnTiming != nil {
+		s.o.OnTiming(z)
 	}
 }
 
@@ -780,7 +780,7 @@ type pageInfo struct {
 
 type link struct {
 	Href, Text, Rel string
-	Ort             string // "fuss" (footer), "nav" (header, menu) or empty (content)
+	Place           string // "fuss" (footer), "nav" (header, menu) or empty (content)
 }
 
 // page reads the current page. Pages like YouTube load their content later: if there are
@@ -793,7 +793,7 @@ func (s *session) page() (pageInfo, error) {
 	// Play areas (F-N7) change their size while loading: once detected, the page counts as a game.
 	game := pi.Game
 	for i := 0; i < 2; i++ {
-		time.Sleep(time.Duration(vorgaben.SpielNachsehenMs+s.rng.IntN(vorgaben.SpielNachsehenSpanneMs)) * time.Millisecond)
+		time.Sleep(time.Duration(vorgaben.GameCheckMs+s.rng.IntN(vorgaben.GameCheckSpanMs)) * time.Millisecond)
 		p2, err := s.readPage()
 		if err != nil {
 			break
@@ -849,7 +849,7 @@ func (s *session) parsePage(lr map[string]any) pageInfo {
 		t, _ := m["text"].(string)
 		r, _ := m["rel"].(string)
 		o, _ := m["ort"].(string)
-		pi.Links = append(pi.Links, link{Href: h, Text: t, Rel: r, Ort: o})
+		pi.Links = append(pi.Links, link{Href: h, Text: t, Rel: r, Place: o})
 	}
 	// Block pages are sparse; a short post about "Access denied" has navigation and links.
 	// Exception: bot checks above the content (YouTube) – the page underneath may be full of links.
@@ -880,13 +880,13 @@ func (s *session) navigate(target string) bool {
 
 // navigateNew: like navigate, but an entry or a search sometimes opens a new tab once a page
 // is already open. In the same tab the visit appears without origin in the history (fresh),
-// in a new tab as a link from another page – NeuerTabEinstieg keeps both in the same ratio as
+// in a new tab as a link from another page – NewTabEntry keeps both in the same ratio as
 // yours (an extension cannot produce typed visits).
 func (s *session) navigateNew(target string) bool {
 	// Not from a results page: in a new tab it would appear as origin in the history, as if a
 	// result had been opened (test 12.12.2026). For you, a search without a result is followed by
 	// a typed visit, and that has no origin.
-	newTab := s.started && !s.onResults && s.rng.Float64() < s.o.Mix.NeuerTabEinstieg
+	newTab := s.started && !s.onResults && s.rng.Float64() < s.o.Mix.NewTabEntry
 	if s.avoided(target) || s.f.CheckURL(target) != nil {
 		return s.navigate(target) // reports the reason
 	}
@@ -916,7 +916,7 @@ func (s *session) load(target string, fresh bool) {
 // recover: pause briefly (like a human in front of an error page), then a new entry. The pause
 // keeps repeated errors from causing rapid follow-up visits.
 func (s *session) recover(ctx context.Context) error {
-	if err := sleep(ctx, time.Duration(vorgaben.InnehaltenMs+s.rng.IntN(vorgaben.InnehaltenSpanneMs))*time.Millisecond, s.checkStop); err != nil {
+	if err := sleep(ctx, time.Duration(vorgaben.HesitateMs+s.rng.IntN(vorgaben.HesitateSpanMs))*time.Millisecond, s.checkStop); err != nil {
 		return err
 	}
 	s.entry()
@@ -947,9 +947,9 @@ func (s *session) resultPage(raw string) bool {
 // page).
 func (s *session) afterSearch(ctx context.Context, pg pageInfo) {
 	switch {
-	case s.rng.Float64() < s.o.Mix.Treffer:
+	case s.rng.Float64() < s.o.Mix.Hits:
 		s.follow(ctx, pg)
-	case s.rng.Float64() < s.o.Mix.Erneut:
+	case s.rng.Float64() < s.o.Mix.Again:
 		s.o.Trace("    sucht gleich weiter")
 		s.search(ctx)
 	default:
@@ -1021,7 +1021,7 @@ func (s *session) settle(ctx context.Context, next string) bool {
 	if !ok || d > vorgaben.MaxTakeWait {
 		return false
 	}
-	return d <= 0 || sleep(ctx, d+time.Duration(vorgaben.ReaktionMs+s.rng.IntN(vorgaben.ReaktionSpanneMs))*time.Millisecond, s.checkStop) == nil
+	return d <= 0 || sleep(ctx, d+time.Duration(vorgaben.ReactionMs+s.rng.IntN(vorgaben.ReactionSpanMs))*time.Millisecond, s.checkStop) == nil
 }
 
 // readingSince: from when the reading time of the current page runs. Your history measures
@@ -1222,25 +1222,25 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 // first visit; a full reading time per view turned that into 30–60 s (13.12.2026: sias 58 s,
 // you 18 s per page with views). Then the own, short time per view applies.
 func (s *session) readTime(pg pageInfo, view bool) time.Duration {
-	if a := s.o.Mix.Ansicht; view && a.Median > 0 {
+	if a := s.o.Mix.View; view && a.Median > 0 {
 		scale := s.o.DwellScale
 		if scale <= 0 {
 			scale = 1
 		}
 		sec := a.Median * math.Exp(a.Sigma*s.rng.NormFloat64())
-		return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
+		return time.Duration(min(max(sec, vorgaben.ReadMin), vorgaben.ReadMax) * scale * float64(time.Second))
 	}
 	f := s.dwellFactor(pg)
-	typ, k := calibrate.TypSeite, vorgaben.LeseFaktorSeite
+	kind, k := calibrate.TypePage, vorgaben.ReadFactorPage
 	switch f {
 	case vorgaben.DwellSearch:
-		typ, k = calibrate.TypSuche, 1
+		kind, k = calibrate.TypeSearch, 1
 	case vorgaben.DwellHome:
-		typ, k = calibrate.TypStart, 1
+		kind, k = calibrate.TypeStart, 1
 	case vorgaben.DwellArticle:
-		k = vorgaben.LeseFaktorArtikel
+		k = vorgaben.ReadFactorArticle
 	}
-	l := s.o.Mix.Lesezeit[typ]
+	l := s.o.Mix.ReadTime[kind]
 	if l.Median <= 0 {
 		return dwellTime(s.rng, s.o.DwellScale*f)
 	}
@@ -1249,7 +1249,7 @@ func (s *session) readTime(pg pageInfo, view bool) time.Duration {
 		scale = 1
 	}
 	sec := l.Median * k * math.Exp(l.Sigma*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, vorgaben.LeseMin), vorgaben.LeseMax) * scale * float64(time.Second))
+	return time.Duration(min(max(sec, vorgaben.ReadMin), vorgaben.ReadMax) * scale * float64(time.Second))
 }
 
 // view: page shows the same document as the page read last in this tab, i.e. only a new view
@@ -1278,8 +1278,8 @@ func (s *session) pause() time.Duration {
 	if scale <= 0 {
 		scale = 1
 	}
-	sec := s.o.Mix.PauseSek * math.Exp(vorgaben.PauseSigma*s.rng.NormFloat64())
-	return time.Duration(min(max(sec, calibrate.PauseAb.Seconds()), vorgaben.PauseLaengeMax) * scale * float64(time.Second))
+	sec := s.o.Mix.PauseSec * math.Exp(vorgaben.PauseSigma*s.rng.NormFloat64())
+	return time.Duration(min(max(sec, calibrate.PauseFrom.Seconds()), vorgaben.PauseLenMax) * scale * float64(time.Second))
 }
 
 // dwellTime: log-normal distribution (vorgaben.Dwell*) – default without calibration. The dwell
@@ -1323,32 +1323,32 @@ func (s *session) pickSeed() string {
 	if h := s.pickDiscovered(i); h != "" {
 		return h + "/"
 	}
-	b := s.p.Bereiche[i]
+	b := s.p.Areas[i]
 	// favourite pages with slow drift (F-D4, F-P3) instead of a uniform distribution.
 	var total float64
-	ws := make([]float64, len(b.Seiten))
-	for j, x := range b.Seiten {
+	ws := make([]float64, len(b.Pages))
+	for j, x := range b.Pages {
 		if !s.avoided("https://" + x) {
 			ws[j] = seedWeight(s.p, b.Name, x, s.now)
 		}
 		total += ws[j]
 	}
 	if total == 0 {
-		return b.Seiten[s.rng.IntN(len(b.Seiten))] // all avoided: navigate refuses, next attempt
+		return b.Pages[s.rng.IntN(len(b.Pages))] // all avoided: navigate refuses, next attempt
 	}
 	r := s.rng.Float64() * total
 	for j, w := range ws {
 		if r -= w; r <= 0 {
-			return b.Seiten[j]
+			return b.Pages[j]
 		}
 	}
-	return b.Seiten[len(b.Seiten)-1]
+	return b.Pages[len(b.Pages)-1]
 }
 
 // pickEngine picks a search engine by weight, without those that failed in this session.
 func (s *session) pickEngine() string {
 	var total float64
-	for m, w := range s.p.Persona.Suchmaschinen {
+	for m, w := range s.p.Persona.SearchEngines {
 		if !s.badMach[m] {
 			total += w
 		}
@@ -1358,12 +1358,12 @@ func (s *session) pickEngine() string {
 	}
 	x := s.rng.Float64() * total
 	var last string
-	for _, m := range sortedKeys(s.p.Persona.Suchmaschinen) {
+	for _, m := range sortedKeys(s.p.Persona.SearchEngines) {
 		if s.badMach[m] {
 			continue
 		}
 		last = m
-		x -= s.p.Persona.Suchmaschinen[m]
+		x -= s.p.Persona.SearchEngines[m]
 		if x <= 0 {
 			return m
 		}
@@ -1393,23 +1393,23 @@ func (s *session) pickQuery() string {
 func (s *session) pickQueryOnce() string {
 	prevArea, prevLang := s.qArea, s.qLang
 	i := s.qFixed
-	if i < 0 || i >= len(s.p.Bereiche) || len(s.p.Bereiche[i].Suchen) == 0 {
+	if i < 0 || i >= len(s.p.Areas) || len(s.p.Areas[i].Searches) == 0 {
 		i = s.area(true)
 	}
 	if i < 0 {
 		return ""
 	}
 	s.qArea = i
-	b := s.p.Bereiche[i]
+	b := s.p.Areas[i]
 	var lt float64
-	langs := sortedKeys(b.Suchen)
+	langs := sortedKeys(b.Searches)
 	for _, l := range langs {
-		lt += s.p.Persona.Sprachen[l] + 0.01
+		lt += s.p.Persona.Languages[l] + 0.01
 	}
 	y := s.rng.Float64() * lt
 	lang := langs[len(langs)-1]
 	for _, l := range langs {
-		y -= s.p.Persona.Sprachen[l] + 0.01
+		y -= s.p.Persona.Languages[l] + 0.01
 		if y <= 0 {
 			lang = l
 			break
@@ -1432,12 +1432,12 @@ func (s *session) pickQueryOnce() string {
 				return discover.Vary(s.rng, q, lang, vorgaben.VaryLearned, now)
 			}
 		}
-		if qs := b.Suchen[lang]; len(qs) > 0 {
+		if qs := b.Searches[lang]; len(qs) > 0 {
 			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, vorgaben.VaryFixed, now)
 		}
 		return ""
 	}
-	qs := b.Suchen[lang]
+	qs := b.Searches[lang]
 	if len(qs) == 0 {
 		return ""
 	}
@@ -1450,7 +1450,7 @@ func (s *session) otherLang(langs []string, cur string) string {
 	var cands []string
 	var total float64
 	for _, l := range langs {
-		if w := s.p.Persona.Sprachen[l]; l != cur && w >= vorgaben.SpracheMin {
+		if w := s.p.Persona.Languages[l]; l != cur && w >= vorgaben.LangMin {
 			cands = append(cands, l)
 			total += w
 		}
@@ -1460,7 +1460,7 @@ func (s *session) otherLang(langs []string, cur string) string {
 	}
 	x := s.rng.Float64() * total
 	for _, l := range cands {
-		x -= s.p.Persona.Sprachen[l]
+		x -= s.p.Persona.Languages[l]
 		if x <= 0 {
 			return l
 		}
@@ -1483,23 +1483,23 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // chooseLink picks a visible link the safety filter allows and prefers links whose text or
 // URL fits the persona's topics, above all those of the session area topic (index in
-// p.Bereiche; -1 = none). On a search engine's results page only results outside the search
+// p.Areas; -1 = none). On a search engine's results page only results outside the search
 // engine.
 func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter, pg pageInfo, onSearch bool) string {
 	// Topics of the session area count strongly, the persona's other areas weakly.
-	type thema struct {
-		wort string
+	type topicWord struct {
+		word string
 		w    float64
 	}
-	var themen []thema
-	for i, b := range p.Bereiche {
-		w := vorgaben.ThemaGewicht
+	var topics []topicWord
+	for i, b := range p.Areas {
+		w := vorgaben.TopicWeight
 		if i == topic {
-			w = vorgaben.ThemaGewichtSitzung
+			w = vorgaben.TopicWeightSession
 		}
-		for _, t := range b.Themen {
+		for _, t := range b.Topics {
 			if t != "" {
-				themen = append(themen, thema{strings.ToLower(t), w})
+				topics = append(topics, topicWord{strings.ToLower(t), w})
 			}
 		}
 	}
@@ -1526,17 +1526,17 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		}
 		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
-		if len(l.Text) > vorgaben.LinkTitelAb {
-			w += vorgaben.LinkTitel // article/thread titles rather than icons
+		if len(l.Text) > vorgaben.LinkTitleFrom {
+			w += vorgaben.LinkTitle // article/thread titles rather than icons
 		}
-		for _, t := range themen {
-			if themeHit(lower, t.wort) {
+		for _, t := range topics {
+			if themeHit(lower, t.word) {
 				w += t.w
 			}
 		}
 		w *= navWeight(l.Href, pg.URL) * placeWeight(l)
-		if !readable(l.Text, p.Persona.Sprachen) {
-			w *= vorgaben.LinkUnlesbar // "Українська" for a German-English persona (07.12.2026)
+		if !readable(l.Text, p.Persona.Languages) {
+			w *= vorgaben.LinkUnreadable // "Українська" for a German-English persona (07.12.2026)
 		}
 		cs = append(cs, cand{l.Href, w})
 		total += w

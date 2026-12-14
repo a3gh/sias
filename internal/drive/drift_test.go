@@ -14,10 +14,10 @@ func TestDriftSmoothAndSlow(t *testing.T) {
 	prev := areaWeights(p, t0)
 	for d := 1; d <= 365; d++ {
 		w := areaWeights(p, t0.AddDate(0, 0, d))
-		for i, b := range p.Bereiche {
-			r := w[i] / b.Gewicht
+		for i, b := range p.Areas {
+			r := w[i] / b.Weight
 			lo, hi = math.Min(lo, r), math.Max(hi, r)
-			if b.Art == "abschweifung" && r != 1 {
+			if b.Kind == "abschweifung" && r != 1 {
 				t.Errorf("Abschweifung driftet: %v", r)
 			}
 			// from day to day at most a few percent
@@ -49,14 +49,14 @@ func TestSeedFavorites(t *testing.T) {
 		n := map[string]int{}
 		const draws = 4000
 		for range draws {
-			b := p.Bereiche[0]
+			b := p.Areas[0]
 			r := s.rng.Float64()
 			var total float64
-			for _, x := range b.Seiten {
+			for _, x := range b.Pages {
 				total += seedWeight(p, b.Name, x, at)
 			}
 			r *= total
-			for _, x := range b.Seiten {
+			for _, x := range b.Pages {
 				if r -= seedWeight(p, b.Name, x, at); r <= 0 {
 					n[x]++
 					break
@@ -71,7 +71,7 @@ func TestSeedFavorites(t *testing.T) {
 		}
 		return best, float64(bn) / draws
 	}
-	k := len(p.Bereiche[0].Seiten)
+	k := len(p.Areas[0].Pages)
 	changed := 0
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	first, share := top(t0)

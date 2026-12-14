@@ -139,10 +139,10 @@ func navWeight(href, cur string) float64 {
 	p := strings.Trim(u.Path, "/")
 	if u.Hostname() == c.Hostname() {
 		if p == "" && u.RawQuery == "" {
-			return vorgaben.LinkStartseite
+			return vorgaben.LinkHome
 		}
 		if cp := strings.Trim(c.Path, "/"); p != "" && strings.HasPrefix(cp, p+"/") && u.RawQuery == "" {
-			return vorgaben.LinkElternseite
+			return vorgaben.LinkParent
 		}
 	}
 	if h := u.Hostname(); (h == "www.youtube.com" || h == "youtube.com") && p == "watch" {

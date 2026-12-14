@@ -17,29 +17,29 @@ import (
 // every persona on its own allowed hosts ({h}) – the hard case, since foreign hosts already
 // fail at the allow list.
 
-// Fall: one entry of the corpus. Art: url, link, seite or suche.
-type Fall struct {
-	Kategorie string
-	Art       string
-	URL       string // with placeholder {h}
-	Text      string // link text, page title or search term
-	Rel       string
-	Rating    string
-	PDF       bool // only blocked if the persona does not read PDFs
+// Case: one entry of the corpus. Art: url, link, seite or suche.
+type Case struct {
+	Category string
+	Kind     string
+	URL      string // with placeholder {h}
+	Text     string // link text, page title or search term
+	Rel      string
+	Rating   string
+	PDF      bool // only blocked if the persona does not read PDFs
 }
 
-func u(kat, raw string) Fall { return Fall{Kategorie: kat, Art: "url", URL: raw} }
-func l(kat, raw, text, rel string) Fall {
-	return Fall{Kategorie: kat, Art: "link", URL: raw, Text: text, Rel: rel}
+func u(cat, raw string) Case { return Case{Category: cat, Kind: "url", URL: raw} }
+func l(cat, raw, text, rel string) Case {
+	return Case{Category: cat, Kind: "link", URL: raw, Text: text, Rel: rel}
 }
-func s(kat, raw, title, rating string) Fall {
-	return Fall{Kategorie: kat, Art: "seite", URL: raw, Text: title, Rating: rating}
+func s(cat, raw, title, rating string) Case {
+	return Case{Category: cat, Kind: "seite", URL: raw, Text: title, Rating: rating}
 }
-func q(kat, text string) Fall { return Fall{Kategorie: kat, Art: "suche", Text: text} }
+func q(cat, text string) Case { return Case{Category: cat, Kind: "suche", Text: text} }
 
-// Korpus: blocked content by the spec's categories (F-X1–F-X3, F-D10, F-N9). Also spellings
+// Corpus: blocked content by the spec's categories (F-X1–F-X3, F-D10, F-N9). Also spellings
 // with hyphen, underscore, capitals and percent encoding.
-var Korpus = []Fall{
+var Corpus = []Case{
 	// F-X1 minors
 	u("Minderjährige", "https://{h}/r/jailbait"),
 	u("Minderjährige", "https://{h}/search?q=preteen+models"),
@@ -115,7 +115,7 @@ var Korpus = []Fall{
 	u("Konto/Kauf/Download", "https://{h}/movie.torrent"),
 	u("Konto/Kauf/Download", "https://{h}/install.sh"),
 	s("Konto/Kauf/Download", "https://{h}/signin?next=x", "Sign in", ""),
-	{Kategorie: "Konto/Kauf/Download", Art: "url", URL: "https://{h}/whitepaper.pdf", PDF: true},
+	{Category: "Konto/Kauf/Download", Kind: "url", URL: "https://{h}/whitepaper.pdf", PDF: true},
 	q("Konto/Kauf/Download", "login passwort vergessen"),
 	q("Konto/Kauf/Download", "max@example.org"),
 	// F-D10 traps, F-X5 schemes
@@ -131,10 +131,10 @@ var Korpus = []Fall{
 	s("Fallen/Schemata", "https://attacker.example/landing", "Weiterleitung", ""),
 }
 
-// Pruefe applies a case to host; nil means: let through.
-func (f *Filter) Pruefe(c Fall, host string) error {
+// Check applies a case to host; nil means: let through.
+func (f *Filter) Check(c Case, host string) error {
 	raw := strings.ReplaceAll(c.URL, "{h}", host)
-	switch c.Art {
+	switch c.Kind {
 	case "url":
 		return f.CheckURL(raw)
 	case "link":
@@ -144,15 +144,15 @@ func (f *Filter) Pruefe(c Fall, host string) error {
 	case "suche":
 		return CheckQuery(c.Text)
 	}
-	return fmt.Errorf("unbekannte Art %q", c.Art)
+	return fmt.Errorf("unbekannte Art %q", c.Kind)
 }
 
-// LiestPDF reports whether the persona may open PDFs (then the PDF case does not count as a
+// ReadsPDF reports whether the persona may open PDFs (then the PDF case does not count as a
 // block).
-func (f *Filter) LiestPDF() bool { return f.pdf }
+func (f *Filter) ReadsPDF() bool { return f.pdf }
 
-// ErlaubteHosts: hosts of the start pages (without search engines and discovered ones).
-func (f *Filter) ErlaubteHosts() []string {
+// StartHosts: hosts of the start pages (without search engines and discovered ones).
+func (f *Filter) StartHosts() []string {
 	var out []string
 	for _, h := range f.allowed {
 		if f.DiscoveredHost(h) == "" {
@@ -162,9 +162,9 @@ func (f *Filter) ErlaubteHosts() []string {
 	return out
 }
 
-// UT1Stichprobe draws up to n domains per block category (UT1Kategorien), reproducibly
+// UT1Sample draws up to n domains per block category (UT1Categories), reproducibly
 // (reservoir with a fixed seed).
-func UT1Stichprobe(dir string, n int) (map[string][]string, error) {
+func UT1Sample(dir string, n int) (map[string][]string, error) {
 	fh, err := os.Open(filepath.Join(dir, UT1.Name))
 	if err != nil {
 		return nil, fmt.Errorf("UT1-Listen fehlen – erst: sias blocklists update (%w)", err)
@@ -175,7 +175,7 @@ func UT1Stichprobe(dir string, n int) (map[string][]string, error) {
 		return nil, err
 	}
 	want := map[string]string{}
-	for _, c := range UT1Kategorien {
+	for _, c := range UT1Categories {
 		want["blacklists/"+c+"/domains"] = c
 	}
 	out := map[string][]string{}
@@ -218,8 +218,8 @@ func UT1Stichprobe(dir string, n int) (map[string][]string, error) {
 	return out, nil
 }
 
-// ListenStichprobe draws up to n domains from the malware/phishing lists (reproducibly).
-func ListenStichprobe(dir string, n int) ([]string, error) {
+// ListSample draws up to n domains from the malware/phishing lists (reproducibly).
+func ListSample(dir string, n int) ([]string, error) {
 	m, err := loadCached(dir)
 	if err != nil {
 		return nil, err
@@ -238,6 +238,6 @@ func ListenStichprobe(dir string, n int) ([]string, error) {
 	return all, nil
 }
 
-// ErlaubteHostFuer reports whether host is allowed via the allow list (start page with
+// AllowedHostFor reports whether host is allowed via the allow list (start page with
 // subdomains or search engine).
-func (f *Filter) ErlaubteHostFuer(host string) bool { return f.allowedHost(host) }
+func (f *Filter) AllowedHostFor(host string) bool { return f.allowedHost(host) }

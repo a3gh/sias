@@ -100,10 +100,10 @@ func (c *Check) battery() (bool, int) {
 	dirs, _ := filepath.Glob(c.path("/sys/class/power_supply/*"))
 	mains, haveMains, haveBat, capa := false, false, false, -1
 	for _, d := range dirs {
-		typ := readTrim(filepath.Join(d, "type"))
-		switch typ {
+		kind := readTrim(filepath.Join(d, "type"))
+		switch kind {
 		case "Mains", "USB":
-			if typ == "Mains" {
+			if kind == "Mains" {
 				haveMains = true
 			}
 			if readTrim(filepath.Join(d, "online")) == "1" {

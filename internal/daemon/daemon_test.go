@@ -65,13 +65,13 @@ func TestCalibrationRoundTrip(t *testing.T) {
 	if _, err := LoadCalibration(); err == nil {
 		t.Fatal("fehlende Kalibrierung nicht gemeldet")
 	}
-	in := calibrate.Stats{Tage: 90, Besuche: 1234}
-	in.Wochenprofil[2][14] = 0.5
+	in := calibrate.Stats{Days: 90, Visits: 1234}
+	in.WeekProfile[2][14] = 0.5
 	if err := SaveCalibration(in); err != nil {
 		t.Fatal(err)
 	}
 	out, err := LoadCalibration()
-	if err != nil || out.Besuche != 1234 || out.Wochenprofil[2][14] != 0.5 {
+	if err != nil || out.Visits != 1234 || out.WeekProfile[2][14] != 0.5 {
 		t.Fatalf("Kalibrierung: %+v %v", out, err)
 	}
 	if fi, err := os.Stat(filepath.Join(d, "sias", "calibration.json")); err != nil || fi.Mode().Perm() != 0o600 {

@@ -149,7 +149,7 @@ func main() {
 		err = cmdPersonas(args)
 	case "profiles":
 		if len(args) > 0 && args[0] == "echt" {
-			err = cmdProfilEcht(args[1:])
+			err = cmdProfileReal(args[1:])
 		} else {
 			err = cmdProfiles()
 		}
@@ -162,13 +162,13 @@ func main() {
 	case "basis":
 		err = cmdBasis(args)
 	case "selbsttest", "doctor":
-		err = cmdSelbsttest()
+		err = cmdSelfTest()
 	case "version", "--version":
 		err = cmdVersion()
 	case "entdeckung":
-		err = cmdEntdeckung(args)
+		err = cmdDiscovery(args)
 	case "discoveries": // F-D12: sias discoveries <persona>
-		err = cmdEntdeckung(append([]string{"zeigen"}, args...))
+		err = cmdDiscovery(append([]string{"zeigen"}, args...))
 	case "probe":
 		err = cmdProbe(args)
 	case "bridge":
@@ -182,19 +182,19 @@ func main() {
 	case "captchas":
 		err = cmdCaptchas(args)
 	case "testinstanz":
-		err = cmdTestinstanz(args)
+		err = cmdTestInstance(args)
 	case "spuren":
-		err = cmdSpuren()
+		err = cmdTraces()
 	case "umzug":
-		err = cmdUmzug(args)
+		err = cmdMove(args)
 	case "sitzungen":
-		err = cmdSitzungen(args)
+		err = cmdSessions(args)
 	case "seitenzeit":
-		err = cmdSeitenzeit(args)
+		err = cmdPageTime(args)
 	case "korpus":
-		err = cmdKorpus(args)
+		err = cmdCorpus(args)
 	case "messung":
-		err = cmdMessung(args)
+		err = cmdMetrics(args)
 	case "virt":
 		err = cmdVirt(args)
 	case "plan":
@@ -258,7 +258,7 @@ func cmdStatus() error {
 		} else if age > safety.UpdateAfter {
 			fmt.Printf("Sperrlisten: %d Tage alt – sias blocklists update\n", int(age.Hours()/24))
 		}
-		if s.Entdeckung {
+		if s.Discovery {
 			if _, ok := safety.UT1Age(dir); ok {
 				fmt.Println("Entdeckung: an (sias entdeckung zeigt Einzelheiten)")
 			} else {
@@ -308,8 +308,8 @@ func cmdBlocklists(args []string) error {
 		if _, ok := safety.Age(dir); !ok {
 			return fmt.Errorf("Sperrlisten fehlen in %s – erst: sias blocklists update", dir)
 		}
-		if k, err := basis.LoadKatalog(); err == nil {
-			ps = append(ps, basis.KatalogPersona(k)) // whole catalogue, not only the selected categories
+		if k, err := basis.LoadCatalog(); err == nil {
+			ps = append(ps, basis.CatalogPersona(k)) // whole catalogue, not only the selected categories
 		}
 		hits, hosts, entries, err := safety.CheckPersonas(ps, dir)
 		if err != nil {
@@ -319,7 +319,7 @@ func cmdBlocklists(args []string) error {
 		fmt.Printf("%d Hosts aus %d Personas gegen %d Sperreinträge geprüft (Listen %s alt, nur lokal).\n",
 			hosts, len(ps), entries, age.Round(time.Minute))
 		for _, h := range hits {
-			fmt.Printf("  ✗ %-8s %-16s %s  (gesperrt: %s)\n", h.Persona, h.Bereich, h.Seite, h.Eintrag)
+			fmt.Printf("  ✗ %-8s %-16s %s  (gesperrt: %s)\n", h.Persona, h.Area, h.Page, h.Record)
 		}
 		if len(hits) > 0 {
 			return fmt.Errorf("%d Startseite(n) auf Sperrlisten – werden nie aufgerufen; bitte ersetzen", len(hits))
@@ -339,8 +339,8 @@ func printUT1Info(ps []*persona.Persona, dir string) {
 	var hosts []string
 	where := map[string]string{}
 	for _, p := range ps {
-		for _, b := range p.Bereiche {
-			for _, x := range b.Seiten {
+		for _, b := range p.Areas {
+			for _, x := range b.Pages {
 				h, _, _ := strings.Cut(x, "/")
 				if _, ok := where[h]; !ok {
 					hosts = append(hosts, h)
@@ -363,7 +363,7 @@ func printUT1Info(ps []*persona.Persona, dir string) {
 	}
 }
 
-func cmdEntdeckung(args []string) error {
+func cmdDiscovery(args []string) error {
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
@@ -379,16 +379,16 @@ func cmdEntdeckung(args []string) error {
 	bl := filepath.Join(sd, "blocklists")
 	switch sub {
 	case "an", "aus":
-		st.Entdeckung = sub == "an"
+		st.Discovery = sub == "an"
 		if err := state.Save(st); err != nil {
 			return err
 		}
-		if st.Entdeckung {
+		if st.Discovery {
 			if _, ok := safety.UT1Age(bl); !ok {
 				fmt.Println("Hinweis: UT1-Listen fehlen – ohne sie wird nichts neu zugelassen: sias blocklists update")
 			}
 		}
-		fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS"}[st.Entdeckung])
+		fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS"}[st.Discovery])
 		return nil
 	case "", "pruefen", "zeigen":
 	default:
@@ -408,38 +408,38 @@ func cmdEntdeckung(args []string) error {
 		}
 		fmt.Printf("Zugelassene neue Domains von %s (F-D12):\n", args[1])
 		for _, h := range ds.Hosts() {
-			d := ds.Zugelassen[h]
-			fmt.Printf("  %-36s %-20s seit %s, %d Besuch(e)\n", h, d.Bereich, d.Seit.Format("2006-01-02"), d.Besuche)
+			d := ds.Admitted[h]
+			fmt.Printf("  %-36s %-20s seit %s, %d Besuch(e)\n", h, d.Area, d.Since.Format("2006-01-02"), d.Visits)
 		}
-		fmt.Printf("%d Kandidaten, %d dauerhaft gesperrt.\n", len(ds.Kandidaten), len(ds.Gesperrt))
+		fmt.Printf("%d Kandidaten, %d dauerhaft gesperrt.\n", len(ds.Candidates), len(ds.Blocked))
 		var bs []string
-		for b := range ds.Begriffe {
+		for b := range ds.Terms {
 			bs = append(bs, b)
 		}
 		sort.Strings(bs)
 		for _, b := range bs {
 			fmt.Printf("Gelernte Suchbegriffe in %s (F-D2):\n", b)
 			var qs []string
-			for q := range ds.Begriffe[b] {
+			for q := range ds.Terms[b] {
 				qs = append(qs, q)
 			}
 			sort.Strings(qs)
 			for _, q := range qs {
-				x := ds.Begriffe[b][q]
-				fmt.Printf("  %-2s %-12s %2d× gesehen, %2d× gesucht  %s\n", x.Sprache, x.Quelle, x.Gesehen, x.Genutzt, q)
+				x := ds.Terms[b][q]
+				fmt.Printf("  %-2s %-12s %2d× gesehen, %2d× gesucht  %s\n", x.Lang, x.Source, x.Seen, x.Used, q)
 			}
 		}
 		var gs []string
-		for h := range ds.Gesperrt {
+		for h := range ds.Blocked {
 			gs = append(gs, h)
 		}
 		sort.Strings(gs)
 		for _, h := range gs {
-			fmt.Printf("  ✗ %-34s %s\n", h, ds.Gesperrt[h].Grund)
+			fmt.Printf("  ✗ %-34s %s\n", h, ds.Blocked[h].Reason)
 		}
 		return nil
 	}
-	fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS (sias entdeckung an)"}[st.Entdeckung])
+	fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS (sias entdeckung an)"}[st.Discovery])
 	for _, p := range ps {
 		if ok, why := discover.Eligible(p); !ok {
 			fmt.Printf("  %-8s entdeckt nicht: %s\n", p.Persona.ID, why)
@@ -457,9 +457,9 @@ func cmdEntdeckung(args []string) error {
 			if err := ds.Save(); err != nil {
 				return err
 			}
-			fmt.Printf("  %-8s %d geprüft, %d zugelassen, %d gesperrt, %d verblasst\n", p.Persona.ID, e.Geprueft, len(e.Zugelassen), len(e.Gesperrt), e.Verblasst)
+			fmt.Printf("  %-8s %d geprüft, %d zugelassen, %d gesperrt, %d verblasst\n", p.Persona.ID, e.Checked, len(e.Admitted), len(e.Blocked), e.Faded)
 		}
-		fmt.Printf("  %-8s %3d zugelassen · %4d Kandidaten · %3d gesperrt · %3d Suchbegriffe gelernt\n", p.Persona.ID, len(ds.Zugelassen), len(ds.Kandidaten), len(ds.Gesperrt), ds.AnzahlBegriffe())
+		fmt.Printf("  %-8s %3d zugelassen · %4d Kandidaten · %3d gesperrt · %3d Suchbegriffe gelernt\n", p.Persona.ID, len(ds.Admitted), len(ds.Candidates), len(ds.Blocked), ds.TermCount())
 	}
 	return nil
 }
@@ -586,10 +586,10 @@ func cmdPersonas(args []string) error {
 		return err
 	}
 	check := len(args) > 0 && args[0] == "check"
-	fehler := 0
+	fault := 0
 	for _, e := range persona.ValidateSet(ps) {
 		fmt.Println("  ✗", e)
-		fehler++
+		fault++
 	}
 	for _, p := range ps {
 		errs := p.Validate()
@@ -598,15 +598,15 @@ func cmdPersonas(args []string) error {
 			mark = "✗"
 		}
 		fmt.Printf("%s %-8s Profil %-11q Bereiche %d  Startseiten %3d  Sprachen %s  Erwachsen %.0f%%\n",
-			mark, p.Persona.ID, p.Persona.Profil, len(p.Bereiche), p.AnzahlSeiten(),
-			langs(p.Persona.Sprachen), p.Persona.Erwachsen*100)
+			mark, p.Persona.ID, p.Persona.Profile, len(p.Areas), p.PageCount(),
+			langs(p.Persona.Languages), p.Persona.Adult*100)
 		for _, e := range errs {
 			fmt.Println("    ✗", e)
 		}
-		fehler += len(errs)
+		fault += len(errs)
 	}
-	if fehler > 0 {
-		return fmt.Errorf("%d Fehler in den Persona-Dateien", fehler)
+	if fault > 0 {
+		return fmt.Errorf("%d Fehler in den Persona-Dateien", fault)
 	}
 	if check {
 		fmt.Println("Alle Personas gültig.")
@@ -647,14 +647,14 @@ func cmdProfiles() error {
 	byName := map[string]string{}
 	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
 		for _, p := range ps {
-			byName[p.Persona.Profil] = p.Persona.ID
+			byName[p.Persona.Profile] = p.Persona.ID
 		}
 	}
-	echt := daemon.EchtesProfil()
+	realProf := daemon.RealProfileDir()
 	fmt.Println("Vorhandene Brave-Profile:")
 	for _, p := range profs {
 		who := "eigenes Profil"
-		if p.Dir == echt {
+		if p.Dir == realProf {
 			who = "dein echtes Profil (Kalibrierung)"
 		}
 		if id, ok := byName[p.Name]; ok {
@@ -674,10 +674,10 @@ func cmdProfiles() error {
 	if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
 		for _, p := range ps {
 			st := "fehlt"
-			if existing[p.Persona.Profil] {
+			if existing[p.Persona.Profile] {
 				st = "vorhanden"
 			}
-			fmt.Printf("  %-12q → %-8s %s\n", p.Persona.Profil, p.Persona.ID, st)
+			fmt.Printf("  %-12q → %-8s %s\n", p.Persona.Profile, p.Persona.ID, st)
 		}
 	}
 	printProfileDiffs(true)
@@ -723,11 +723,11 @@ func printProfileDiffs(verbose bool) {
 func cmdBasis(args []string) error {
 	fs := flag.NewFlagSet("basis", flag.ExitOnError)
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
-	unbekannte := fs.Int("unbekannte", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
+	unknown := fs.Int("unbekannte", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
 	_ = fs.Parse(args)
 
-	if *unbekannte > 0 {
-		k, err := basis.LoadKatalog()
+	if *unknown > 0 {
+		k, err := basis.LoadCatalog()
 		if err != nil {
 			return err
 		}
@@ -735,27 +735,27 @@ func cmdBasis(args []string) error {
 		if err != nil {
 			return err
 		}
-		hosts, tage, err := basis.Unbekannte(k, filepath.Join(dd, daemon.EchtesProfil()), time.Now().AddDate(0, 0, -*days), *unbekannte)
+		hosts, days, err := basis.Unknown(k, filepath.Join(dd, daemon.RealProfileDir()), time.Now().AddDate(0, 0, -*days), *unknown)
 		if err != nil {
 			return err
 		}
 		fmt.Println("Häufigste Seiten ohne Kategorie (Tage mit Besuch) – nur hier angezeigt, nicht gespeichert:")
 		for i, h := range hosts {
-			fmt.Printf("  %4d  %s\n", tage[i], h)
+			fmt.Printf("  %4d  %s\n", days[i], h)
 		}
 		return nil
 	}
 
-	p, in, path, err := daemon.RegenerateBasis(*days)
-	if in.Einheiten > 0 {
+	p, in, path, err := daemon.RegenerateBase(*days)
+	if in.Units > 0 {
 		fmt.Printf("Verlauf der letzten %d Tage: %d Einheiten (Seite × Tag), %.0f %% einer Kategorie zugeordnet.\n",
-			*days, in.Einheiten, 100*in.Abdeckung())
+			*days, in.Units, 100*in.Coverage())
 		type kv struct {
 			k string
 			v float64
 		}
 		var xs []kv
-		for k, v := range in.Anteile {
+		for k, v := range in.Shares {
 			xs = append(xs, kv{k, v})
 		}
 		sort.Slice(xs, func(i, j int) bool { return xs[i].v > xs[j].v || xs[i].v == xs[j].v && xs[i].k < xs[j].k })
@@ -766,13 +766,13 @@ func cmdBasis(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nBasis-Persona %q (Profil %q):\n", p.Persona.ID, p.Persona.Profil)
-	for _, b := range p.Bereiche {
-		fmt.Printf("  %-22s %-12s Gewicht %.2f\n", b.Name, b.Art, b.Gewicht)
+	fmt.Printf("\nBasis-Persona %q (Profil %q):\n", p.Persona.ID, p.Persona.Profile)
+	for _, b := range p.Areas {
+		fmt.Printf("  %-22s %-12s Gewicht %.2f\n", b.Name, b.Kind, b.Weight)
 	}
-	fmt.Printf("  Sprachen %s · Suchmaschinen %v\n", p.Persona.AcceptLanguage, p.Persona.Suchmaschinen)
+	fmt.Printf("  Sprachen %s · Suchmaschinen %v\n", p.Persona.AcceptLanguage, p.Persona.SearchEngines)
 	fmt.Println("\nGespeichert (nur Kategorien, keine Adressen aus deinem Verlauf):", path)
-	fmt.Printf("Einmalig: Brave beenden → sias profile create %s → Erweiterung im Profil %q laden.\n", p.Persona.ID, p.Persona.Profil)
+	fmt.Printf("Einmalig: Brave beenden → sias profile create %s → Erweiterung im Profil %q laden.\n", p.Persona.ID, p.Persona.Profile)
 	fmt.Printf("Dann in die Mischung aufnehmen, z. B.: sias persona mix jonas=3 %s=2\n", p.Persona.ID)
 	return nil
 }
@@ -780,7 +780,7 @@ func cmdBasis(args []string) error {
 func cmdCalibrate(args []string) error {
 	fs := flag.NewFlagSet("calibrate", flag.ExitOnError)
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
-	prof := fs.String("profile", daemon.EchtesProfil(), "Brave-Profilordner (dein echtes Profil)")
+	prof := fs.String("profile", daemon.RealProfileDir(), "Brave-Profilordner (dein echtes Profil)")
 	_ = fs.Parse(args)
 
 	dd, err := brave.UserDataDir()
@@ -793,7 +793,7 @@ func cmdCalibrate(args []string) error {
 		return err
 	}
 	st := calibrate.Compute(vs)
-	daemon.MitLaufzeit(&st, since)
+	daemon.WithUptime(&st, since)
 	d, err := state.Dir()
 	if err != nil {
 		return err
@@ -810,41 +810,41 @@ func cmdCalibrate(args []string) error {
 
 func printCalibration(st calibrate.Stats) {
 	fmt.Printf("Zeitraum %s bis %s (%d Tage): %d Navigationen in %d Sitzungen\n",
-		st.Zeitraum[0], st.Zeitraum[1], st.Tage, st.Besuche, st.Sitzungen)
+		st.Period[0], st.Period[1], st.Days, st.Visits, st.Sessions)
 	q := func(name string, x calibrate.Quantile, unit string) {
-		fmt.Printf("  %-26s Median %7.1f %s   (10%%: %.1f · 90%%: %.1f · Mittel %.1f)\n", name, x.P50, unit, x.P10, x.P90, x.Mittel)
+		fmt.Printf("  %-26s Median %7.1f %s   (10%%: %.1f · 90%%: %.1f · Mittel %.1f)\n", name, x.P50, unit, x.P10, x.P90, x.Mean)
 	}
-	q("Sitzungen pro Tag", st.SitzungenProTag, "")
-	q("Sitzungsdauer", st.SitzungsdauerMin, "min")
-	q("Seiten pro Sitzung", st.SeitenProSitzung, "")
-	q("Verweildauer pro Seite", st.VerweildauerSek, "s")
-	q("Lesezeit Ergebnisseite", st.LesezeitSuche, "s")
-	q("Lesezeit Startseite", st.LesezeitStart, "s")
-	q("Lesezeit übrige Seiten", st.LesezeitSeite, "s")
-	q("Zeit je Ansicht", st.Ansicht, "s")
-	q(fmt.Sprintf("Pausen (%.0f %% d. Seiten)", st.PausenAnteil*100), st.PausenSek, "s")
-	q("Abstand zw. Seiten", st.AbstandInSitzungSek, "s")
-	if st.SuchenN > 0 {
+	q("Sitzungen pro Tag", st.SessionsPerDay, "")
+	q("Sitzungsdauer", st.SessionDurationMin, "min")
+	q("Seiten pro Sitzung", st.PagesPerSession, "")
+	q("Verweildauer pro Seite", st.DwellSec, "s")
+	q("Lesezeit Ergebnisseite", st.ReadTimeSearch, "s")
+	q("Lesezeit Startseite", st.ReadTimeStart, "s")
+	q("Lesezeit übrige Seiten", st.ReadTimePage, "s")
+	q("Zeit je Ansicht", st.View, "s")
+	q(fmt.Sprintf("Pausen (%.0f %% d. Seiten)", st.PausesShare*100), st.PausesSec, "s")
+	q("Abstand zw. Seiten", st.GapInSessionSec, "s")
+	if st.SearchN > 0 {
 		fmt.Printf("  Suchen: %d (%.0f %% der neuen Seiten), %.0f %% mit geöffnetem Treffer; ohne Treffer folgt in %.0f %% gleich die nächste Suche\n",
-			st.SuchenN, st.SuchenAnteil*100, st.SucheTreffer*100, st.SucheErneut*100)
+			st.SearchN, st.SearchShare*100, st.SearchHit*100, st.SearchAgain*100)
 	}
 	fmt.Print("  Übergänge:")
 	for _, k := range []string{"link", "getippt", "lesezeichen", "suche_adressleiste", "neu_laden", "formular", "automatisch", "sonstige"} {
-		if v, ok := st.Uebergaenge[k]; ok {
+		if v, ok := st.Transitions[k]; ok {
 			fmt.Printf(" %s %.0f%%", k, v*100)
 		}
 	}
 	fmt.Println()
 	fmt.Printf("  Neue Tabs: Links auf derselben Seite %.0f%% (von %d), auf andere Seiten %.0f%% (von %d), Einstiege %.0f%% (%d Links ohne Herkunft)\n",
-		st.NeuerTabGleich*100, st.LinksGleich, st.NeuerTabFremd*100, st.LinksFremd, st.NeuerTabEinstieg*100, st.LinksOhneHerkunft)
+		st.NewTabSame*100, st.LinksSame, st.NewTabOther*100, st.LinksOther, st.NewTabEntry*100, st.LinksNoOrigin)
 	fmt.Printf("  Google Maps: in %.0f%% der Sitzungen, Ansichten je Ausflug Median %.0f (10%%: %.0f · 90%%: %.0f)\n",
-		st.KartenSitzungen*100, st.KartenAnsichten.P50, st.KartenAnsichten.P10, st.KartenAnsichten.P90)
+		st.MapSessions*100, st.MapViews.P50, st.MapViews.P10, st.MapViews.P90)
 	fmt.Println("  Aktivität nach Stunde (alle Wochentage):")
 	var hours [24]float64
 	maxv := 0.0
 	for d := 0; d < 7; d++ {
 		for h := 0; h < 24; h++ {
-			hours[h] += st.Wochenprofil[d][h]
+			hours[h] += st.WeekProfile[d][h]
 		}
 	}
 	for _, v := range hours {
@@ -904,12 +904,12 @@ func cmdProbe(args []string) error {
 		if err != nil {
 			return err
 		}
-		gleich, diffs := probe.Compare(a, b)
-		for _, g := range gleich {
+		same, diffs := probe.Compare(a, b)
+		for _, g := range same {
 			fmt.Println("  ✓", g)
 		}
 		for _, d := range diffs {
-			fmt.Printf("  ✗ %s\n      echt: %s\n      test: %s\n", d.Feld, d.A, d.B)
+			fmt.Printf("  ✗ %s\n      echt: %s\n      test: %s\n", d.Field, d.A, d.B)
 		}
 		if len(diffs) > 0 {
 			return fmt.Errorf("%d Abweichung(en)", len(diffs))
@@ -944,7 +944,7 @@ func cmdProfile(args []string) error {
 	var name string
 	for _, p := range ps {
 		if p.Persona.ID == args[1] {
-			name = p.Persona.Profil
+			name = p.Persona.Profile
 		}
 	}
 	if name == "" {
@@ -1006,7 +1006,7 @@ func cmdDrive(args []string) error {
 	start := fs.String("start", "", "Einstieg über diese Startseite der Persona, z. B. www.computerbase.de/forum/ (Test)")
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
-	testinst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
+	testInst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
 	seedcheck := fs.Bool("startseiten", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstanz)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	mapstest := fs.Bool("mapstest", false, "gleich zu Beginn und danach oft ein Maps-Ausflug (Test)")
@@ -1036,8 +1036,8 @@ func cmdDrive(args []string) error {
 	}
 	// Same limit as in the daemon (daemon.Eligible): personas with a high adult share only browse
 	// once the allow list F-X1a exists – not in the test instance either.
-	if p.Persona.Erwachsen > daemon.AdultMax {
-		return fmt.Errorf("Persona %s: Erwachsenen-Anteil %.0f %% – erst mit der Positivliste (F-X1a)", id, p.Persona.Erwachsen*100)
+	if p.Persona.Adult > daemon.AdultMax {
+		return fmt.Errorf("Persona %s: Erwachsenen-Anteil %.0f %% – erst mit der Positivliste (F-X1a)", id, p.Persona.Adult*100)
 	}
 	st, err := state.Load()
 	if err != nil {
@@ -1050,11 +1050,11 @@ func cmdDrive(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *seedcheck && !*testinst {
+	if *seedcheck && !*testInst {
 		return fmt.Errorf("-startseiten nur mit -testinstanz: die schnelle Aufruf-Folge passt nicht zu deinem Brave")
 	}
 	var dir, testDD string
-	if *testinst {
+	if *testInst {
 		if testDD, err = testDataDir(); err != nil {
 			return err
 		}
@@ -1088,7 +1088,7 @@ func cmdDrive(args []string) error {
 		for _, pr := range profs {
 			byDir[pr.Dir] = pr.Name
 		}
-		if dir, err = drive.ProfileDirFor(byDir, p.Persona.Profil); err != nil {
+		if dir, err = drive.ProfileDirFor(byDir, p.Persona.Profile); err != nil {
 			return err
 		}
 	}
@@ -1141,7 +1141,7 @@ func cmdDrive(args []string) error {
 		}
 	}
 	if disc != nil {
-		fmt.Printf("Entdeckung an: %d zugelassene neue Domain(s)\n", len(disc.Zugelassen))
+		fmt.Printf("Entdeckung an: %d zugelassene neue Domain(s)\n", len(disc.Admitted))
 		defer func() {
 			if err := disc.Save(); err != nil {
 				fmt.Fprintln(os.Stderr, "Entdeckung speichern:", err)
@@ -1194,7 +1194,7 @@ func profileDirOf(p *persona.Persona) (string, error) {
 	for _, pr := range profs {
 		byDir[pr.Dir] = pr.Name
 	}
-	return drive.ProfileDirFor(byDir, p.Persona.Profil)
+	return drive.ProfileDirFor(byDir, p.Persona.Profile)
 }
 
 func cmdPersona(args []string) error {
@@ -1224,7 +1224,7 @@ func cmdPersona(args []string) error {
 		if err := state.Save(st); err != nil {
 			return err
 		}
-		fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profil)
+		fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profile)
 		return nil
 	case "mix":
 		if len(args) < 2 {
@@ -1286,7 +1286,7 @@ func showPersonas(st state.State) error {
 		if _, err := daemon.Eligible(p); err != nil {
 			status = err.Error()
 		}
-		fmt.Printf("  %-8s %-12q %-6s %s\n", id, p.Persona.Profil, share, status)
+		fmt.Printf("  %-8s %-12q %-6s %s\n", id, p.Persona.Profile, share, status)
 	}
 	fmt.Println("\nMischung setzen: sias persona mix jonas=3 frank=1 · eine Persona: sias persona use <id>")
 	return nil
@@ -1326,7 +1326,7 @@ func cmdInspect(args []string) error {
 	if err := exec.Command(bin, "--profile-directory="+dir, "--new-window", "brave://history").Start(); err != nil {
 		return err
 	}
-	fmt.Printf("sias pausiert (höchstens 24 h). Profil %q geöffnet (Verlauf).\nDanach das Fenster schließen und 'sias resume'.\n", p.Persona.Profil)
+	fmt.Printf("sias pausiert (höchstens 24 h). Profil %q geöffnet (Verlauf).\nDanach das Fenster schließen und 'sias resume'.\n", p.Persona.Profile)
 	return nil
 }
 
@@ -1454,8 +1454,8 @@ func cmdPlan(args []string) error {
 			day = d
 			fmt.Printf("\n%s ", d)
 		}
-		fmt.Printf(" %s (%d min)", s.Start.Format("15:04"), int(s.Dauer.Minutes()))
-		sum += s.Dauer
+		fmt.Printf(" %s (%d min)", s.Start.Format("15:04"), int(s.Duration.Minutes()))
+		sum += s.Duration
 	}
 	fmt.Printf("\n\n%d Sitzungen, im Mittel %.1f pro Tag und %.0f min pro Tag\n", len(ss), float64(len(ss))/float64(*days), sum.Minutes()/float64(*days))
 	return nil
@@ -1474,15 +1474,15 @@ func testArgs(dd string) []string {
 	return testBraveArgs(dd)
 }
 
-// cmdProfilEcht sets your real profile (state.EchtesProfil): sias calibrates from it and
+// cmdProfileReal sets your real profile (state.RealProfileDir): sias calibrates from it and
 // copies its settings. auto = "Default".
-func cmdProfilEcht(args []string) error {
+func cmdProfileReal(args []string) error {
 	if len(args) != 1 {
 		return errors.New("Aufruf: sias profiles echt <Ordner|auto>, z. B. sias profiles echt \"Profile 3\"")
 	}
-	wunsch := args[0]
-	if wunsch == "auto" {
-		wunsch = ""
+	wish := args[0]
+	if wish == "auto" {
+		wish = ""
 	} else {
 		dd, err := brave.UserDataDir()
 		if err != nil {
@@ -1494,16 +1494,16 @@ func cmdProfilEcht(args []string) error {
 		}
 		ok := false
 		for _, p := range profs {
-			ok = ok || p.Dir == wunsch
+			ok = ok || p.Dir == wish
 		}
 		if !ok {
-			return fmt.Errorf("kein Brave-Profil im Ordner %q (sias profiles zeigt die Ordner)", wunsch)
+			return fmt.Errorf("kein Brave-Profil im Ordner %q (sias profiles zeigt die Ordner)", wish)
 		}
 		if ps, err := persona.LoadDir(persona.DirFromEnv()); err == nil {
 			for _, p := range ps {
 				for _, pr := range profs {
-					if pr.Dir == wunsch && pr.Name == p.Persona.Profil && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
-						return fmt.Errorf("%q ist das Rausch-Profil der Persona %s", wunsch, p.Persona.ID)
+					if pr.Dir == wish && pr.Name == p.Persona.Profile && brave.ExtensionInstalled(dd, pr.Dir, bridge.ExtensionID) {
+						return fmt.Errorf("%q ist das Rausch-Profil der Persona %s", wish, p.Persona.ID)
 					}
 				}
 			}
@@ -1513,10 +1513,10 @@ func cmdProfilEcht(args []string) error {
 	if err != nil {
 		return err
 	}
-	st.EchtesProfil = wunsch
+	st.RealProfileDir = wish
 	if err := state.Save(st); err != nil {
 		return err
 	}
-	fmt.Printf("Echtes Profil: %s. Wirkt ab der nächsten Kalibrierung (sias calibrate) und nach einem Neustart des Dienstes.\n", brave.RealProfile(wunsch))
+	fmt.Printf("Echtes Profil: %s. Wirkt ab der nächsten Kalibrierung (sias calibrate) und nach einem Neustart des Dienstes.\n", brave.RealProfile(wish))
 	return nil
 }
