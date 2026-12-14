@@ -80,3 +80,41 @@ func TestSaveLoad(t *testing.T) {
 		t.Fatal(f)
 	}
 }
+
+func TestCheckName(t *testing.T) {
+	for _, ok := range []string{"Reading Helper", "Lesezeichen Plus", "Tab-Notizen", "Müllers Notizen", "Read it later!", "Q.T. Notes", "قارئ الصفحات", "Notes 2"} {
+		if err := CheckName(ok); err != nil {
+			t.Errorf("%q abgelehnt: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "ab", " Notes", "Notes ", "Two  spaces", `Quote"s`, "<b>", "a\\b", "Tab/Notes", "Pipe|x", "(Notes)", "1234567890123456789012345678901234567890123456"} {
+		if CheckName(bad) == nil {
+			t.Errorf("%q angenommen", bad)
+		}
+	}
+}
+
+func TestRename(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if _, err := Rename("Meine Notizen", ""); err == nil {
+		t.Fatal("ohne Identität umbenannt")
+	}
+	id, err := Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Rename("reading helper", ""); err == nil {
+		t.Fatal("Standardname angenommen")
+	}
+	got, err := Rename("Meine Notizen", "Notizen zu Seiten")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, _, _ := Load()
+	if read != got || got.Name != "Meine Notizen" || got.Description != "Notizen zu Seiten" || got.Key != id.Key || got.HostName != id.HostName {
+		t.Fatalf("%+v / %+v", got, read)
+	}
+}

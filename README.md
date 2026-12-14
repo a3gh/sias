@@ -35,7 +35,7 @@ go test ./...
 | `sias personas [check] [-json]` | Persona-Dateien auflisten bzw. prüfen |
 | `sias profiles [-json]` | Brave-Profile und Persona-Zuordnung |
 | `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`; steht als `browser.real_profile` in der Konfiguration) |
-| `sias setup [-json] [run <schritt>]` | Einrichtung Schritt für Schritt (siehe [Einrichtung und Identität](#einrichtung-und-identität)) |
+| `sias setup [-json] [run <schritt> \| name <name> [beschreibung]]` | Einrichtung Schritt für Schritt (siehe [Einrichtung und Identität](#einrichtung-und-identität)) |
 | `sias config [-json] [check \| set <schlüssel> <wert> \| unset <schlüssel> \| reset \| template \| path]` | Einstellungen anzeigen und ändern (siehe [Konfiguration](#konfiguration)) |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
 | `sias discovery [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
@@ -81,6 +81,13 @@ diesen Werten. Ohne `identity.json` gilt die bisherige Identität („Reading He
 `encejepfeoefekmmfcnpcaejjlhemdnb`, `local.reading.helper`), bestehende Installationen bleiben
 also unverändert. Eine vorhandene Identität überschreibt sias nie: Ein Wechsel hieße für Brave eine
 neue Erweiterung.
+
+Den Namen zieht sias aus einer Liste im Quelltext; besser ist ein eigener:
+`sias setup name "Lesezeichen Plus" ["Beschreibung"]`. Erlaubt sind 3–45 Zeichen aus Buchstaben
+(auch Umlaute), Ziffern, einzelnen Leerzeichen und `- ' . , : !`; „Reading Helper“ nicht. Schlüssel,
+ID und Host-Name bleiben. Das geht nur, solange Brave die Erweiterung noch nicht geladen hat; danach
+`setup run extension` und die i3-Regel mit dem neuen Titel (zeigt `sias setup`, Sonderzeichen wie
+`.` maskiert).
 
 ## Konfiguration
 

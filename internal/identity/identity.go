@@ -65,7 +65,13 @@ func IDFromKey(key string) (string, error) {
 	return b.String(), nil
 }
 
-var hostRe = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
+var (
+	hostRe = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)*$`)
+	// nameRe: letters (also umlauts), digits and a few punctuation marks, single spaces between
+	// words. The name is window title and part of the i3 rule; quotes, < > & and backslashes
+	// would break manifest, HTML or the rule.
+	nameRe = regexp.MustCompile(`^[\p{L}\p{N}]+([ '\-.,:!]{1,2}[\p{L}\p{N}]+)*[.!]?$`)
+)
 
 // Check reports the first problem of an identity.
 func (id Identity) Check() error {
@@ -82,11 +88,20 @@ func (id Identity) Check() error {
 	if !hostRe.MatchString(id.HostName) {
 		return fmt.Errorf("Host-Name %q: nur a–z, 0–9, _ und Punkte dazwischen", id.HostName)
 	}
-	if strings.TrimSpace(id.Name) == "" || len(id.Name) > 45 || strings.ContainsAny(id.Name, "<>&\"\\\n") {
-		return fmt.Errorf("Name %q: 1–45 Zeichen, ohne < > & \" \\", id.Name)
+	if err := CheckName(id.Name); err != nil {
+		return err
 	}
 	if len(id.Description) > 132 || strings.ContainsAny(id.Description, "<>&\"\\\n") {
 		return fmt.Errorf("Beschreibung %q: höchstens 132 Zeichen, ohne < > & \" \\", id.Description)
+	}
+	return nil
+}
+
+// CheckName checks an extension name chosen by a person.
+func CheckName(name string) error {
+	n := len([]rune(name))
+	if n < 3 || n > 45 || !nameRe.MatchString(name) || strings.Contains(name, "  ") {
+		return fmt.Errorf("Name %q: 3–45 Zeichen, Buchstaben, Ziffern, einzelne Leerzeichen und - ' . , : !", name)
 	}
 	return nil
 }
@@ -198,6 +213,41 @@ func Save(id Identity) error {
 		return err
 	}
 	return os.Rename(tmp, f)
+}
+
+// Rename sets name and description of the existing identity (key, ID and host name stay). The
+// default name is refused: it stands in the public code.
+func Rename(name, desc string) (Identity, error) {
+	id, exists, err := Load()
+	if err != nil {
+		return id, err
+	}
+	if !exists {
+		return id, errors.New("keine eigene Identität: erst sias setup run identity")
+	}
+	if strings.EqualFold(strings.TrimSpace(name), Default.Name) {
+		return id, fmt.Errorf("„%s“ ist der Name aus dem öffentlichen Quelltext, bitte einen anderen wählen", Default.Name)
+	}
+	id.Name = name
+	if desc != "" {
+		id.Description = desc
+	}
+	if err := id.Check(); err != nil {
+		return id, err
+	}
+	f, err := File()
+	if err != nil {
+		return id, err
+	}
+	b, err := json.MarshalIndent(id, "", "  ")
+	if err != nil {
+		return id, err
+	}
+	tmp := f + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return id, err
+	}
+	return id, os.Rename(tmp, f)
 }
 
 var (

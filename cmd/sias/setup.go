@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -233,18 +232,12 @@ func extensionDir() string {
 func ruleInstalled(title string) bool { return wm.RuleInstalled(i3Config(), title) }
 
 // i3Snippet: the lines of the window rule for the extension's title.
-func i3Snippet(title string) string {
-	return fmt.Sprintf("for_window [class=\"Brave-browser\" title=\"^%s\"] move scratchpad\nno_focus [class=\"Brave-browser\" title=\"^%s\"]", title, title)
-}
+func i3Snippet(title string) string { return wm.RuleSnippet(title) }
 
 // cmdSetup lists the setup steps or runs one. Nothing happens without "run".
 func cmdSetup(args []string) error {
-	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-	asJSON := fs.Bool("json", false, "maschinenlesbar ausgeben")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	rest := fs.Args()
+	asJSONv, rest := jsonFlag(args)
+	asJSON := &asJSONv
 	if len(rest) == 0 {
 		steps := setupSteps()
 		if *asJSON {
@@ -278,8 +271,11 @@ func cmdSetup(args []string) error {
 		}
 		return nil
 	}
+	if rest[0] == "name" {
+		return setupName(rest[1:], *asJSON)
+	}
 	if len(rest) != 2 || rest[0] != "run" {
-		return errors.New("Aufruf: sias setup [-json] | sias setup run <schritt>")
+		return errors.New("Aufruf: sias setup [-json] | sias setup run <schritt> | sias setup name <name> [beschreibung]")
 	}
 	for _, s := range setupSteps() {
 		if s.ID != rest[1] {
@@ -304,4 +300,53 @@ func cmdSetup(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("unbekannter Schritt %q (sias setup zeigt alle)", rest[1])
+}
+
+// setupName lets the person choose the extension's name (and description) instead of the one
+// drawn from the pool, which stands in the public code. Only before Brave has the extension:
+// afterwards a new name would mean reloading the extension and changing the i3 rule.
+func setupName(args []string, asJSON bool) error {
+	if len(args) < 1 || len(args) > 2 {
+		return errors.New("Aufruf: sias setup name <name> [beschreibung], z. B. sias setup name \"Lesezeichen Plus\"")
+	}
+	desc := ""
+	if len(args) == 2 {
+		desc = args[1]
+	}
+	if err := identity.CheckName(args[0]); err != nil {
+		return err
+	}
+	if p := extensionInUse(); p != "" {
+		return fmt.Errorf("die Erweiterung ist in Brave schon geladen (Profil %s); einen neuen Namen übernimmt sias erst, "+
+			"wenn das Umstellen einer bestehenden Installation unterstützt wird (OPEN-SOURCE.md 9.2, Schritt 2)", p)
+	}
+	id, err := identity.Rename(args[0], desc)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return printJSON(id)
+	}
+	fmt.Printf("Erweiterung heißt jetzt „%s“ (%s).\n", id.Name, id.Description)
+	fmt.Println("Weiter mit sias setup: Erweiterung bereitlegen und die i3-Regel mit dem neuen Titel eintragen.")
+	return nil
+}
+
+// extensionInUse: folder of a Brave profile that already has this installation's extension, or "".
+func extensionInUse() string {
+	dd, err := brave.UserDataDir()
+	if err != nil {
+		return ""
+	}
+	profs, _, err := brave.Profiles(dd)
+	if err != nil {
+		return ""
+	}
+	cur, _, _ := identity.Load()
+	for _, p := range profs {
+		if brave.ExtensionInstalled(dd, p.Dir, cur.ExtensionID) {
+			return p.Dir
+		}
+	}
+	return ""
 }

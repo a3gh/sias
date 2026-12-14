@@ -57,7 +57,9 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   verweigern vorher, damit die öffentliche Standardidentität nicht hängen bleibt (bestehend = Umzugsmarke).
   Host-Name mit Zufallsanteil (`com.pagesaver<4 Zeichen>.connector`). **Vorbehalte:**
   - Der Erweiterungsname kommt aus einem Pool von 20 Namen im öffentlichen Repo. Das ist selbst eine
-    (längere) Signatur, bis der Nutzer den Namen selbst wählt oder er anders entsteht. Übergangslösung.
+    (längere) Signatur. **Seit 14.12.2026 selbst wählbar:** `sias setup name <name> [beschreibung]`
+    (geprüft, vor dem Laden in Brave; die Standard-Beschreibung bleibt sonst englisch aus dem Pool).
+    `sias setup` sollte die Wahl künftig von sich aus anbieten, der Pool ist nur noch Rückfall.
   - Die i3-Regel prüft nur den Titelanfang (`title="^…"`). Bei allgemeinen Namen („Read Later“, „Tab
     Notes“) würde auch eine eigene Seite mit so beginnendem Titel ins Scratchpad wandern. Vor dem
     ersten echten Einsatz einer neuen Identität: Regel am Ende verankern oder den Fenstertitel vom
@@ -361,7 +363,7 @@ Nötig:
 |---------|--------|--------------|
 | 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei (**Datei, echtes Profil, Budgets, Wächter, Brave-Pfade erledigt 14.12.2026**; Namen → 2, Anzeige/Layout → 3) | – |
-| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; offen: Installationsname frei, bestehende Installation umstellen, Erweiterungsname selbst wählen) | 1 |
+| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; Erweiterungsname selbst wählbar; offen: Installationsname frei, bestehende Installation umstellen) | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in | 1 |
 | 5 | Verhaltensparameter je Installation ziehen | 1 |

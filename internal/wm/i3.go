@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -62,8 +63,19 @@ func RuleInstalled(configPath, title string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(b), `title="^`+title+`"] move scratchpad`) &&
-		strings.Contains(string(b), `no_focus [class="Brave-browser" title="^`+title+`"]`)
+	t := TitleRegex(title)
+	return strings.Contains(string(b), `title="`+t+`"] move scratchpad`) &&
+		strings.Contains(string(b), `no_focus [class="Brave-browser" title="`+t+`"]`)
+}
+
+// TitleRegex: i3 criterion for windows whose title starts with title (regex characters such
+// as "." escaped; for the default "Reading Helper" simply "^Reading Helper").
+func TitleRegex(title string) string { return "^" + regexp.QuoteMeta(title) }
+
+// RuleSnippet: the two lines of the i3 rule for noise windows.
+func RuleSnippet(title string) string {
+	t := TitleRegex(title)
+	return fmt.Sprintf("for_window [class=\"Brave-browser\" title=\"%s\"] move scratchpad\nno_focus [class=\"Brave-browser\" title=\"%s\"]", t, t)
 }
 
 // NewIDs returns the windows from now that are missing in before and have the class.

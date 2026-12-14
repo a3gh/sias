@@ -54,9 +54,10 @@ Steuerung:
                               Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
   sias selftest [-json]       prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist);
                               auch als sias doctor
-  sias setup [-json] [run <schritt>]
+  sias setup [-json] [run <schritt> | name <name> [beschreibung]]
                               Einrichtung Schritt für Schritt: zeigt, was fehlt; run erledigt einen
-                              automatischen Schritt (Identität, Native Messaging, Kalibrierung …)
+                              automatischen Schritt (Identität, Native Messaging, Kalibrierung …);
+                              name: Namen der Erweiterung selbst wählen (vor dem Laden in Brave)
   sias version                Git-Stand dieses Programms
   sias config [-json] [check | set <schlüssel> <wert> | unset <schlüssel> | reset | template | path]
                               Einstellungen (echtes Profil, Datenvolumen, Wächter, Brave-Pfade)
