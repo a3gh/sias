@@ -134,6 +134,12 @@ Standard ausgeliefert, bringt er Probleme mit:
   geladen (eigenes Verzeichnis oder eigenes Repo), mit klarer Warnung, nie Standard.
 - **Persona-Generator** (F-P6) als Hauptweg: Stichworte, Sprachen und Land eingeben, Startseiten aus
   Suchergebnissen erzeugen, Prüfkette F-D7 durchlaufen, Ergebnis vom Nutzer bestätigen lassen.
+
+**Entschieden 14.12.2026** (Einzelheiten: PERSONA-GENERATOR.md, Abschnitt 7): Die eigenen Personas
+des Entwicklers bleiben lokal; im Repo stehen nur neutrale, erzeugte Beispiele. Der Katalog für den
+Generator liegt **vollständig** im Repo, auch sensible Kategorien. Das weicht vom Opt-in-Vorschlag
+oben ab, die Warnung bei sensiblen Stichworten bleibt, Erwachseneninhalte bleiben gesperrt. Die
+Suchernte ist Standard.
 - Tests nicht mehr am echten Katalog aufhängen (`internal/persona/persona_test.go:11`,
   `internal/daemon/mix_test.go:35` lesen `../../personas`), sondern an eigenen Testdaten
   (`testdata/`).

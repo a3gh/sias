@@ -1,7 +1,7 @@
-# Persona-Generator (F-P6) – Entwurf zur Abstimmung
+# Persona-Generator (F-P6) – Entwurf
 
-Stand 14.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. **Noch kein Code.** Dieses Dokument
-sammelt Vorschlag und offene Entscheidungen, bevor gebaut wird.
+Stand 14.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. **Noch kein Code.** Die Entscheidungen
+stehen in Abschnitt 7.
 
 ## 1. Warum
 
@@ -37,12 +37,12 @@ Drei Quellen, kombinierbar. Die Reihenfolge ist auch der Vorschlag für die Baup
    `detect_words` und Synonyme den Kategorien zugeordnet.
    - Vorteil: kein Netz, sofort, reproduzierbar, gut testbar.
    - Nachteil: Der Katalog ist öffentlich, also wieder eine Liste. Er taugt nur als Gerüst.
-2. **Suchernte (Phase G2).** Die Stichworte werden in der Test-Instanz gesucht, in den
+2. **Suchernte (Phase G3, Standard an).** Die Stichworte werden in der Test-Instanz gesucht, in den
    Suchmaschinen der Persona und in ihren Sprachen. Aus den Ergebnisseiten kommen Domains, Titel und
    verwandte Suchanfragen. Das ist dieselbe Technik wie die Entdeckung (F-D1, F-D2): Kandidaten
    sammeln, Relevanz über Themenwörter, dann Prüfkette.
    - Vorteil: Jede Installation bekommt eigene, aktuelle Seiten.
-   - Nachteil: Die Stichworte gehen an Suchmaschinen (Abschnitt 7, Frage 1).
+   - Nachteil: Die Stichworte gehen an Suchmaschinen (entschieden: erlaubt, Abschnitt 7).
 3. **Gedächtnis (läuft schon).** Die Entdeckung (F-D5) macht aus dem Startbestand über Wochen einen
    eigenen. Der Generator muss nicht perfekt sein, nur gut genug zum Anlaufen.
 
@@ -81,7 +81,7 @@ Eine normale Persona-Datei (Format: `personas/README.md`) als **Entwurf**:
 ## 6. Ablauf und Schnittstelle (CLI zuerst, UI-tauglich)
 
 ```
-sias persona new [-json] -keywords "…" -languages de=0.7,en=0.3 -region DE [-profile "…"] [-harvest]
+sias persona new [-json] -keywords "…" -languages de=0.7,en=0.3 -region DE [-profile "…"] [-offline]
       → Entwurf in <data>/personas/drafts/<id>.toml, Ausgabe: Bereiche, Seiten, Prüfergebnis
 sias persona draft [-json] [show <id> | drop <id> <seite> | accept <id> | discard <id>]
       → ansehen, einzelne Seiten streichen, übernehmen (ins Persona-Verzeichnis) oder verwerfen
@@ -92,33 +92,34 @@ sias profile create <id>  (wie heute) → Rausch-Profil, dann Erweiterung laden 
   wiederholt die Kette: Fragen, Entwurf, Liste mit Häkchen, Übernehmen.
 - Ein Entwurf wird nie automatisch aktiv. Erst `accept` und danach `persona use`/`mix` machen ihn
   zu Rauschen.
-- `-harvest` (Suchernte) ist ein eigener, sichtbarer Schalter, siehe Frage 1.
+- Die Suchernte ist Standard; `-offline` schaltet sie ab (Entscheidung 1).
 
-## 7. Offene Entscheidungen
+## 7. Entscheidungen (14.12.2026)
 
-1. **Dürfen die Stichworte an Suchmaschinen gehen (Suchernte)?** Sie gehen aus der Test-Instanz,
-   nicht aus deinem Profil, und gleichen den Suchen, die die Persona später ohnehin macht. Die
-   Stichworte sagen aber etwas über die gewünschte Tarnung aus. Vorschlag: erlaubt, aber als eigener
-   Schalter, Standard aus. G1 funktioniert ohne.
-2. **Wo liegen Katalog und Sprachdaten?** Im Hauptrepo (öffentlich, also Liste) oder als eigenes
-   Daten-Repo, das jede Installation einmal lädt? Vorschlag: neutraler Grundkatalog im Repo, sensible
-   Kategorien als Opt-in-Paket (Kapitel 2).
-3. **Was passiert mit den heutigen neun Personas?** Vorschlag: Sie bleiben deine lokalen Personas.
-   Im öffentlichen Repo stehen nur neutrale Beispiele, die der Generator selbst erzeugt hat, als Test.
-4. **Wie stark soll ein Entwurf streuen?** Zwei Läufe mit denselben Stichworten: gleiche Persona
-   (reproduzierbar, testbar) oder verschiedene (weniger Muster)? Vorschlag: Zufall mit Startwert aus
-   der Installation (`identity.json`). Gleiche Installation, gleiche Eingabe, gleiches Ergebnis.
-   Eine andere Installation ergibt ein anderes.
-5. **Basis-Persona (F-P5) einbeziehen?** Der Generator kennt deine Kategorie-Anteile aus der
-   Kalibrierung. Er könnte die `alltag`-Bereiche danach wählen, damit sich Rauschen und du thematisch
-   überlappen. Nur Kategorie-Anteile, keine Adressen, wie heute.
+1. **Suchernte: ja, Standard an.** Ein neuer Entwurf sucht die Stichworte aus der Test-Instanz in
+   den Suchmaschinen und Sprachen der Persona. Abschalten mit `-offline`, dann nur Katalog. Ohne
+   Netz oder Test-Instanz fällt der Generator auf den Katalog zurück und sagt das.
+2. **Katalog und Sprachdaten: alles im Repo.** Ein Katalog, auch sensible Kategorien (Religion,
+   Politik, Gesundheit …), öffentlich. Bewusst in Kauf genommen: Der Katalog ist eine bekannte Liste.
+   Die Suchernte und das Gedächtnis sorgen für den eigenen Bestand. Unverändert gilt: Erwachsenen-
+   inhalte bleiben gesperrt (F-X1a), und sensible Stichworte zeigen den Warnhinweis aus Abschnitt 5,
+   der ausdrücklich bestätigt werden muss.
+3. **Die heutigen Personas bleiben lokal.** Bei einer Veröffentlichung stehen im Repo nur neutrale,
+   vom Generator erzeugte Beispiele. Jonas, Frank, Rana usw. gehören zur Installation des Entwicklers
+   (Fahrplan Schritt 8: Historie prüfen bzw. frisches Repo).
+4. **Streuung je Installation fest.** Der Zufall startet mit einem Wert aus der Installation
+   (`identity.json`). Gleiche Installation und gleiche Eingabe ergeben denselben Entwurf, eine andere
+   Installation einen anderen. Die Suchernte bringt ohnehin Abweichungen über die Zeit.
+5. **Überlappung mit dir: ja, nur Anteile.** Die `alltag`-Bereiche richten sich nach deinen
+   Kategorie-Anteilen aus der Kalibrierung (wie die Basis-Persona, F-P5): keine Adressen, keine
+   Titel, nur die Anteile je Kategorie.
 
 ## 8. Bauphasen
 
 | Phase | Inhalt | Netz | Abhängig von |
 |-------|--------|------|--------------|
-| G1 | Katalog mehrsprachig, `persona new` offline, Entwurf, `draft show/drop/accept`, Tests mit `testdata/` | nein | Frage 2, 3 |
+| G1 | Katalog mehrsprachig (alle Kategorien im Repo), `persona new -offline`, Entwurf, `draft show/drop/accept`, Überlappung aus der Kalibrierung, Tests mit `testdata/` | nein | – |
 | G2 | Startseiten-Test der Entwürfe in der Test-Instanz (vorhandene Technik) | ja, Test-Instanz | G1 |
-| G3 | Suchernte `-harvest` über die Entdeckungs-Technik | ja, Test-Instanz | Frage 1, G2 |
-| G4 | Hinweise bei sensiblen Stichworten aus Sprachdaten, Streuung je Installation | nein | Frage 4, Schritt 5 |
+| G3 | Suchernte (Standard) über die Entdeckungs-Technik | ja, Test-Instanz | G2 |
+| G4 | Hinweise bei sensiblen Stichworten aus Sprachdaten, Streuung mit Startwert aus `identity.json` | nein | Schritt 5 |
 | G5 | Assistent in der Oberfläche (Rust-UI) über die `-json`-Schritte | – | 7b |
