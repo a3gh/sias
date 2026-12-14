@@ -119,7 +119,8 @@ Phase P0 (Testaufbau S1):
   sias probe compare <echt.json> <test.json>
 
 -json (status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest,
-setup, config, sessions, pagetime, captchas, metrics, traces) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
+setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis,
+calibrate) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
 an beliebiger Stelle stehen (sias pause 2h -json).
 
 Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
@@ -257,6 +258,7 @@ func cmdBlocklists(args []string) error {
 		return err
 	}
 	dir := filepath.Join(sd, "blocklists")
+	asJSON, args := jsonFlag(args)
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
@@ -264,12 +266,16 @@ func cmdBlocklists(args []string) error {
 	switch sub {
 	case "update":
 		for _, s := range safety.Sources {
-			fmt.Printf("Lade %s (%s) …\n", s.Name, s.Info)
+			if !asJSON {
+				fmt.Printf("Lade %s (%s) …\n", s.Name, s.Info)
+			}
 		}
 		if err := safety.Update(context.Background(), dir); err != nil {
 			return err
 		}
-		fmt.Printf("Lade %s (%s) …\n", safety.UT1.Name, safety.UT1.Info)
+		if !asJSON {
+			fmt.Printf("Lade %s (%s) …\n", safety.UT1.Name, safety.UT1.Info)
+		}
 		if err := safety.UpdateUT1(context.Background(), dir); err != nil {
 			return err
 		}
@@ -290,6 +296,38 @@ func cmdBlocklists(args []string) error {
 			return err
 		}
 		age, _ := safety.Age(dir)
+		if asJSON {
+			type hit struct {
+				Persona string `json:"persona"`
+				Area    string `json:"area"`
+				Page    string `json:"page"`
+				Record  string `json:"record"`
+			}
+			out := struct {
+				Updated  bool           `json:"updated"`
+				Hosts    int            `json:"hosts"`
+				Personas int            `json:"personas"`
+				Entries  int            `json:"entries"`
+				AgeSec   float64        `json:"list_age_sec"`
+				Hits     []hit          `json:"hits"`
+				UT1      *ut1Categories `json:"ut1,omitempty"`
+			}{Updated: sub == "update", Hosts: hosts, Personas: len(ps), Entries: entries, AgeSec: age.Seconds(), Hits: []hit{}}
+			for _, h := range hits {
+				out.Hits = append(out.Hits, hit{h.Persona, h.Area, h.Page, h.Record})
+			}
+			if _, ok := safety.UT1Age(dir); ok {
+				if u, err := ut1Info(ps, dir); err == nil {
+					out.UT1 = &u
+				}
+			}
+			if err := printJSON(out); err != nil {
+				return err
+			}
+			if len(hits) > 0 {
+				return fmt.Errorf("%d Startseite(n) auf Sperrlisten – werden nie aufgerufen; bitte ersetzen", len(hits))
+			}
+			return nil
+		}
 		fmt.Printf("%d Hosts aus %d Personas gegen %d Sperreinträge geprüft (Listen %s alt, nur lokal).\n",
 			hosts, len(ps), entries, age.Round(time.Minute))
 		for _, h := range hits {
@@ -309,7 +347,19 @@ func cmdBlocklists(args []string) error {
 
 // printUT1Info shows which start pages are in a UT1 block category. Only a hint: the
 // categories apply to newly discovered domains only.
-func printUT1Info(ps []*persona.Persona, dir string) {
+// ut1Categories: start-page hosts that UT1's categories would block (only applied to new domains).
+type ut1Categories struct {
+	Checked int       `json:"checked"`
+	Hits    []ut1Host `json:"hits"`
+}
+
+type ut1Host struct {
+	Host     string `json:"host"`
+	Category string `json:"category"`
+	Where    string `json:"where"` // persona/area
+}
+
+func ut1Info(ps []*persona.Persona, dir string) (ut1Categories, error) {
 	var hosts []string
 	where := map[string]string{}
 	for _, p := range ps {
@@ -325,15 +375,27 @@ func printUT1Info(ps []*persona.Persona, dir string) {
 	}
 	hits, err := safety.CategoryHits(dir, hosts)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "UT1:", err)
-		return
+		return ut1Categories{}, err
 	}
-	fmt.Printf("UT1-Kategorien (nur für neue Domains): %d von %d Startseiten-Hosts wären dort gesperrt.\n", len(hits), len(hosts))
+	u := ut1Categories{Checked: len(hosts), Hits: []ut1Host{}}
 	sort.Strings(hosts)
 	for _, h := range hosts {
 		if c, ok := hits[h]; ok {
-			fmt.Printf("  · %-28s %-18s %s\n", h, c, where[h])
+			u.Hits = append(u.Hits, ut1Host{h, c, where[h]})
 		}
+	}
+	return u, nil
+}
+
+func printUT1Info(ps []*persona.Persona, dir string) {
+	u, err := ut1Info(ps, dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "UT1:", err)
+		return
+	}
+	fmt.Printf("UT1-Kategorien (nur für neue Domains): %d von %d Startseiten-Hosts wären dort gesperrt.\n", len(u.Hits), u.Checked)
+	for _, h := range u.Hits {
+		fmt.Printf("  · %-28s %-18s %s\n", h.Host, h.Category, h.Where)
 	}
 }
 
@@ -645,6 +707,7 @@ func cmdBasis(args []string) error {
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
 	unknown := fs.Int("unknown", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
 	alias(fs, "unbekannte", "unknown")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 
 	if *unknown > 0 {
@@ -660,6 +723,19 @@ func cmdBasis(args []string) error {
 		if err != nil {
 			return err
 		}
+		if asJSON {
+			type unk struct {
+				Host string `json:"host"`
+				Days int    `json:"days"`
+			}
+			out := struct {
+				Unknown []unk `json:"unknown"` // shown only, nothing stored
+			}{[]unk{}}
+			for i, h := range hosts {
+				out.Unknown = append(out.Unknown, unk{h, days[i]})
+			}
+			return printJSON(out)
+		}
 		fmt.Println("Häufigste Seiten ohne Kategorie (Tage mit Besuch) – nur hier angezeigt, nicht gespeichert:")
 		for i, h := range hosts {
 			fmt.Printf("  %4d  %s\n", days[i], h)
@@ -668,6 +744,36 @@ func cmdBasis(args []string) error {
 	}
 
 	p, in, path, err := daemon.RegenerateBase(*days)
+	if asJSON {
+		if err != nil {
+			return err
+		}
+		type area struct {
+			Name   string  `json:"name"`
+			Kind   string  `json:"kind"`
+			Weight float64 `json:"weight"`
+		}
+		out := struct {
+			Days           int                `json:"days"`
+			Units          int                `json:"units"`
+			Coverage       float64            `json:"coverage"`
+			Shares         map[string]float64 `json:"shares"`
+			ID             string             `json:"id"`
+			Profile        string             `json:"profile"`
+			Areas          []area             `json:"areas"`
+			AcceptLanguage string             `json:"accept_language"`
+			SearchEngines  map[string]float64 `json:"search_engines"`
+			Saved          string             `json:"saved"` // categories only, no addresses from your history
+		}{Days: *days, Units: in.Units, Shares: in.Shares, ID: p.Persona.ID, Profile: p.Persona.Profile,
+			Areas: []area{}, AcceptLanguage: p.Persona.AcceptLanguage, SearchEngines: p.Persona.SearchEngines, Saved: path}
+		if in.Units > 0 {
+			out.Coverage = in.Coverage()
+		}
+		for _, b := range p.Areas {
+			out.Areas = append(out.Areas, area{b.Name, b.Kind, b.Weight})
+		}
+		return printJSON(out)
+	}
 	if in.Units > 0 {
 		fmt.Printf("Verlauf der letzten %d Tage: %d Einheiten (Seite × Tag), %.0f %% einer Kategorie zugeordnet.\n",
 			*days, in.Units, 100*in.Coverage())
@@ -702,6 +808,7 @@ func cmdCalibrate(args []string) error {
 	fs := flag.NewFlagSet("calibrate", flag.ExitOnError)
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
 	prof := fs.String("profile", daemon.RealProfileDir(), "Brave-Profilordner (dein echtes Profil)")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 
 	dd, err := brave.UserDataDir()
@@ -723,6 +830,12 @@ func cmdCalibrate(args []string) error {
 	b, _ := json.MarshalIndent(st, "", "  ")
 	if err := os.WriteFile(out, b, 0o600); err != nil {
 		return err
+	}
+	if asJSON {
+		return printJSON(struct {
+			Saved       string          `json:"saved"` // distributions only
+			Calibration calibrate.Stats `json:"calibration"`
+		}{out, st})
 	}
 	printCalibration(st)
 	fmt.Println("\nGespeichert (nur Verteilungen):", out)
@@ -1264,6 +1377,7 @@ func cmdRun(args []string) error {
 }
 
 func cmdService(args []string) error {
+	asJSON, args := jsonFlag(args)
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias service install [-persona jonas] | sias service uninstall")
 	}
@@ -1297,6 +1411,13 @@ func cmdService(args []string) error {
 		if err != nil {
 			return err
 		}
+		if asJSON {
+			return printJSON(struct {
+				Unit     string `json:"unit"`
+				StartCmd string `json:"start_cmd"` // for the i3 config: exec --no-startup-id <start_cmd>
+				I3Config string `json:"i3_config"`
+			}{p, service.StartCmd(), i3Config()})
+		}
 		fmt.Println("Dienst eingerichtet:", p)
 		fmt.Printf("\nFür den Start beim Anmelden diese Zeile in %s eintragen:\n\n", i3Config())
 		fmt.Printf("  exec --no-startup-id %s\n\n", service.StartCmd())
@@ -1306,6 +1427,11 @@ func cmdService(args []string) error {
 	case "uninstall":
 		if err := service.Uninstall(); err != nil {
 			return err
+		}
+		if asJSON {
+			return printJSON(struct {
+				Removed bool `json:"removed"`
+			}{true})
 		}
 		fmt.Println("Dienst entfernt.")
 		return nil
@@ -1342,6 +1468,7 @@ func cmdPlan(args []string) error {
 	fs := flag.NewFlagSet("plan", flag.ExitOnError)
 	days := fs.Int("days", 7, "Tage")
 	mode := fs.String("mode", "", "Modus (Standard: aktueller)")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 	cal, err := daemon.LoadCalibration()
 	if err != nil {
@@ -1360,6 +1487,29 @@ func cmdPlan(args []string) error {
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	from := time.Now()
 	ss := m.Simulate(rng, from, from.AddDate(0, 0, *days), *mode, active)
+	if asJSON {
+		type ses struct {
+			Start       time.Time `json:"start"`
+			DurationMin float64   `json:"duration_min"`
+		}
+		out := struct {
+			Mode          string  `json:"mode"`
+			Days          int     `json:"days"`
+			MaxPerDay     int     `json:"max_per_day"`
+			Sessions      []ses   `json:"sessions"`
+			PerDay        float64 `json:"sessions_per_day"`
+			MinutesPerDay float64 `json:"minutes_per_day"`
+		}{Mode: *mode, Days: *days, MaxPerDay: m.MaxPerDay, Sessions: []ses{}}
+		var sum time.Duration
+		for _, s := range ss {
+			out.Sessions = append(out.Sessions, ses{s.Start, s.Duration.Minutes()})
+			sum += s.Duration
+		}
+		if *days > 0 {
+			out.PerDay, out.MinutesPerDay = float64(len(ss))/float64(*days), sum.Minutes()/float64(*days)
+		}
+		return printJSON(out)
+	}
 	fmt.Printf("Modus %s · Beispiel-Plan für %d Tage (jeder Aufruf zieht neu; höchstens %d Sitzungen/Tag)\n", *mode, *days, m.MaxPerDay)
 	day := ""
 	var sum time.Duration
