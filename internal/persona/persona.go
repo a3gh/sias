@@ -7,57 +7,57 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sias/internal/compat"
 	"sort"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 
 	"sias/internal/state"
 )
 
 type Meta struct {
 	ID             string             `toml:"id"`
-	Profile        string             `toml:"profil"`
+	Profile        string             `toml:"profile" alias:"profil"`
 	Avatar         string             `toml:"avatar"`
-	Description    string             `toml:"beschreibung"`
-	Languages      map[string]float64 `toml:"sprachen"`
+	Description    string             `toml:"description" alias:"beschreibung"`
+	Languages      map[string]float64 `toml:"languages" alias:"sprachen"`
 	AcceptLanguage string             `toml:"accept_language"`
-	SearchEngines  map[string]float64 `toml:"suchmaschinen"`
-	Adult          float64            `toml:"erwachsen"`
+	SearchEngines  map[string]float64 `toml:"search_engines" alias:"suchmaschinen"`
+	Adult          float64            `toml:"adult" alias:"erwachsen"`
 	// Places: place searches for Google Maps ("Döner in der Nähe"). Maps relates "nearby" to the
 	// location of the IP address – so the area fits without any place being in the file.
 	// Empty = no Maps trips.
-	Places []string `toml:"orte"`
-	// Cookies: answer to cookie banners (7.4): "ablehnen" (default) or "akzeptieren".
+	Places []string `toml:"places" alias:"orte"`
+	// Cookies: answer to cookie banners (7.4): "reject" (default) or "accept". Load maps them
+	// to the values the extension expects ("ablehnen", "akzeptieren"), which are also accepted.
 	Cookies string `toml:"cookies"`
 }
 
 type Discovery struct {
-	CoreSites   float64 `toml:"stammseiten"`
-	NewInTopic  float64 `toml:"neu_im_thema"`
-	DriftAway   float64 `toml:"abdriften"`
-	MaxDepth    int     `toml:"max_tiefe"`
+	CoreSites   float64 `toml:"core_sites" alias:"stammseiten"`
+	NewInTopic  float64 `toml:"new_in_topic" alias:"neu_im_thema"`
+	DriftAway   float64 `toml:"drift_away" alias:"abdriften"`
+	MaxDepth    int     `toml:"max_depth" alias:"max_tiefe"`
 	PDF         bool    `toml:"pdf"`
-	Paging      float64 `toml:"blaettern"`    // mean length of a paging run in pages (0 = default 4)
-	TopicFilter *bool   `toml:"themenfilter"` // nil = default (on)
+	Paging      float64 `toml:"paging" alias:"blaettern"`          // mean length of a paging run in pages (0 = default 4)
+	TopicFilter *bool   `toml:"topic_filter" alias:"themenfilter"` // nil = default (on)
 }
 
 type Area struct {
 	Name         string              `toml:"name"`
-	Kind         string              `toml:"art"`
-	Weight       float64             `toml:"gewicht"`
-	Pages        []string            `toml:"seiten"`
-	Searches     map[string][]string `toml:"suchen"`
-	SearchSource string              `toml:"suchen_quelle"`
-	LangVersions []string            `toml:"sprachversionen"`
-	Focus        []string            `toml:"schwerpunkte"`
-	Topics       []string            `toml:"themen"`
+	Kind         string              `toml:"kind" alias:"art"`
+	Weight       float64             `toml:"weight" alias:"gewicht"`
+	Pages        []string            `toml:"pages" alias:"seiten"`
+	Searches     map[string][]string `toml:"searches" alias:"suchen"`
+	SearchSource string              `toml:"search_source" alias:"suchen_quelle"`
+	LangVersions []string            `toml:"lang_versions" alias:"sprachversionen"`
+	Focus        []string            `toml:"focus" alias:"schwerpunkte"`
+	Topics       []string            `toml:"topics" alias:"themen"`
 }
 
 type Persona struct {
 	Persona   Meta      `toml:"persona"`
-	Discovery Discovery `toml:"entdeckung"`
-	Areas     []Area    `toml:"bereich"`
+	Discovery Discovery `toml:"discovery" alias:"entdeckung"`
+	Areas     []Area    `toml:"area" alias:"bereich"`
 
 	File string `toml:"-"`
 }
@@ -80,7 +80,11 @@ const tolerance = 0.011
 // Load loads a single persona file.
 func Load(path string) (*Persona, error) {
 	var p Persona
-	md, err := toml.DecodeFile(path, &p)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	md, err := compat.DecodeTOML(string(b), &p)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -90,6 +94,12 @@ func Load(path string) (*Persona, error) {
 			keys[i] = k.String()
 		}
 		return nil, fmt.Errorf("%s: unbekannte Felder: %s", filepath.Base(path), strings.Join(keys, ", "))
+	}
+	switch p.Persona.Cookies {
+	case "reject":
+		p.Persona.Cookies = "ablehnen"
+	case "accept":
+		p.Persona.Cookies = "akzeptieren"
 	}
 	p.File = path
 	return &p, nil
@@ -142,21 +152,21 @@ func (p *Persona) Validate() []error {
 		add("persona.id fehlt")
 	}
 	if m.Profile == "" {
-		add("persona.profil fehlt")
+		add("persona.profile fehlt")
 	}
 	if len(m.Languages) == 0 {
-		add("persona.sprachen fehlt")
+		add("persona.languages fehlt")
 	}
 	for l := range m.Languages {
 		if !validLangs[l] {
-			add("persona.sprachen: unbekannte Sprache %q", l)
+			add("persona.languages: unbekannte Sprache %q", l)
 		}
 	}
 	if s := sum(m.Languages); len(m.Languages) > 0 && math.Abs(s-1) > tolerance {
-		add("persona.sprachen summiert sich auf %.2f statt 1", s)
+		add("persona.languages summiert sich auf %.2f statt 1", s)
 	}
 	if s := sum(m.SearchEngines); len(m.SearchEngines) > 0 && math.Abs(s-1) > tolerance {
-		add("persona.suchmaschinen summiert sich auf %.2f statt 1", s)
+		add("persona.search_engines summiert sich auf %.2f statt 1", s)
 	}
 	if m.AcceptLanguage == "" {
 		add("persona.accept_language fehlt")
@@ -164,64 +174,64 @@ func (p *Persona) Validate() []error {
 		add("persona.accept_language ungültig: %q", m.AcceptLanguage)
 	}
 	if m.Cookies != "" && m.Cookies != "ablehnen" && m.Cookies != "akzeptieren" {
-		add("persona.cookies muss \"ablehnen\" oder \"akzeptieren\" sein")
+		add("persona.cookies muss \"reject\" oder \"accept\" sein")
 	}
 	if m.Adult < 0 || m.Adult > 1 {
-		add("persona.erwachsen muss zwischen 0 und 1 liegen")
+		add("persona.adult muss zwischen 0 und 1 liegen")
 	}
 	for _, o := range m.Places {
 		if strings.TrimSpace(o) == "" || len(o) > 80 {
-			add("persona.orte: leerer oder zu langer Eintrag %q", o)
+			add("persona.places: leerer oder zu langer Eintrag %q", o)
 		}
 	}
 
 	e := p.Discovery
 	if s := e.CoreSites + e.NewInTopic + e.DriftAway; math.Abs(s-1) > tolerance {
-		add("entdeckung: stammseiten+neu_im_thema+abdriften = %.2f statt 1", s)
+		add("discovery: core_sites+new_in_topic+drift_away = %.2f statt 1", s)
 	}
 	if e.Paging != 0 && (e.Paging < 1 || e.Paging > 40) {
-		add("entdeckung.blaettern muss zwischen 1 und 40 liegen")
+		add("discovery.paging muss zwischen 1 und 40 liegen")
 	}
 	if e.MaxDepth <= 0 {
-		add("entdeckung.max_tiefe muss > 0 sein")
+		add("discovery.max_depth muss > 0 sein")
 	}
 
 	if len(p.Areas) == 0 {
-		add("keine [[bereich]]-Einträge")
+		add("keine [[area]]-Einträge")
 	}
 	var g float64
 	nameList := map[string]bool{}
 	for _, b := range p.Areas {
 		g += b.Weight
 		if b.Name == "" {
-			add("bereich ohne name")
+			add("area ohne name")
 		}
 		if nameList[b.Name] {
-			add("bereich %q doppelt", b.Name)
+			add("area %q doppelt", b.Name)
 		}
 		nameList[b.Name] = true
 		if !validKinds[b.Kind] {
-			add("bereich %q: ungültige art %q", b.Name, b.Kind)
+			add("area %q: ungültiges kind %q", b.Name, b.Kind)
 		}
 		if len(b.Pages) == 0 {
-			add("bereich %q: keine seiten", b.Name)
+			add("area %q: keine pages", b.Name)
 		}
 		for _, s := range b.Pages {
 			if !pagesRe.MatchString(s) && !strings.Contains(s, "wikipedia.org/wiki/") {
-				add("bereich %q: ungültige seite %q (ohne https://, nur Host[/Pfad])", b.Name, s)
+				add("area %q: ungültige seite %q (ohne https://, nur Host[/Pfad])", b.Name, s)
 			}
 		}
 		for l := range b.Searches {
 			if !validLangs[l] {
-				add("bereich %q: suchen.%s ist keine unterstützte Sprache", b.Name, l)
+				add("area %q: searches.%s ist keine unterstützte Sprache", b.Name, l)
 			}
 		}
 		if b.SearchSource != "" && b.SearchSource != "plattform-kategorien" {
-			add("bereich %q: unbekannte suchen_quelle %q", b.Name, b.SearchSource)
+			add("area %q: unbekannte search_source %q", b.Name, b.SearchSource)
 		}
 	}
 	if len(p.Areas) > 0 && math.Abs(g-1) > tolerance {
-		add("bereich-Gewichte summieren sich auf %.2f statt 1", g)
+		add("area-Gewichte summieren sich auf %.2f statt 1", g)
 	}
 	return errs
 }
@@ -237,7 +247,7 @@ func ValidateSet(ps []*Persona) []error {
 		}
 		ids[p.Persona.ID] = f
 		if o, ok := profile[p.Persona.Profile]; ok {
-			errs = append(errs, fmt.Errorf("profil %q doppelt (%s, %s)", p.Persona.Profile, o, f))
+			errs = append(errs, fmt.Errorf("profile %q doppelt (%s, %s)", p.Persona.Profile, o, f))
 		}
 		profile[p.Persona.Profile] = f
 	}

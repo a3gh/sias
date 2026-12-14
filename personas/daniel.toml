@@ -1,62 +1,62 @@
 [persona]
 id = "daniel"
-profil = "Finanzen"
+profile = "Finanzen"
 avatar = "diagramm"
-beschreibung = "33, Vertrieb B2B, Finanz-Hobby: Aktien, ETFs, Krypto; viele kurze Kursabfragen über den Tag"
-sprachen = { de = 0.5, en = 0.5 }
+description = "33, Vertrieb B2B, Finanz-Hobby: Aktien, ETFs, Krypto; viele kurze Kursabfragen über den Tag"
+languages = { de = 0.5, en = 0.5 }
 accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
-suchmaschinen = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
-erwachsen = 0.03
-orte = ["Bank in der Nähe", "Geldautomat in der Nähe", "Café in der Nähe", "Restaurant in der Nähe", "Fitnessstudio in der Nähe", "Tankstelle in der Nähe", "Coworking Space"]
+search_engines = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
+adult = 0.03
+places = ["Bank in der Nähe", "Geldautomat in der Nähe", "Café in der Nähe", "Restaurant in der Nähe", "Fitnessstudio in der Nähe", "Tankstelle in der Nähe", "Coworking Space"]
 
-[entdeckung]
-stammseiten = 0.7       # sehr routiniert: immer wieder dieselben Kursseiten
-neu_im_thema = 0.2
-abdriften = 0.1
-max_tiefe = 10
+[discovery]
+core_sites = 0.7       # sehr routiniert: immer wieder dieselben Kursseiten
+new_in_topic = 0.2
+drift_away = 0.1
+max_depth = 10
 pdf = true              # Geschäftsberichte, Factsheets
 
-[[bereich]]
+[[area]]
 name = "boerse-krypto"
-art = "fokus"
-gewicht = 0.5
-seiten = [
+kind = "fokus"
+weight = 0.5
+pages = [
   "www.finanzen.net", "www.onvista.de", "www.ariva.de", "live.deutsche-boerse.com", "www.justetf.com",
   "www.tradingview.com", "coinmarketcap.com", "www.coingecko.com", "www.wallstreet-online.de",
   "www.finanzfluss.de", "www.reddit.com/r/Finanzen", "www.reddit.com/r/wallstreetbets",
   "www.handelsblatt.com", "www.reuters.com/markets", "www.cnbc.com", "www.bloomberg.com",
   "traderepublic.com", "www.comdirect.de", "www.youtube.com",
 ]
-suchen.de = ["msci world etf vergleich", "dividendenaktien 2026", "bitcoin kurs prognose", "vorabpauschale berechnen"]
-suchen.en = ["nvidia earnings", "fed rate decision", "ethereum staking yield", "s&p 500 futures"]
-themen = ["aktie", "etf", "dividende", "kurs", "bitcoin", "earnings", "stock", "krypto"]
+searches.de = ["msci world etf vergleich", "dividendenaktien 2026", "bitcoin kurs prognose", "vorabpauschale berechnen"]
+searches.en = ["nvidia earnings", "fed rate decision", "ethereum staking yield", "s&p 500 futures"]
+topics = ["aktie", "etf", "dividende", "kurs", "bitcoin", "earnings", "stock", "krypto"]
 
-[[bereich]]
+[[area]]
 name = "vertrieb"
-art = "arbeit"
-gewicht = 0.2
-seiten = [
+kind = "arbeit"
+weight = 0.2
+pages = [
   "www.linkedin.com", "www.salesforce.com/de", "www.hubspot.de", "www.businessinsider.de/gruenderszene",
   "www.wiwo.de", "www.xing.com",
 ]
-suchen.de = ["kaltakquise tipps b2b", "einwandbehandlung beispiele", "dienstwagen 1 prozent regel"]
-suchen.en = ["sales pipeline metrics", "b2b negotiation tactics"]
-themen = ["vertrieb", "sales", "kunde", "crm", "akquise"]
+searches.de = ["kaltakquise tipps b2b", "einwandbehandlung beispiele", "dienstwagen 1 prozent regel"]
+searches.en = ["sales pipeline metrics", "b2b negotiation tactics"]
+topics = ["vertrieb", "sales", "kunde", "crm", "akquise"]
 
-[[bereich]]
+[[area]]
 name = "alltag"
-art = "alltag"
-gewicht = 0.25
-seiten = [
+kind = "alltag"
+weight = 0.25
+pages = [
   "www.mobile.de", "www.autoscout24.de", "www.check24.de", "www.booking.com", "www.menshealth.de",
   "www.tagesschau.de", "www.spiegel.de", "www.amazon.de", "www.wetter.com",
 ]
-suchen.de = ["leasing angebote bmw", "hotel mallorca all inclusive", "trainingsplan muskelaufbau"]
-themen = []
+searches.de = ["leasing angebote bmw", "hotel mallorca all inclusive", "trainingsplan muskelaufbau"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "abschweifung"
-art = "abschweifung"
-gewicht = 0.05
-seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
-themen = []
+kind = "abschweifung"
+weight = 0.05
+pages = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
+topics = []

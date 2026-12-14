@@ -18,6 +18,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sias/internal/compat"
 	"sort"
 	"strings"
 	"time"
@@ -42,35 +43,35 @@ const (
 )
 
 type Candidate struct {
-	Entry     string    `json:"einstieg,omitempty"` // host as in the link, e.g. with "www."
-	Area      string    `json:"bereich"`
-	Hits      int       `json:"treffer"`
-	Relevance float64   `json:"relevanz"` // highest observed relevance (F-D3)
-	FirstSeen time.Time `json:"erstmals"`
-	LastSeen  time.Time `json:"zuletzt"`
+	Entry     string    `json:"entry,omitempty" alias:"einstieg"` // host as in the link, e.g. with "www."
+	Area      string    `json:"area" alias:"bereich"`
+	Hits      int       `json:"hits" alias:"treffer"`
+	Relevance float64   `json:"relevance" alias:"relevanz"` // highest observed relevance (F-D3)
+	FirstSeen time.Time `json:"first_seen" alias:"erstmals"`
+	LastSeen  time.Time `json:"last_seen" alias:"zuletzt"`
 }
 
 type Domain struct {
-	Entry    string    `json:"einstieg,omitempty"` // host for entries (as seen in the link)
-	Area     string    `json:"bereich"`
-	Since    time.Time `json:"seit"`
-	Visits   int       `json:"besuche"`
-	LastSeen time.Time `json:"zuletzt,omitempty"`
+	Entry    string    `json:"entry,omitempty" alias:"einstieg"` // host for entries (as seen in the link)
+	Area     string    `json:"area" alias:"bereich"`
+	Since    time.Time `json:"since" alias:"seit"`
+	Visits   int       `json:"visits" alias:"besuche"`
+	LastSeen time.Time `json:"last_seen,omitempty" alias:"zuletzt"`
 }
 
 type BlockEntry struct {
-	Reason string    `json:"grund"`
-	Since  time.Time `json:"seit"`
+	Reason string    `json:"reason" alias:"grund"`
+	Since  time.Time `json:"since" alias:"seit"`
 }
 
 // Store is a persona's discovery memory.
 type Store struct {
 	Persona    string                `json:"persona"`
-	Candidates map[string]*Candidate `json:"kandidaten"`
-	Admitted   map[string]*Domain    `json:"zugelassen"`
-	Blocked    map[string]BlockEntry `json:"gesperrt"`
+	Candidates map[string]*Candidate `json:"candidates" alias:"kandidaten"`
+	Admitted   map[string]*Domain    `json:"admitted" alias:"zugelassen"`
+	Blocked    map[string]BlockEntry `json:"blocked" alias:"gesperrt"`
 	// Terms: learned search terms per area (F-D2), see queries.go.
-	Terms map[string]map[string]*Term `json:"begriffe,omitempty"`
+	Terms map[string]map[string]*Term `json:"terms,omitempty" alias:"begriffe"`
 
 	path    string
 	changed bool
@@ -117,7 +118,7 @@ func LoadFile(path, id string) (*Store, error) {
 		return nil, err
 	}
 	if err == nil {
-		if err := json.Unmarshal(b, s); err != nil {
+		if err := compat.UnmarshalJSON(b, s); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		s.path = path
@@ -150,7 +151,7 @@ func LoadFile(path, id string) (*Store, error) {
 }
 
 // Save writes the memory atomically if something changed. Blocks that are on disk by now
-// (e.g. from a parallel 'sias entdeckung pruefen') are never lost: blocked stays blocked.
+// (e.g. from a parallel 'sias discovery check') are never lost: blocked stays blocked.
 func (s *Store) Save() error {
 	if !s.changed {
 		return nil

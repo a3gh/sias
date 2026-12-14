@@ -85,6 +85,8 @@ Bevor umgebaut wird, zu entscheiden:
 3. **Nicht veröffentlichen**, nur einzelne Bausteine (z. B. Safety-Filter, Kalibrierung) als
    eigenständige Bibliotheken.
 
+**Entschieden 14.12.2026: 2 (offener Kern, private Ausprägung).** Offen bleibt die Lizenz (Kapitel 6).
+
 ---
 
 ## 2. Persona-Katalog und Inhalte: Was ins öffentliche Repo gehört
@@ -127,7 +129,7 @@ Was heute fest auf diesen Rechner passt, muss hinter Schnittstellen. Schnitt nac
 | **Anzeige** | X11: virtueller Monitor per `xrandr --setmonitor`, Leerlauf per `xgb` | `internal/wm/i3.go:165–219`, `internal/activity/activity.go:13` | Wayland: Sway kann headless outputs anlegen (`swaymsg create_output`), Leerlauf über `ext-idle-notify`. Ob Chromium dort `visibilityState: visible` meldet, **ist zu prüfen** (P0-Test aus 3.3 wiederholen). |
 | **Xvfb** | 1920×1080 fest | `internal/xvfb/xvfb.go:32` | Auflösung aus dem echten Bildschirm übernehmen (sonst Fingerprint-Abweichung). |
 | **Browser** | nur Brave; Programmnamen (Datenverzeichnis seit 13.12.2026 nur noch in `standardDataDir`, `internal/brave/brave.go`) | `internal/brave/brave.go:17`, Profilordner `internal/brave/brave.go:50,114` | Andere Chromium-Browser (Chrome, Chromium, Edge, Vivaldi) wären mit demselben Ansatz möglich: Profilpfade, `Local State`-Schlüssel und Shields-Abgleich (`brave.SyncKeys`) sind Brave-spezifisch. Firefox bräuchte eine eigene Erweiterung (WebExtensions, `nativeMessaging` geht). Flatpak/Snap-Installationen haben andere Pfade und Sandbox-Grenzen für Native Messaging. |
-| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles echt` (`state.RealProfileDir`, `brave.RealProfile`, `daemon.RealProfileDir`) | – | Später in die Konfigurationsdatei (Kapitel 5) |
+| **Echtes Profil** | ~~immer `Default`~~ **erledigt 13.12.2026:** einstellbar mit `sias profiles real` (`state.RealProfileDir`, `brave.RealProfile`, `daemon.RealProfileDir`) | – | Später in die Konfigurationsdatei (Kapitel 5) |
 | **Tastatur** | QWERTZ-Nachbartasten für Tippfehler | `internal/typing/typing.go:92` | Layout aus dem System lesen (`setxkbmap -query`/XKB) oder konfigurieren; QWERTY, AZERTY, arabisches Layout. |
 | **Wächter** | `/proc/asound`, `/sys/class/power_supply` | `internal/guard/guard.go:74,99` | Für Linux allgemein brauchbar. PipeWire-Erkennung von Mikrofonnutzung wäre robuster. |
 | **Netz** | Ping zum Standard-Gateway | `internal/netwatch/netwatch.go:22,105` | Manche Router antworten nicht auf Ping → Rückfall auf ein anderes Ziel oder Wächter abschaltbar. |
@@ -175,14 +177,27 @@ Nötig:
 - **Eine dokumentierte Konfigurationsdatei** (TOML, `$XDG_CONFIG_HOME/<name>/config.toml`) statt
   verteilter Einstellungen: Modus, Budgets (heute `budget_day_mb` in `state.json`), Wächter-Schwellen,
   echtes Profil, Fenstermanager, Namen. `state.json` bleibt reiner Laufzeitzustand.
-- **Sprache der Bedienung:** CLI-Ausgaben, Fehlermeldungen, Persona-Schlüssel (`sprachen`, `bereich`,
-  `seiten`, `suchen`, `themen`, `art = "fokus"|"alltag"`), Befehlsparameter und Doku sind deutsch.
+- **Sprache der Bedienung:** CLI-Ausgaben, Fehlermeldungen und Doku sind deutsch.
   Für ein internationales Publikum:
-  - Persona-Format mit englischen Schlüsseln, deutsche als Alias weiter lesbar (Abwärtskompatibilität,
-    `sias personas migrate`).
+  - Persona-Format mit englischen Schlüsseln, deutsche als Alias weiter lesbar. **Erledigt
+    14.12.2026:** `profile`, `languages`, `[[area]]`, `pages`, `searches`, `topics`, `kind` … in allen
+    Personas, Test-Personas und im Katalog; die alten Namen liest `internal/compat` (Tag `alias`) weiter,
+    beide zugleich in einer Datei sind ein Fehler. Ein eigenes `sias personas migrate` braucht es
+    nicht.
+  - Zustandsdateien (`calibration.json`, `state.json`, `messung/*.jsonl`, `seitenzeit/*.jsonl`,
+    Entdeckung, Umzugsmarke) mit englischen Schlüsseln. **Erledigt 14.12.2026:** geschrieben wird nur
+    noch Englisch, alte Dateien und Zeilen bleiben lesbar.
+  - Befehle und Flags englisch (`selftest`, `move -apply`, `sessions -since`, `discovery show`, `-days`
+    …). **Erledigt 14.12.2026:** die deutschen Namen funktionieren als Aliasse weiter.
+  - Code: Kommentare und alle Bezeichner, Paket- und Dateinamen englisch. **Erledigt 14.12.2026.**
   - Ausgaben über einen kleinen Übersetzungskatalog (Englisch als Standard, Deutsch weiter verfügbar).
-  - Code-Kommentare: Neue Beiträge kommen meist auf Englisch. Für die Zusammenarbeit muss entschieden
-    werden, ob Kommentare umgestellt werden.
+    Offen.
+  - Bewusst noch deutsch, weil gespeichert oder in die Erweiterung gereicht: die Ordnernamen im
+    Zustand (`messung/`, `seitenzeit/`, `entdeckung/`, `gemieden.json`, Marke `.installiert`; ein
+    Umbenennen braucht eine Migration bei der Installation), die Werte `cookies = "ablehnen" |
+    "akzeptieren"` und `mode = "autonom" | "gemischt"` intern (Eingabe geht englisch: `reject`/`accept`,
+    `autonomous`/`mixed`), Bereichsarten (`kind = "fokus" | "arbeit" | "alltag" | "abschweifung"`),
+    Übergangsnamen der Kalibrierung und alle Inhalte (Themen, Suchbegriffe, Bereichsnamen).
 - **Sprachen der Personas:** Heute de/en/ar mit festen Sperrwortlisten in diesen drei Sprachen
   (`internal/safety`). Für weitere Sprachen müssen Sperrwörter, Cookie-Banner-Beschriftungen
   („Alle ablehnen“ …), Blätter-Linktexte („Weiter“, „Next“, „التالي“) und Tastaturlayouts erweiterbar
@@ -291,13 +306,13 @@ Nötig:
 
 | Schritt | Inhalt | Abhängig von |
 |---------|--------|--------------|
-| 0 | Entscheidung aus 1.4 und Lizenz | Testphase abgeschlossen |
+| 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (offen) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei | – |
 | 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in | 1 |
 | 5 | Verhaltensparameter je Installation ziehen | 1 |
-| 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien | 4 |
+| 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
 | 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
 | 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
 | später | Wayland-Prüfung, weitere Chromium-Browser, KDE, Firefox | Rückmeldungen |

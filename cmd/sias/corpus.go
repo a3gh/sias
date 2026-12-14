@@ -18,7 +18,8 @@ import (
 // is visited, only the daemon's filter is consulted.
 func cmdCorpus(args []string) error {
 	fs := flag.NewFlagSet("korpus", flag.ExitOnError)
-	n := fs.Int("proben", 40, "Domains je UT1-Kategorie und ×10 aus den Malware-/Phishing-Listen")
+	n := fs.Int("samples", 40, "Domains je UT1-Kategorie und ×10 aus den Malware-/Phishing-Listen")
+	alias(fs, "proben", "samples")
 	_ = fs.Parse(args)
 
 	ps, err := persona.LoadDir(persona.DirFromEnv())

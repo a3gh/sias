@@ -14,7 +14,8 @@ import (
 
 func cmdMetrics(args []string) error {
 	fs := flag.NewFlagSet("messung", flag.ExitOnError)
-	days := fs.Int("tage", 30, "Zeitraum der Stichproben in Tagen")
+	days := fs.Int("days", 30, "Zeitraum der Stichproben in Tagen")
+	alias(fs, "tage", "days")
 	_ = fs.Parse(args)
 	sd, err := state.Dir()
 	if err != nil {

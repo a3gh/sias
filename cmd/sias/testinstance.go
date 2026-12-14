@@ -17,7 +17,7 @@ import (
 )
 
 // Test instance: a separate Brave with its own data folder for test sessions (sias drive
-// -testinstanz). A crash or bug then never hits your own Brave, your tabs or logins. It loads
+// -testinstance). A crash or bug then never hits your own Brave, your tabs or logins. It loads
 // the extension from its own copy at every start (--load-extension); that way other
 // revisions can be tested without your Brave seeing other files.
 
@@ -128,13 +128,13 @@ func cmdTestInstance(args []string) error {
 	switch sub {
 	case "", "status":
 		if !testReady(dd) {
-			fmt.Println("Test-Instanz: nicht eingerichtet – sias testinstanz einrichten")
+			fmt.Println("Test-Instanz: nicht eingerichtet – sias testinstance setup")
 			return nil
 		}
 		fmt.Println("Test-Instanz:", dd)
 		fmt.Println("  läuft:", brave.RunningFor(dd))
 		return nil
-	case "einrichten", "setup":
+	case "setup":
 		if err := os.MkdirAll(dd, 0o700); err != nil {
 			return err
 		}
@@ -150,8 +150,8 @@ func cmdTestInstance(args []string) error {
 			return err
 		}
 		fmt.Println("Test-Instanz eingerichtet:", dd)
-		fmt.Println("Testsitzung: sias drive <persona> -testinstanz -steps 10 -fast")
+		fmt.Println("Testsitzung: sias drive <persona> -testinstance -steps 10 -fast")
 		return nil
 	}
-	return fmt.Errorf("Aufruf: sias testinstanz [status|einrichten]")
+	return fmt.Errorf("Aufruf: sias testinstance [status|einrichten]")
 }

@@ -1,63 +1,63 @@
 [persona]
 id = "elias"
-profil = "Arbeit"
+profile = "Arbeit"
 avatar = "laptop"
-beschreibung = "31, Backend-Entwickler, Single; Programmierung tagsüber, Erwachseneninhalte intensiv abends"
-sprachen = { en = 0.45, de = 0.3, ar = 0.25 }
+description = "31, Backend-Entwickler, Single; Programmierung tagsüber, Erwachseneninhalte intensiv abends"
+languages = { en = 0.45, de = 0.3, ar = 0.25 }
 accept_language = "en-US,en;q=0.9,de;q=0.8,ar;q=0.7"
-suchmaschinen = { "duckduckgo.com" = 0.4, "search.brave.com" = 0.35, "www.google.com" = 0.25 }
-erwachsen = 0.4
+search_engines = { "duckduckgo.com" = 0.4, "search.brave.com" = 0.35, "www.google.com" = 0.25 }
+adult = 0.4
 
-[entdeckung]
-stammseiten = 0.6
-neu_im_thema = 0.3
-abdriften = 0.1
-max_tiefe = 15
+[discovery]
+core_sites = 0.6
+new_in_topic = 0.3
+drift_away = 0.1
+max_depth = 15
 pdf = true              # Papers, Spezifikationen
 
 # As with Karim: allow list only, the platform's categories, filter F-X1b.
-[[bereich]]
+[[area]]
 name = "erwachsen"
-art = "fokus"
-gewicht = 0.4
-seiten = [
+kind = "fokus"
+weight = 0.4
+pages = [
   "xhamster.com", "de.pornhub.com", "www.xvideos.com", "www.eporner.com", "spankbang.com", "www.youporn.com",
 ]
-suchen_quelle = "plattform-kategorien"
-sprachversionen = ["en", "de", "ar"]
-themen = []
+search_source = "plattform-kategorien"
+lang_versions = ["en", "de", "ar"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "programmierung"
-art = "arbeit"
-gewicht = 0.35
-seiten = [
+kind = "arbeit"
+weight = 0.35
+pages = [
   "go.dev", "pkg.go.dev", "doc.rust-lang.org", "docs.python.org", "www.postgresql.org/docs",
   "kubernetes.io/docs", "news.ycombinator.com", "lobste.rs", "github.com", "stackoverflow.com",
   "dev.to", "martinfowler.com", "www.infoq.com", "jvns.ca", "blog.cloudflare.com",
   "www.reddit.com/r/golang", "www.reddit.com/r/rust", "www.youtube.com",
 ]
-suchen.en = ["golang context cancellation", "postgres index not used", "kafka exactly once", "grpc vs rest", "rust lifetimes explained"]
-suchen.de = ["backend entwickler gehalt", "microservices nachteile"]
-suchen.ar = ["تعلم البرمجة بلغة جو", "شرح قواعد البيانات"]
-themen = ["golang", "rust", "postgres", "kubernetes", "api", "backend", "database", "concurrency", "برمجة"]
+searches.en = ["golang context cancellation", "postgres index not used", "kafka exactly once", "grpc vs rest", "rust lifetimes explained"]
+searches.de = ["backend entwickler gehalt", "microservices nachteile"]
+searches.ar = ["تعلم البرمجة بلغة جو", "شرح قواعد البيانات"]
+topics = ["golang", "rust", "postgres", "kubernetes", "api", "backend", "database", "concurrency", "برمجة"]
 
-[[bereich]]
+[[area]]
 name = "hobbys"
-art = "alltag"
-gewicht = 0.15
-seiten = [
+kind = "alltag"
+weight = 0.15
+pages = [
   "geekhack.org", "www.reddit.com/r/MechanicalKeyboards", "www.kaffee-netz.de", "www.imdb.com",
   "www.serienjunkies.de", "www.dw.com/ar", "www.aljazeera.net", "www.spiegel.de",
 ]
-suchen.en = ["best tactile switches", "espresso grinder review"]
-suchen.ar = ["أفضل مسلسلات ٢٠٢٦"]
-suchen.de = ["siebträger einsteiger", "serien neu streaming"]
-themen = []
+searches.en = ["best tactile switches", "espresso grinder review"]
+searches.ar = ["أفضل مسلسلات ٢٠٢٦"]
+searches.de = ["siebträger einsteiger", "serien neu streaming"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "abschweifung"
-art = "abschweifung"
-gewicht = 0.1
-seiten = ["en.wikipedia.org/wiki/Special:Random", "news.ycombinator.com"]
-themen = []
+kind = "abschweifung"
+weight = 0.1
+pages = ["en.wikipedia.org/wiki/Special:Random", "news.ycombinator.com"]
+topics = []

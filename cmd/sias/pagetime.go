@@ -2,11 +2,11 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sias/internal/compat"
 	"sort"
 	"strings"
 	"time"
@@ -20,14 +20,15 @@ import (
 // pageTimeEntry: one line of seitenzeit/*.jsonl.
 type pageTimeEntry struct {
 	T      time.Time    `json:"t"`
-	Timing drive.Timing `json:"zeit"`
+	Timing drive.Timing `json:"timing" alias:"zeit"`
 }
 
 // cmdPageTime shows per real session where the time on the pages went: planned versus
 // actual reading time, loading, reading in, banner, video. Numbers only.
 func cmdPageTime(args []string) error {
 	fs := flag.NewFlagSet("seitenzeit", flag.ExitOnError)
-	days := fs.Int("tage", 7, "Zeitraum in Tagen")
+	days := fs.Int("days", 7, "Zeitraum in Tagen")
+	alias(fs, "tage", "days")
 	_ = fs.Parse(args)
 	sd, err := state.Dir()
 	if err != nil {
@@ -83,7 +84,7 @@ func readPageTimes(dir string, since time.Time) ([]pageTimeEntry, error) {
 		sc := bufio.NewScanner(fh)
 		for sc.Scan() {
 			var e pageTimeEntry
-			if json.Unmarshal(sc.Bytes(), &e) == nil && !e.T.Before(since) {
+			if compat.UnmarshalJSON(sc.Bytes(), &e) == nil && !e.T.Before(since) {
 				out = append(out, e)
 			}
 		}

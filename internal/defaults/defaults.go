@@ -209,7 +209,7 @@ const (
 	// Letting Google Maps load before the map is moved.
 	MapsLoadMs     = 2500
 	MapsLoadSpanMs = 2500
-	// Start page check (sias drive -startseiten -testinstanz): let the page load.
+	// Start page check (sias drive -startpages -testinstance): let the page load.
 	CheckLoadMs     = 2500
 	CheckLoadSpanMs = 2000
 )

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sias/internal/compat"
 	"syscall"
 	"time"
 )
@@ -26,10 +27,10 @@ type State struct {
 	BudgetDayMB   int64 `json:"budget_day_mb,omitempty"`
 	BudgetMonthMB int64 `json:"budget_month_mb,omitempty"`
 	// Discovery: discover new domains and visit them after checking (F-D1–F-D7). Off by default.
-	Discovery bool `json:"entdeckung,omitempty"`
+	Discovery bool `json:"discovery,omitempty" alias:"entdeckung"`
 	// RealProfileDir: folder of your own Brave profile (calibration, template for the settings,
 	// comparison); empty = "Default".
-	RealProfileDir string    `json:"echtes_profil,omitempty"`
+	RealProfileDir string    `json:"real_profile,omitempty" alias:"echtes_profil"`
 	ChangedAt      time.Time `json:"changed_at"`
 }
 
@@ -68,7 +69,7 @@ func Load() (State, error) {
 		return State{}, err
 	}
 	var s State
-	if err := json.Unmarshal(b, &s); err != nil {
+	if err := compat.UnmarshalJSON(b, &s); err != nil {
 		return State{}, fmt.Errorf("state.json defekt: %w", err)
 	}
 	if s.Mode == "" {

@@ -34,12 +34,12 @@ const (
 )
 
 type Term struct {
-	Lang      string    `json:"sprache"`
-	Source    string    `json:"quelle"`
-	Seen      int       `json:"gesehen"`
-	Used      int       `json:"genutzt"`
-	FirstSeen time.Time `json:"erstmals"`
-	LastSeen  time.Time `json:"zuletzt"`
+	Lang      string    `json:"lang" alias:"sprache"`
+	Source    string    `json:"source" alias:"quelle"`
+	Seen      int       `json:"seen" alias:"gesehen"`
+	Used      int       `json:"used" alias:"genutzt"`
+	FirstSeen time.Time `json:"first_seen" alias:"erstmals"`
+	LastSeen  time.Time `json:"last_seen" alias:"zuletzt"`
 }
 
 // NoteQuery remembers a search term for an area. Unsuitable ones are dropped.

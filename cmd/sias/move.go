@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sias/internal/compat"
 	"strconv"
 	"strings"
 
@@ -21,13 +22,13 @@ import (
 )
 
 // Move to neutral names (P3): program, extension, personas, state, native messaging host and
-// service are then called "reading-helper" instead of "sias". Without -ausfuehren only a dry
+// service are then called "reading-helper" instead of "sias". Without -apply only a dry
 // run. The command never calls systemctl – the user does the steps on the service and in
 // Brave. After the move, running it again updates program, extension and personas.
 
 type moveInfo struct {
-	OldProgram string `json:"altes_programm"`
-	OldExt     string `json:"alte_erweiterung"`
+	OldProgram string `json:"old_program" alias:"altes_programm"`
+	OldExt     string `json:"old_extension" alias:"alte_erweiterung"`
 }
 
 type movePlan struct {
@@ -139,8 +140,9 @@ func moveObstacles(p movePlan, update bool) []string {
 
 func cmdMove(args []string) error {
 	fs := flag.NewFlagSet("umzug", flag.ExitOnError)
-	run := fs.Bool("ausfuehren", false, "wirklich umziehen bzw. aktualisieren (sonst nur Probelauf)")
-	back := fs.Bool("zurueck", false, "Umzug rückgängig machen")
+	run := fs.Bool("apply", false, "wirklich umziehen bzw. aktualisieren (sonst nur Probelauf)")
+	back := fs.Bool("undo", false, "Umzug rückgängig machen")
+	alias(fs, "ausfuehren", "apply", "zurueck", "undo")
 	_ = fs.Parse(args)
 	p, err := planMove()
 	if err != nil {
@@ -171,7 +173,7 @@ func cmdMove(args []string) error {
 		return errors.New("Vorbedingungen nicht erfüllt")
 	}
 	if !*run {
-		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias umzug -ausfuehren")
+		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias move -apply")
 		return nil
 	}
 
@@ -190,7 +192,9 @@ func cmdMove(args []string) error {
 	if !p.moved {
 		info := moveInfo{}
 		if b, err := os.ReadFile(filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName+".json")); err == nil {
-			var m struct{ Path string }
+			var m struct {
+				Path string `json:"path"`
+			}
 			_ = json.Unmarshal(b, &m)
 			info.OldProgram = m.Path
 		}
@@ -236,7 +240,7 @@ func cmdMove(args []string) error {
 	fmt.Println("  c) In " + i3Config() + " die Startzeile ändern auf:")
 	fmt.Println("     exec --no-startup-id " + service.StartCmd())
 	fmt.Println("  d) Danach wie gewohnt: sias enable (startet " + state.NewName + ".service)")
-	fmt.Println("Rückgängig: sias umzug -zurueck -ausfuehren")
+	fmt.Println("Rückgängig: sias move -undo -apply")
 	return nil
 }
 
@@ -246,7 +250,7 @@ func moveBack(p movePlan, run bool) error {
 	}
 	var info moveInfo
 	if b, err := os.ReadFile(filepath.Join(p.newState, state.Marker)); err == nil {
-		_ = json.Unmarshal(b, &info)
+		_ = compat.UnmarshalJSON(b, &info)
 	}
 	fmt.Println("Umzug rückgängig machen:")
 	fmt.Printf("  Zustand            %s → %s\n", p.newState, p.oldState)
@@ -265,7 +269,7 @@ func moveBack(p movePlan, run bool) error {
 		return errors.New("altes Programm unbekannt (Marker unlesbar)")
 	}
 	if !run {
-		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias umzug -zurueck -ausfuehren")
+		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias move -undo -apply")
 		return nil
 	}
 	if err := os.Remove(filepath.Join(p.newState, state.Marker)); err != nil {

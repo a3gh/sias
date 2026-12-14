@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sias/internal/compat"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,13 +28,13 @@ const (
 // Probe: one sample.
 type Probe struct {
 	T          time.Time `json:"t"`
-	Session    bool      `json:"sitzung"`
+	Session    bool      `json:"session" alias:"sitzung"`
 	DaemonKB   int64     `json:"daemon_kb"` // RSS of the daemon
 	BravePSS   int64     `json:"brave_pss_kb"`
 	BraveN     int       `json:"brave_n"`
 	Load1      float64   `json:"last1"`
-	DayBytes   int64     `json:"tag_bytes"`   // estimated data volume today (budget)
-	MonthBytes int64     `json:"monat_bytes"` // estimated data volume this month
+	DayBytes   int64     `json:"day_bytes" alias:"tag_bytes"`     // estimated data volume today (budget)
+	MonthBytes int64     `json:"month_bytes" alias:"monat_bytes"` // estimated data volume this month
 }
 
 // Dir: storage under the state folder.
@@ -93,7 +94,7 @@ func PageTime(stateDir string, now time.Time, z any) error {
 	if _, err := os.Stat(fileFor(d, now)); os.IsNotExist(err) {
 		cleanup(d, now)
 	}
-	return appendLine(d, now, map[string]any{"t": now.Format(time.RFC3339), "zeit": z})
+	return appendLine(d, now, map[string]any{"t": now.Format(time.RFC3339), "timing": z})
 }
 
 func cleanup(d string, now time.Time) {
@@ -127,7 +128,7 @@ func Read(stateDir string, since time.Time) ([]Probe, error) {
 		sc := bufio.NewScanner(bytes.NewReader(b))
 		for sc.Scan() {
 			var p Probe
-			if json.Unmarshal(sc.Bytes(), &p) == nil && !p.T.Before(since) {
+			if compat.UnmarshalJSON(sc.Bytes(), &p) == nil && !p.T.Before(since) {
 				out = append(out, p)
 			}
 		}

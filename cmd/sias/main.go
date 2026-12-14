@@ -50,29 +50,29 @@ Steuerung:
                               aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung)
   sias inspect [id]           pausieren und das Rausch-Profil sichtbar öffnen (Verlauf ansehen);
                               danach Fenster schließen und sias resume
-  sias mode <parallel|autonom|gemischt> [2h | bis 18:00]
+  sias mode <parallel|autonomous|mixed> [2h | until 18:00]
                               Betriebsmodus, dauerhaft oder befristet (danach gilt wieder der alte)
-  sias selbsttest             prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
+  sias selftest               prüfen, ob alles bereit ist (u. a. ob das Dienst-Programm veraltet ist)
   sias version                Git-Stand dieses Programms
 
 Personas & Brave:
   sias personas [check]       Personas auflisten bzw. prüfen ($SIAS_PERSONAS, Standard ./personas)
   sias profiles               Brave-Profile und Persona-Zuordnung anzeigen
-  sias profiles echt <Ordner|auto>
+  sias profiles real <Ordner|auto>
                               dein echtes Profil festlegen (Kalibrierung, Vorlage der Einstellungen);
                               auto = "Default"
   sias profile create <id>    Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein)
   sias calibrate [-days N] [-profile Default]
                               Verlauf auswerten (nur Verteilungen, keine URLs)
-  sias basis [-days N] [-unbekannte N]
+  sias basis [-days N] [-unknown N]
                               Basis-Persona aus deinen Themen erzeugen (nur Kategorie-Anteile
                               aus dem Verlauf; Seiten aus dem Katalog; danach wöchentlich neu);
-                              -unbekannte zeigt nur, welche Seiten der Katalog nicht kennt
+                              -unknown zeigt nur, welche Seiten der Katalog nicht kennt
 
 Entdeckung (F-D1–F-D7, Standard aus):
-  sias entdeckung [an|aus]    Status je Persona bzw. ein-/ausschalten
-  sias entdeckung pruefen     reife Kandidaten jetzt offline prüfen (Sperrlisten, UT1, Hostname)
-  sias entdeckung zeigen <id> neue Domains und gelernte Suchbegriffe einer Persona (F-D12)
+  sias discovery [on|off]     Status je Persona bzw. ein-/ausschalten
+  sias discovery check        reife Kandidaten jetzt offline prüfen (Sperrlisten, UT1, Hostname)
+  sias discovery show <id>    neue Domains und gelernte Suchbegriffe einer Persona (F-D12)
 
 Dienst (P1):
   sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
@@ -80,21 +80,21 @@ Dienst (P1):
   sias service install [-persona jonas]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
-  sias messung [-tage 30]     Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des
+  sias metrics [-days 30]     Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des
                               Dienstes (7 Betriebstage)
-  sias korpus [-proben 40]     Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas
+  sias corpus [-samples 40]   Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas
                               (Korpus, Stichproben aus UT1 und hagezi; offline)
-  sias sitzungen [-seit DATUM] [-tage 90] [-test]
+  sias sessions [-since DATUM] [-days 90] [-test]
                               jede Rausch-Sitzung neben deinen Werten: Abstände, neue Tabs, Suchen,
                               Maps (nur lesend, nur Zahlen)
-  sias seitenzeit [-tage 7]   je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden,
+  sias pagetime [-days 7]     je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden,
                               Einlesen, Banner, Video (nur Zahlen)
-  sias umzug [-ausfuehren] [-zurueck]
+  sias move [-apply] [-undo]
                               auf neutrale Namen (reading-helper) umziehen bzw. aktualisieren;
-                              ohne -ausfuehren nur Probelauf
+                              ohne -apply nur Probelauf
   sias virt setup|remove      virtuellen Monitor für Rausch-Fenster anlegen/entfernen
-  sias captchas [-tage 30]     Captcha-Rate des Rauschens gegen deine (Abnahme 10.7)
-  sias testinstanz [einrichten] eigenes Brave für Testsitzungen (drive -testinstanz)
+  sias captchas [-days 30]    Captcha-Rate des Rauschens gegen deine (Abnahme 10.7)
+  sias testinstance [setup]   eigenes Brave für Testsitzungen (drive -testinstance)
                               (macht der Daemon selbst, solange er läuft)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
   sias run [-persona jonas] [-v] [-debug]
@@ -108,6 +108,9 @@ Stufe S2 (echtes Brave):
 Phase P0 (Testaufbau S1):
   sias probe fingerprint [-display xvfb|current] [-url URL]
   sias probe compare <echt.json> <test.json>
+
+Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
+-tage, …) funktionieren weiter.
 `
 
 // hostArg: argument of the native messaging host after the re-exec (see main).
@@ -132,7 +135,16 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
-	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	cmd, args := os.Args[1], os.Args[2:]
+	if en, ok := oldCommands[cmd]; ok {
+		cmd = en
+	}
+	if len(args) > 0 && (cmd == "discovery" || cmd == "profiles" || cmd == "testinstance") {
+		if en, ok := oldWords[args[0]]; ok {
+			args = append([]string{en}, args[1:]...)
+		}
+	}
+	switch cmd {
 	case "status":
 		err = cmdStatus()
 	case "enable":
@@ -148,7 +160,7 @@ func main() {
 	case "personas":
 		err = cmdPersonas(args)
 	case "profiles":
-		if len(args) > 0 && args[0] == "echt" {
+		if len(args) > 0 && args[0] == "real" {
 			err = cmdProfileReal(args[1:])
 		} else {
 			err = cmdProfiles()
@@ -161,14 +173,14 @@ func main() {
 		err = cmdCalibrate(args)
 	case "basis":
 		err = cmdBasis(args)
-	case "selbsttest", "doctor":
+	case "selftest", "doctor":
 		err = cmdSelfTest()
 	case "version", "--version":
 		err = cmdVersion()
-	case "entdeckung":
+	case "discovery":
 		err = cmdDiscovery(args)
 	case "discoveries": // F-D12: sias discoveries <persona>
-		err = cmdDiscovery(append([]string{"zeigen"}, args...))
+		err = cmdDiscovery(append([]string{"show"}, args...))
 	case "probe":
 		err = cmdProbe(args)
 	case "bridge":
@@ -181,19 +193,19 @@ func main() {
 		err = cmdService(args)
 	case "captchas":
 		err = cmdCaptchas(args)
-	case "testinstanz":
+	case "testinstance":
 		err = cmdTestInstance(args)
-	case "spuren":
+	case "traces":
 		err = cmdTraces()
-	case "umzug":
+	case "move":
 		err = cmdMove(args)
-	case "sitzungen":
+	case "sessions":
 		err = cmdSessions(args)
-	case "seitenzeit":
+	case "pagetime":
 		err = cmdPageTime(args)
-	case "korpus":
+	case "corpus":
 		err = cmdCorpus(args)
-	case "messung":
+	case "metrics":
 		err = cmdMetrics(args)
 	case "virt":
 		err = cmdVirt(args)
@@ -260,7 +272,7 @@ func cmdStatus() error {
 		}
 		if s.Discovery {
 			if _, ok := safety.UT1Age(dir); ok {
-				fmt.Println("Entdeckung: an (sias entdeckung zeigt Einzelheiten)")
+				fmt.Println("Entdeckung: an (sias discovery zeigt Einzelheiten)")
 			} else {
 				fmt.Println("Entdeckung: an, aber UT1-Listen fehlen – nichts wird neu zugelassen (sias blocklists update)")
 			}
@@ -378,8 +390,8 @@ func cmdDiscovery(args []string) error {
 	}
 	bl := filepath.Join(sd, "blocklists")
 	switch sub {
-	case "an", "aus":
-		st.Discovery = sub == "an"
+	case "on", "off":
+		st.Discovery = sub == "on"
 		if err := state.Save(st); err != nil {
 			return err
 		}
@@ -390,17 +402,17 @@ func cmdDiscovery(args []string) error {
 		}
 		fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS"}[st.Discovery])
 		return nil
-	case "", "pruefen", "zeigen":
+	case "", "check", "show":
 	default:
-		return fmt.Errorf("Aufruf: sias entdeckung [an|aus|pruefen|zeigen <persona>]")
+		return fmt.Errorf("Aufruf: sias discovery [on|off|check|show <persona>]")
 	}
 	ps, err := persona.LoadDir(persona.DirFromEnv())
 	if err != nil {
 		return err
 	}
-	if sub == "zeigen" {
+	if sub == "show" {
 		if len(args) < 2 {
-			return fmt.Errorf("Aufruf: sias entdeckung zeigen <persona>")
+			return fmt.Errorf("Aufruf: sias discovery show <persona>")
 		}
 		ds, err := discover.Load(args[1])
 		if err != nil {
@@ -439,7 +451,7 @@ func cmdDiscovery(args []string) error {
 		}
 		return nil
 	}
-	fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS (sias entdeckung an)"}[st.Discovery])
+	fmt.Println("Entdeckung neuer Domains:", map[bool]string{true: "AN", false: "AUS (sias discovery on)"}[st.Discovery])
 	for _, p := range ps {
 		if ok, why := discover.Eligible(p); !ok {
 			fmt.Printf("  %-8s entdeckt nicht: %s\n", p.Persona.ID, why)
@@ -449,7 +461,7 @@ func cmdDiscovery(args []string) error {
 		if err != nil {
 			return err
 		}
-		if sub == "pruefen" {
+		if sub == "check" {
 			e, err := ds.Check(bl, time.Now())
 			if err != nil {
 				return err
@@ -535,6 +547,11 @@ func cmdResume() error {
 
 func cmdMode(args []string) error {
 	modes := map[string]bool{"parallel": true, "autonom": true, "gemischt": true}
+	if len(args) > 0 {
+		if m, ok := modeNames[args[0]]; ok {
+			args = append([]string{m}, args[1:]...)
+		}
+	}
 	if len(args) < 1 || !modes[args[0]] {
 		return fmt.Errorf("Aufruf: sias mode <parallel|autonom|gemischt> [dauer | bis HH:MM]")
 	}
@@ -561,7 +578,7 @@ func cmdMode(args []string) error {
 
 // modeUntil: "2h" or "bis 18:00" (today, otherwise tomorrow) → point in time.
 func modeUntil(args []string, now time.Time) (time.Time, error) {
-	if len(args) == 2 && args[0] == "bis" {
+	if len(args) == 2 && (args[0] == "until" || args[0] == "bis") {
 		t, err := time.ParseInLocation("15:04", args[1], now.Location())
 		if err != nil {
 			return time.Time{}, fmt.Errorf("ungültige Uhrzeit %q (HH:MM)", args[1])
@@ -723,7 +740,8 @@ func printProfileDiffs(verbose bool) {
 func cmdBasis(args []string) error {
 	fs := flag.NewFlagSet("basis", flag.ExitOnError)
 	days := fs.Int("days", 90, "Zeitraum in Tagen")
-	unknown := fs.Int("unbekannte", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
+	unknown := fs.Int("unknown", 0, "nur anzeigen: die N häufigsten Seiten deines Verlaufs ohne Kategorie (nichts wird gespeichert)")
+	alias(fs, "unbekannte", "unknown")
 	_ = fs.Parse(args)
 
 	if *unknown > 0 {
@@ -1004,16 +1022,17 @@ func cmdDrive(args []string) error {
 	fast := fs.Bool("fast", false, "Wartezeiten stark verkürzen (nur Test)")
 	search := fs.Bool("search", false, "Sitzung immer mit einer Suche beginnen (Test)")
 	start := fs.String("start", "", "Einstieg über diese Startseite der Persona, z. B. www.computerbase.de/forum/ (Test)")
-	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: an = Adressleiste, aus = getippt im Suchfeld (Test)")
+	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: on = Adressleiste, off = getippt im Suchfeld (Test)")
 	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
-	testInst := fs.Bool("testinstanz", false, "in der Test-Instanz (eigenes Brave, sias testinstanz) statt in deinem Brave")
-	seedcheck := fs.Bool("startseiten", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstanz)")
+	testInst := fs.Bool("testinstance", false, "in der Test-Instanz (eigenes Brave, sias testinstance) statt in deinem Brave")
+	seedcheck := fs.Bool("startpages", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstance)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	mapstest := fs.Bool("mapstest", false, "gleich zu Beginn und danach oft ein Maps-Ausflug (Test)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
 	id := args[0]
+	alias(fs, "testinstanz", "testinstance", "startseiten", "startpages")
 	_ = fs.Parse(args[1:])
 	stepsSet := false
 	fs.Visit(func(f *flag.Flag) { stepsSet = stepsSet || f.Name == "steps" })
@@ -1051,7 +1070,7 @@ func cmdDrive(args []string) error {
 		return err
 	}
 	if *seedcheck && !*testInst {
-		return fmt.Errorf("-startseiten nur mit -testinstanz: die schnelle Aufruf-Folge passt nicht zu deinem Brave")
+		return fmt.Errorf("-startpages nur mit -testinstance: die schnelle Aufruf-Folge passt nicht zu deinem Brave")
 	}
 	var dir, testDD string
 	if *testInst {
@@ -1059,7 +1078,7 @@ func cmdDrive(args []string) error {
 			return err
 		}
 		if !testReady(testDD) {
-			return fmt.Errorf("Test-Instanz nicht bereit – erst: sias testinstanz einrichten")
+			return fmt.Errorf("Test-Instanz nicht bereit – erst: sias testinstance setup")
 		}
 		// Copy the extension from this working tree into the test instance's copy and start the
 		// instance fresh: an extension loaded via --load-extension does not reconnect after
@@ -1108,9 +1127,9 @@ func cmdDrive(args []string) error {
 		mix.StartSearch = 1
 	}
 	switch *omnibox {
-	case "an":
+	case "on", "an":
 		mix.Omnibox = 1
-	case "aus":
+	case "off", "aus":
 		mix.Omnibox = 0
 	}
 	fmt.Printf("Suchen: %.0f %% über die Adressleiste\n", mix.Omnibox*100)
@@ -1478,7 +1497,7 @@ func testArgs(dd string) []string {
 // copies its settings. auto = "Default".
 func cmdProfileReal(args []string) error {
 	if len(args) != 1 {
-		return errors.New("Aufruf: sias profiles echt <Ordner|auto>, z. B. sias profiles echt \"Profile 3\"")
+		return errors.New("Aufruf: sias profiles real <Ordner|auto>, z. B. sias profiles real \"Profile 3\"")
 	}
 	wish := args[0]
 	if wish == "auto" {
@@ -1519,4 +1538,41 @@ func cmdProfileReal(args []string) error {
 	}
 	fmt.Printf("Echtes Profil: %s. Wirkt ab der nächsten Kalibrierung (sias calibrate) und nach einem Neustart des Dienstes.\n", brave.RealProfile(wish))
 	return nil
+}
+
+// oldCommands: German command names from before 14.12.2026; they keep working.
+var oldCommands = map[string]string{
+	"selbsttest":  "selftest",
+	"entdeckung":  "discovery",
+	"testinstanz": "testinstance",
+	"spuren":      "traces",
+	"umzug":       "move",
+	"sitzungen":   "sessions",
+	"seitenzeit":  "pagetime",
+	"korpus":      "corpus",
+	"messung":     "metrics",
+}
+
+// oldWords: German subcommands (first argument after the command).
+var oldWords = map[string]string{
+	"echt":       "real",
+	"an":         "on",
+	"aus":        "off",
+	"pruefen":    "check",
+	"zeigen":     "show",
+	"einrichten": "setup",
+}
+
+// modeNames: English names of the operating modes. The state keeps the original values.
+var modeNames = map[string]string{
+	"autonomous": "autonom",
+	"mixed":      "gemischt",
+}
+
+// alias registers old flag names (pairs old, new) that set the same value as the new one.
+func alias(fs *flag.FlagSet, pairs ...string) {
+	for i := 0; i+1 < len(pairs); i += 2 {
+		f := fs.Lookup(pairs[i+1])
+		fs.Var(f.Value, pairs[i], "wie -"+pairs[i+1])
+	}
 }

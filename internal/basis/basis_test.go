@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sias/internal/compat"
 	"strings"
 	"testing"
 	"time"
@@ -275,5 +276,13 @@ func TestLanguages(t *testing.T) {
 		if acc != c.acc || !reflect.DeepEqual(langs, c.langs) {
 			t.Errorf("languages(%q) = %v, %q", c.in, langs, acc)
 		}
+	}
+}
+
+// The embedded catalogue uses the current (English) keys only.
+func TestCatalogUsesNewKeys(t *testing.T) {
+	old, err := compat.TOMLUsesAliases(string(catalogTOML), &Catalog{})
+	if err != nil || old {
+		t.Fatalf("katalog.toml: alte Schlüssel (%v)", err)
 	}
 }

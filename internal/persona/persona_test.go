@@ -1,8 +1,11 @@
 package persona
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sias/internal/compat"
 	"strings"
 	"testing"
 )
@@ -90,7 +93,7 @@ seiten = ["https://example.com"]
 	for _, e := range errs {
 		joined += e.Error() + "\n"
 	}
-	for _, want := range []string{"fr", "sprachen summiert", "entdeckung", "max_tiefe", "ungültige art", "ungültige seite", "Gewichte"} {
+	for _, want := range []string{"fr", "languages summiert", "discovery", "max_depth", "ungültiges kind", "ungültige seite", "Gewichte"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("Fehler zu %q fehlt in:\n%s", want, joined)
 		}
@@ -103,6 +106,50 @@ func TestUnknownFieldRejected(t *testing.T) {
 	os.WriteFile(f, []byte("[persona]\nid = \"y\"\ntippfehler = 1\n"), 0o600)
 	if _, err := Load(f); err == nil || !strings.Contains(err.Error(), "unbekannte Felder") {
 		t.Fatalf("unbekanntes Feld nicht erkannt: %v", err)
+	}
+}
+
+// Old (German) and new keys load the same; cookies accepts both spellings.
+func TestOldAndNewKeys(t *testing.T) {
+	dir := t.TempDir()
+	old := "[persona]\nid = \"a\"\nprofil = \"X\"\ncookies = \"akzeptieren\"\n[[bereich]]\nname = \"b\"\ngewicht = 1.0\nseiten = [\"example.com\"]\n"
+	neu := "[persona]\nid = \"a\"\nprofile = \"X\"\ncookies = \"accept\"\n[[area]]\nname = \"b\"\nweight = 1.0\npages = [\"example.com\"]\n"
+	var got []*Persona
+	for i, src := range []string{old, neu} {
+		f := filepath.Join(dir, fmt.Sprintf("p%d.toml", i))
+		os.WriteFile(f, []byte(src), 0o600)
+		p, err := Load(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.File = ""
+		got = append(got, p)
+	}
+	if !reflect.DeepEqual(got[0], got[1]) {
+		t.Fatalf("alt %+v\nneu %+v", got[0], got[1])
+	}
+	if got[1].Persona.Cookies != "akzeptieren" || got[1].Persona.Profile != "X" || got[1].Areas[0].Weight != 1 {
+		t.Fatalf("falsch gelesen: %+v", got[1])
+	}
+}
+
+// The files in the repository use the current (English) keys only.
+func TestRepoFilesUseNewKeys(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join("..", "..", "personas", "*.toml"))
+	more, _ := filepath.Glob(filepath.Join("..", "..", "testdata", "personas", "*.toml"))
+	files = append(files, more...)
+	if len(files) < 10 {
+		t.Fatalf("nur %d Dateien gefunden", len(files))
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old, err := compat.TOMLUsesAliases(string(b), &Persona{})
+		if err != nil || old {
+			t.Errorf("%s: alte Schlüssel (%v)", filepath.Base(f), err)
+		}
 	}
 }
 

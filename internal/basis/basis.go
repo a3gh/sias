@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"sias/internal/compat"
 	"sort"
 	"strings"
 	"time"
@@ -38,18 +39,18 @@ const (
 // Category is an entry of the topic catalogue.
 type Category struct {
 	Name          string              `toml:"name"`
-	Kind          string              `toml:"art"`
-	Pages         []string            `toml:"seiten"`
-	DetectDomains []string            `toml:"erkennung_domains"`
-	DetectWords   []string            `toml:"erkennung_woerter"`
-	Searches      map[string][]string `toml:"suchen"`
-	Topics        []string            `toml:"themen"`
+	Kind          string              `toml:"kind" alias:"art"`
+	Pages         []string            `toml:"pages" alias:"seiten"`
+	DetectDomains []string            `toml:"detect_domains" alias:"erkennung_domains"`
+	DetectWords   []string            `toml:"detect_words" alias:"erkennung_woerter"`
+	Searches      map[string][]string `toml:"searches" alias:"suchen"`
+	Topics        []string            `toml:"topics" alias:"themen"`
 }
 
 // Catalog holds all categories and the neutral platforms.
 type Catalog struct {
 	Neutral    []string   `toml:"neutral"`
-	Categories []Category `toml:"kategorie"`
+	Categories []Category `toml:"category" alias:"kategorie"`
 
 	hosts map[string]int // domain → index of the category
 }
@@ -57,7 +58,7 @@ type Catalog struct {
 // LoadCatalog reads the embedded catalogue.
 func LoadCatalog() (*Catalog, error) {
 	var k Catalog
-	md, err := toml.NewDecoder(bytes.NewReader(catalogTOML)).Decode(&k)
+	md, err := compat.DecodeTOML(string(catalogTOML), &k)
 	if err != nil {
 		return nil, fmt.Errorf("katalog.toml: %w", err)
 	}
@@ -193,7 +194,7 @@ type Counter struct {
 	total   int
 	engines map[string]int
 
-	// Missed counts unassigned hosts, only if set (sias basis -unbekannte, for display in your
+	// Missed counts unassigned hosts, only if set (sias basis -unknown, for display in your
 	// own terminal; never stored).
 	Missed map[string]int
 }

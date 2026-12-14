@@ -113,7 +113,8 @@ func readCheckPages(profileDir string, since time.Time) (checkCounts, error) {
 // visits). Your history is read locally from a copy; only totals are printed.
 func cmdCaptchas(args []string) error {
 	fs := flag.NewFlagSet("captchas", flag.ContinueOnError)
-	days := fs.Int("tage", 30, "Zeitraum in Tagen (für alle Zeilen gleich)")
+	days := fs.Int("days", 30, "Zeitraum in Tagen (für alle Zeilen gleich)")
+	alias(fs, "tage", "days")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

@@ -8,7 +8,7 @@ import (
 
 // Names on the device (P3). Before the move everything is called "sias", afterwards
 // "reading-helper": state, runtime folder, service, program, data. The decision is made by a
-// marker that only `sias umzug` writes – never by whether a folder exists: Dir() creates
+// marker that only `sias move` writes – never by whether a folder exists: Dir() creates
 // folders, and the name must not switch in the middle of operation.
 const (
 	OldName = "sias"

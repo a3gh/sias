@@ -1,39 +1,39 @@
 [persona]
 id = "arabisch"
-profil = "Dokumente"
+profile = "Dokumente"
 avatar = "ordner"
-beschreibung = "Test-Persona: arabischsprachig, fester Stand von personas/rana.toml (13.12.2026)"
-sprachen = { ar = 0.65, de = 0.3, en = 0.05 }
+description = "Test-Persona: arabischsprachig, fester Stand von personas/rana.toml (13.12.2026)"
+languages = { ar = 0.65, de = 0.3, en = 0.05 }
 accept_language = "ar,de-DE;q=0.9,de;q=0.8,en;q=0.7"
-suchmaschinen = { "www.google.com" = 0.75, "search.brave.com" = 0.25 }
-erwachsen = 0.0
-orte = ["Apotheke in der Nähe", "Bürgeramt", "Krankenhaus in der Nähe", "arabischer Supermarkt in der Nähe", "Ausländerbehörde", "Hausarzt in der Nähe", "Bäckerei in der Nähe", "سوبر ماركت عربي"]
+search_engines = { "www.google.com" = 0.75, "search.brave.com" = 0.25 }
+adult = 0.0
+places = ["Apotheke in der Nähe", "Bürgeramt", "Krankenhaus in der Nähe", "arabischer Supermarkt in der Nähe", "Ausländerbehörde", "Hausarzt in der Nähe", "Bäckerei in der Nähe", "سوبر ماركت عربي"]
 
-[entdeckung]
-stammseiten = 0.6
-neu_im_thema = 0.3
-abdriften = 0.1
-max_tiefe = 12
+[discovery]
+core_sites = 0.6
+new_in_topic = 0.3
+drift_away = 0.1
+max_depth = 12
 pdf = true              # Merkblätter, Formulare (nur ansehen, nie ausfüllen)
 
-[[bereich]]
+[[area]]
 name = "arabische-nachrichten"
-art = "fokus"
-gewicht = 0.25
-seiten = [
+kind = "fokus"
+weight = 0.25
+pages = [
   "www.aljazeera.net", "www.bbc.com/arabic", "www.skynewsarabia.com", "aawsat.com",
   "www.alarabiya.net", "www.dw.com/ar", "www.enabbaladi.net", "arabic.cnn.com",
   "www.france24.com/ar", "www.independentarabia.com", "www.youtube.com",
 ]
-suchen.ar = ["أخبار سوريا اليوم", "أخبار ألمانيا بالعربي", "سعر الدولار في سوريا", "أخبار الطقس"]
-suchen.de = ["nachrichten syrien aktuell"]
-themen = ["أخبار", "سوريا", "ألمانيا", "عاجل", "syrien", "nahost"]
+searches.ar = ["أخبار سوريا اليوم", "أخبار ألمانيا بالعربي", "سعر الدولار في سوريا", "أخبار الطقس"]
+searches.de = ["nachrichten syrien aktuell"]
+topics = ["أخبار", "سوريا", "ألمانيا", "عاجل", "syrien", "nahost"]
 
-[[bereich]]
+[[area]]
 name = "behoerden-deutschland"
-art = "fokus"
-gewicht = 0.25
-seiten = [
+kind = "fokus"
+weight = 0.25
+pages = [
   "www.bamf.de", "www.arbeitsagentur.de", "www.arbeitsagentur.de/familie-und-kinder",
   "www.make-it-in-germany.com/ar", "handbookgermany.de/ar", "www.anerkennung-in-deutschland.de",
   "www.auswaertiges-amt.de", "www.bundesregierung.de", "www.integrationsbeauftragte.de",
@@ -41,50 +41,50 @@ seiten = [
   "www.muenchen.de", "service.bund.de", "www.deutsche-rentenversicherung.de",
   "www.einbuergerung.de", "www.bmi.bund.de",
 ]
-suchen.ar = ["تجديد الإقامة في ألمانيا", "التجنيس في ألمانيا الشروط", "لم الشمل ألمانيا", "معادلة الشهادة في ألمانيا", "كيندرغيلد"]
-suchen.de = ["aufenthaltstitel verlängern termin", "einbürgerung voraussetzungen 2026", "ausländerbehörde termin online", "anerkennung pflegeausbildung ausland"]
-themen = ["aufenthalt", "einbürgerung", "ausländerbehörde", "bamf", "إقامة", "تجنيس", "لم الشمل", "anerkennung"]
+searches.ar = ["تجديد الإقامة في ألمانيا", "التجنيس في ألمانيا الشروط", "لم الشمل ألمانيا", "معادلة الشهادة في ألمانيا", "كيندرغيلد"]
+searches.de = ["aufenthaltstitel verlängern termin", "einbürgerung voraussetzungen 2026", "ausländerbehörde termin online", "anerkennung pflegeausbildung ausland"]
+topics = ["aufenthalt", "einbürgerung", "ausländerbehörde", "bamf", "إقامة", "تجنيس", "لم الشمل", "anerkennung"]
 
-[[bereich]]
+[[area]]
 name = "regierungen-arabisch"
-art = "fokus"
-gewicht = 0.1
-seiten = [
+kind = "fokus"
+weight = 0.1
+pages = [
   "u.ae", "www.my.gov.sa", "www.jordan.gov.jo", "www.sana.sy",
   "www.mofa.gov.sa", "www.mofa.gov.ae",
 ]
-suchen.ar = ["تأشيرة زيارة الإمارات", "تجديد جواز السفر السوري في ألمانيا", "السفارة السورية برلين"]
-themen = ["حكومة", "وزارة", "سفارة", "جواز", "تأشيرة"]
+searches.ar = ["تأشيرة زيارة الإمارات", "تجديد جواز السفر السوري في ألمانيا", "السفارة السورية برلين"]
+topics = ["حكومة", "وزارة", "سفارة", "جواز", "تأشيرة"]
 
-[[bereich]]
+[[area]]
 name = "pflege-arbeit"
-art = "arbeit"
-gewicht = 0.15
-seiten = [
+kind = "arbeit"
+weight = 0.15
+pages = [
   "www.pflege.de", "www.bibliomed-pflege.de", "www.pflegenetzwerk-deutschland.de",
   "www.dbfk.de", "www.thieme.com/de-de", "www.amboss.com/de", "www.gesund.bund.de",
 ]
-suchen.de = ["pflegefachkraft weiterbildung intensivpflege", "dienstplan rechte pflege", "expertenstandard dekubitus"]
-suchen.ar = ["التمريض في ألمانيا", "امتحان المعادلة للتمريض"]
-themen = ["pflege", "patient", "station", "tarif", "تمريض"]
+searches.de = ["pflegefachkraft weiterbildung intensivpflege", "dienstplan rechte pflege", "expertenstandard dekubitus"]
+searches.ar = ["التمريض في ألمانيا", "امتحان المعادلة للتمريض"]
+topics = ["pflege", "patient", "station", "tarif", "تمريض"]
 
-[[bereich]]
+[[area]]
 name = "alltag"
-art = "alltag"
-gewicht = 0.2
-seiten = [
+kind = "alltag"
+weight = 0.2
+pages = [
   "www.islamicfinder.org", "www.sayidaty.net", "cookpad.com/eg", "www.skyscanner.de",
   "wise.com", "www.westernunion.com", "www.tagesschau.de", "www.wetter.com", "www.sparkasse.de",
   "www.youtube.com",
 ]
-suchen.ar = ["مواقيت الصلاة", "طريقة عمل الكبة", "رحلات رخيصة إلى بيروت", "وصفات رمضان"]
-suchen.de = ["flug nach beirut günstig", "geld überweisen syrien"]
-themen = []
+searches.ar = ["مواقيت الصلاة", "طريقة عمل الكبة", "رحلات رخيصة إلى بيروت", "وصفات رمضان"]
+searches.de = ["flug nach beirut günstig", "geld überweisen syrien"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "abschweifung"
-art = "abschweifung"
-gewicht = 0.05
-seiten = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية", "de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
-suchen.ar = ["تاريخ دمشق", "فوائد الشاي الأخضر"]
-themen = []
+kind = "abschweifung"
+weight = 0.05
+pages = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية", "de.wikipedia.org/wiki/Spezial:Zufällige_Seite"]
+searches.ar = ["تاريخ دمشق", "فوائد الشاي الأخضر"]
+topics = []

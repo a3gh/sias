@@ -297,7 +297,7 @@ func unionKeys(a, b map[string]any) []string {
 	return ks
 }
 
-// UserDir picks your profile: the configured one (wish, sias profiles echt), otherwise
+// UserDir picks your profile: the configured one (wish, sias profiles real), otherwise
 // "Default", otherwise the last used one if it is not a noise profile, otherwise the first
 // non-noise profile.
 //

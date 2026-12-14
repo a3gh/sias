@@ -16,6 +16,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sias/internal/compat"
 	"sync/atomic"
 	"time"
 
@@ -102,7 +103,7 @@ func ReadStatus() (Status, bool) {
 // RecalibrateAfter: age of the calibration from which the daemon recalibrates.
 const RecalibrateAfter = defaults.RecalibrateAfter
 
-// RealProfileDir: folder of your real Brave profile (configured with sias profiles echt,
+// RealProfileDir: folder of your real Brave profile (configured with sias profiles real,
 // otherwise "Default").
 func RealProfileDir() string { return brave.RealProfile(realWanted()) }
 
@@ -267,7 +268,7 @@ func LoadCalibration() (calibrate.Stats, error) {
 	if err != nil {
 		return st, fmt.Errorf("keine Kalibrierung — erst 'sias calibrate': %w", err)
 	}
-	return st, json.Unmarshal(b, &st)
+	return st, compat.UnmarshalJSON(b, &st)
 }
 
 // Run runs until ctx ends or sias is switched off (then returns nil, exit code 0).

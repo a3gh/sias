@@ -1,85 +1,85 @@
 [persona]
 id = "ahmad"
-profil = "Bücher"
+profile = "Bücher"
 avatar = "buch"
-beschreibung = "41, Lehrer, liest und recherchiert klassische islamische Literatur: Tafsir, Hadith, Fiqh, Geschichte, Biografien"
-sprachen = { ar = 0.7, en = 0.2, de = 0.1 }
+description = "41, Lehrer, liest und recherchiert klassische islamische Literatur: Tafsir, Hadith, Fiqh, Geschichte, Biografien"
+languages = { ar = 0.7, en = 0.2, de = 0.1 }
 accept_language = "ar,en-US;q=0.9,en;q=0.8,de;q=0.7"
-suchmaschinen = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
-erwachsen = 0.0
-orte = ["Moschee in der Nähe", "Bibliothek in der Nähe", "Buchhandlung in der Nähe", "arabischer Supermarkt in der Nähe", "مسجد", "مكتبة", "Antiquariat in der Nähe"]
+search_engines = { "www.google.com" = 0.8, "search.brave.com" = 0.2 }
+adult = 0.0
+places = ["Moschee in der Nähe", "Bibliothek in der Nähe", "Buchhandlung in der Nähe", "arabischer Supermarkt in der Nähe", "مسجد", "مكتبة", "Antiquariat in der Nähe"]
 
-[entdeckung]
-stammseiten = 0.65
-neu_im_thema = 0.25
-abdriften = 0.1
-max_tiefe = 30
-blaettern = 12          # Bücher werden seitenweise durchgeblättert (mittlere Lauflänge)
+[discovery]
+core_sites = 0.65
+new_in_topic = 0.25
+drift_away = 0.1
+max_depth = 30
+paging = 12          # Bücher werden seitenweise durchgeblättert (mittlere Lauflänge)
 pdf = true              # Buch-PDFs
 # No topic or keyword filter within the libraries (spec F-X1d).
-themenfilter = false
+topic_filter = false
 
-[[bereich]]
+[[area]]
 name = "klassische-bibliotheken"
-art = "fokus"
-gewicht = 0.45
-seiten = [
+kind = "fokus"
+weight = 0.45
+pages = [
   "shamela.ws", "al-maktaba.org", "waqfeya.net", "archive.org", "ketabonline.com",
   "www.noor-book.com", "www.alukah.net", "www.islamweb.net/ar/library",
 ]
 # Behaviour: open a work -> table of contents -> chapter -> page through several pages;
 # full-text search within the library with changing topics.
-suchen.ar = [
+searches.ar = [
   "تفسير ابن كثير", "صحيح البخاري", "إحياء علوم الدين", "مقدمة ابن خلدون", "الرسالة للشافعي",
   "سير أعلام النبلاء", "فتح الباري", "المغني لابن قدامة", "لسان العرب", "تاريخ الطبري",
   "أصول الفقه", "علم الحديث", "مصطلح الحديث", "التصوف", "علم الكلام",
 ]
-themen = ["كتاب", "باب", "فصل", "تفسير", "حديث", "فقه", "تاريخ", "سيرة", "مخطوط"]
+topics = ["كتاب", "باب", "فصل", "تفسير", "حديث", "فقه", "تاريخ", "سيرة", "مخطوط"]
 
-[[bereich]]
+[[area]]
 name = "hadith-koran-portale"
-art = "fokus"
-gewicht = 0.25
-seiten = [
+kind = "fokus"
+weight = 0.25
+pages = [
   "dorar.net", "sunnah.com", "quran.com", "tafsir.app", "www.altafsir.com", "hadithportal.com",
   "islamqa.info/ar", "www.islamweb.net", "corpus.quran.com",
 ]
-suchen.ar = ["شرح حديث", "أسباب النزول", "تخريج حديث", "معنى آية"]
-suchen.en = ["hadith authenticity grading", "tafsir surah al-baqarah", "quran word by word"]
-themen = ["حديث", "آية", "سورة", "hadith", "tafsir", "quran"]
+searches.ar = ["شرح حديث", "أسباب النزول", "تخريج حديث", "معنى آية"]
+searches.en = ["hadith authenticity grading", "tafsir surah al-baqarah", "quran word by word"]
+topics = ["حديث", "آية", "سورة", "hadith", "tafsir", "quran"]
 
-[[bereich]]
+[[area]]
 name = "islamwissenschaft-en-de"
-art = "fokus"
-gewicht = 0.1
-seiten = [
+kind = "fokus"
+weight = 0.1
+pages = [
   "yaqeeninstitute.org", "www.britannica.com", "plato.stanford.edu", "brill.com",
   "www.jstor.org", "en.wikipedia.org", "de.wikipedia.org", "www.deutschlandfunk.de",
   "www.uni-muenster.de/ZIT", "www.islam.de",
 ]
-suchen.en = ["history of hadith criticism", "classical islamic jurisprudence schools", "al-ghazali philosophy"]
-suchen.de = ["islamische theologie studium", "geschichte des korans", "rechtsschulen im islam"]
-themen = ["islam", "theology", "theologie", "jurisprudence", "history"]
+searches.en = ["history of hadith criticism", "classical islamic jurisprudence schools", "al-ghazali philosophy"]
+searches.de = ["islamische theologie studium", "geschichte des korans", "rechtsschulen im islam"]
+topics = ["islam", "theology", "theologie", "jurisprudence", "history"]
 
-[[bereich]]
+[[area]]
 name = "schule-arbeit"
-art = "arbeit"
-gewicht = 0.1
-seiten = ["www.lehrer-online.de", "www.4teachers.de", "www.schulministerium.nrw", "www.bildungsserver.de"]
-suchen.de = ["unterrichtsmaterial religion sek 1", "elternabend vorbereiten"]
-themen = ["unterricht", "schule", "lehrer"]
+kind = "arbeit"
+weight = 0.1
+pages = ["www.lehrer-online.de", "www.4teachers.de", "www.schulministerium.nrw", "www.bildungsserver.de"]
+searches.de = ["unterrichtsmaterial religion sek 1", "elternabend vorbereiten"]
+topics = ["unterricht", "schule", "lehrer"]
 
-[[bereich]]
+[[area]]
 name = "alltag"
-art = "alltag"
-gewicht = 0.07
-seiten = ["www.aljazeera.net", "www.islamicfinder.org", "www.tagesschau.de", "www.wetter.com", "www.sparkasse.de"]
-suchen.ar = ["مواقيت الصلاة", "أخبار"]
-themen = []
+kind = "alltag"
+weight = 0.07
+pages = ["www.aljazeera.net", "www.islamicfinder.org", "www.tagesschau.de", "www.wetter.com", "www.sparkasse.de"]
+searches.ar = ["مواقيت الصلاة", "أخبار"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "abschweifung"
-art = "abschweifung"
-gewicht = 0.03
-seiten = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
-themen = []
+kind = "abschweifung"
+weight = 0.03
+pages = ["ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
+topics = []

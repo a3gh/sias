@@ -142,7 +142,7 @@ func cmdSelfTest() error {
 	rebuild := func(exe string) string { return "go build -o " + exe + " ./cmd/sias, dann Dienst neu starten" }
 	if state.Moved() {
 		rebuild = func(string) string {
-			return "go build -o bin/sias ./cmd/sias && bin/sias umzug -ausfuehren, dann Dienst neu starten"
+			return "go build -o bin/sias ./cmd/sias && bin/sias move -apply, dann Dienst neu starten"
 		}
 	}
 	if exe, err := serviceExe(); err != nil {
@@ -159,7 +159,9 @@ func cmdSelfTest() error {
 	}
 	if dd, err := brave.UserDataDir(); err == nil {
 		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json")
-		var m struct{ Path string }
+		var m struct {
+			Path string `json:"path"`
+		}
 		if b, err := os.ReadFile(mf); err != nil {
 			bad("Native-Messaging-Host fehlt: sias bridge install")
 		} else if json.Unmarshal(b, &m) != nil || m.Path == "" {
@@ -178,7 +180,7 @@ func cmdSelfTest() error {
 			} else if open {
 				hint("Erweiterung in %s: neuere Fassung noch nicht installiert", filepath.Join(d, "extension"))
 			} else {
-				bad("Erweiterung in %s veraltet – sias umzug -ausfuehren", filepath.Join(d, "extension"))
+				bad("Erweiterung in %s veraltet – sias move -apply", filepath.Join(d, "extension"))
 			}
 		}
 	}
@@ -205,7 +207,7 @@ func cmdSelfTest() error {
 				default:
 					bad("Erweiterung in %s: altes Skript trotz gleicher Build-Nummer %s – BUILD erhöhen oder in brave://extensions neu laden", d, build)
 				}
-				// A popup exception left behind by clickNew is visible to G3 (also in sias spuren).
+				// A popup exception left behind by clickNew is visible to G3 (also in sias traces).
 				switch n, err := popupExceptions(filepath.Join(dd, d)); {
 				case err != nil:
 					hint("Popup-Ausnahmen in %s nicht lesbar", d)

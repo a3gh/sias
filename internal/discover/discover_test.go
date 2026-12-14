@@ -166,7 +166,7 @@ func TestBlockPersists(t *testing.T) {
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
-	old, err := LoadFile(s.path, "jonas") // e.g. a parallel 'sias entdeckung pruefen'
+	old, err := LoadFile(s.path, "jonas") // e.g. a parallel 'sias discovery check'
 	if err != nil {
 		t.Fatal(err)
 	}

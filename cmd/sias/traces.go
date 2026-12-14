@@ -95,7 +95,9 @@ func cmdTraces() error {
 	if dd, err := brave.UserDataDir(); err == nil {
 		mf := filepath.Join(dd, "NativeMessagingHosts", bridge.HostName+".json")
 		if b, err := os.ReadFile(mf); err == nil {
-			var m struct{ Path string }
+			var m struct {
+				Path string `json:"path"`
+			}
 			_ = json.Unmarshal(b, &m)
 			if tell(m.Path) {
 				bad("Native-Messaging-Host %s → %s", bridge.HostName, m.Path)

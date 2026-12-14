@@ -18,10 +18,11 @@ import (
 // same evaluation (calibrate.Compute). Read-only, on copies; only numbers are printed.
 func cmdSessions(args []string) error {
 	fs := flag.NewFlagSet("sitzungen", flag.ExitOnError)
-	sinceS := fs.String("seit", lastChange, "Rausch-Sitzungen ab diesem Zeitpunkt (JJJJ-MM-TT [HH:MM])")
-	days := fs.Int("tage", 90, "Zeitraum deines Verlaufs in Tagen")
+	sinceS := fs.String("since", lastChange, "Rausch-Sitzungen ab diesem Zeitpunkt (JJJJ-MM-TT [HH:MM])")
+	days := fs.Int("days", 90, "Zeitraum deines Verlaufs in Tagen")
 	minB := fs.Int("min", 2, "Mindestzahl Besuche je Sitzung")
 	test := fs.Bool("test", false, "Sitzungen der Test-Instanz statt der echten zeigen")
+	alias(fs, "seit", "since", "tage", "days")
 	_ = fs.Parse(args)
 
 	since, err := parseSince(*sinceS)
@@ -138,7 +139,7 @@ func sessionLine(name string, st calibrate.Stats, maps int) {
 
 // lastChange: installation of the last behaviour change (extension build 39: short views
 // in web apps, no entries in a new tab after a search, swallowed clicks not repeated). Older
-// sessions show old behaviour; they can still be evaluated with -seit.
+// sessions show old behaviour; they can still be evaluated with -since.
 const lastChange = "2026-12-14 18:23"
 
 // realAndNoise: Brave folder, your profile and the noise profiles in it.
@@ -171,7 +172,7 @@ func parseSince(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("-seit %q: Format JJJJ-MM-TT [HH:MM]", s)
 }
 
-// wishProfile: configured real profile (sias profiles echt), empty = automatic.
+// wishProfile: configured real profile (sias profiles real), empty = automatic.
 func wishProfile() string {
 	st, _ := state.Load()
 	return st.RealProfileDir

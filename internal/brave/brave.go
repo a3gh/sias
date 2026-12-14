@@ -59,7 +59,7 @@ func standardDataDir() (string, error) {
 // DefaultProfile: profile folder Brave (like every Chromium browser) creates first.
 const DefaultProfile = "Default"
 
-// RealProfile: folder of your real profile – configured (sias profiles echt,
+// RealProfile: folder of your real profile – configured (sias profiles real,
 // state.RealProfileDir) or DefaultProfile.
 func RealProfile(wish string) string {
 	if wish != "" {

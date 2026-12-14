@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sias/internal/compat"
 	"time"
 )
 
@@ -37,17 +38,17 @@ func (z Timing) String() string {
 
 // timingJSON: seconds with one decimal place.
 type timingJSON struct {
-	Kind      string  `json:"art"`
+	Kind      string  `json:"kind" alias:"art"`
 	Plan      float64 `json:"plan"`
-	Loading   float64 `json:"laden"`
-	ReadIn    float64 `json:"einlesen"`
+	Loading   float64 `json:"loading" alias:"laden"`
+	ReadIn    float64 `json:"read_in" alias:"einlesen"`
 	Banner    float64 `json:"banner"`
 	Video     float64 `json:"video"`
-	Scrolling float64 `json:"scrollen"`
+	Scrolling float64 `json:"scrolling" alias:"scrollen"`
 	Pause     float64 `json:"pause"`
-	Total     float64 `json:"gesamt"`
-	Gap       float64 `json:"weg"`
-	Abort     string  `json:"abbruch,omitempty"`
+	Total     float64 `json:"total" alias:"gesamt"`
+	Gap       float64 `json:"gap" alias:"weg"`
+	Abort     string  `json:"abort,omitempty" alias:"abbruch"`
 }
 
 func (z Timing) MarshalJSON() ([]byte, error) {
@@ -56,7 +57,7 @@ func (z Timing) MarshalJSON() ([]byte, error) {
 
 func (z *Timing) UnmarshalJSON(b []byte) error {
 	var j timingJSON
-	if err := json.Unmarshal(b, &j); err != nil {
+	if err := compat.UnmarshalJSON(b, &j); err != nil {
 		return err
 	}
 	d := func(x float64) time.Duration { return time.Duration(x * float64(time.Second)) }

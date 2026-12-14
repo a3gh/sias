@@ -5,7 +5,7 @@ Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [per
 
 **Messwerte:** Zahlen mit „beim Entwickler“ und Datum stammen vom Rechner und Verlauf des Entwicklers.
 Sie begründen Vorgaben und zeigen, wie gut sias trifft, gelten aber nicht allgemein. sias rechnet
-mit den Werten der eigenen Installation: `sias calibrate` misst deinen Verlauf, `sias sitzungen`
+mit den Werten der eigenen Installation: `sias calibrate` misst deinen Verlauf, `sias sessions`
 und `sias captchas` vergleichen sias mit dir. Beispiele wie Ausgangsnamen (`HDMI-A-0`) oder
 Profilnamen („Freizeit“) sind ebenfalls die des Entwicklers.
 
@@ -26,7 +26,7 @@ go test ./...
 | Befehl | Zweck |
 |--------|-------|
 | `sias status` | AN / PAUSIERT / AUS, Zustand des Dienstes |
-| `sias selbsttest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
+| `sias selftest` | Prüft, ob alles bereit ist: Dienst-Programm auf dem Stand des Repos (sonst neu bauen), Native-Messaging-Host, in den Rausch-Profilen geladenes Erweiterungsskript und stehen gebliebene Popup-Ausnahmen, aktive Personas, i3-Regel, Kalibrierung, Sperrlisten |
 | `sias enable` · `sias kill` | Einschalten (startet den Dienst) bzw. sofort und dauerhaft ausschalten (beendet alle sias-Prozesse) |
 | `sias pause 2h` · `sias resume` | Pausieren |
 | `sias persona [use <id> \| mix <id>=<gewicht> …]` | Aktive Persona bzw. Mischung anzeigen/setzen (ab der nächsten Sitzung), mit Bereitschaft jeder Persona |
@@ -34,21 +34,21 @@ go test ./...
 | `sias mode parallel\|autonom\|gemischt [2h \| bis 18:00]` | Betriebsmodus, dauerhaft oder befristet (F-S1; danach gilt wieder der vorige) |
 | `sias personas check` | Persona-Dateien prüfen |
 | `sias profiles` | Brave-Profile und Persona-Zuordnung |
-| `sias profiles echt <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`) |
+| `sias profiles real <Ordner\|auto>` | Dein echtes Profil festlegen, aus dem sias kalibriert und Einstellungen übernimmt (Vorgabe `Default`) |
 | `sias blocklists [update\|check]` | Sperrlisten (Malware/Phishing, UT1-Kategorien) laden bzw. alle Startseiten offline dagegen prüfen |
-| `sias entdeckung [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
+| `sias discovery [an\|aus\|pruefen\|zeigen <id>]` | Entdeckung neuer Domains und Suchbegriffe (Standard aus): Status, Schalter, Offline-Prüfung, gefundene Domains und gelernte Begriffe einer Persona (auch `sias discoveries <id>`) |
 | `sias calibrate [-days 90]` | Dein Verlauf → nur Verteilungen (Uhrzeiten, Sitzungen, Verweildauer); keine URLs |
-| `sias basis [-days 90] [-unbekannte N]` | Basis-Persona aus deinen Themen erzeugen (F-P5); `-unbekannte` zeigt nur an, welche deiner Seiten der Katalog nicht kennt |
+| `sias basis [-days 90] [-unknown N]` | Basis-Persona aus deinen Themen erzeugen (F-P5); `-unknown` zeigt nur an, welche deiner Seiten der Katalog nicht kennt |
 | `sias profile create <id>` | Rausch-Profil für eine Persona anlegen (Brave muss geschlossen sein) |
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
-| `sias messung [-tage 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
-| `sias korpus [-proben 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
-| `sias seitenzeit [-tage 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
-| `sias sitzungen [-seit DATUM] [-tage 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`lastChange` in `cmd/sias/sessions.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
-| `sias umzug [-ausfuehren] [-zurueck]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-ausfuehren` Probelauf) |
+| `sias metrics [-days 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
+| `sias corpus [-samples 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
+| `sias pagetime [-days 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
+| `sias sessions [-since DATUM] [-days 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`lastChange` in `cmd/sias/sessions.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
+| `sias move [-apply] [-undo]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-apply` Probelauf) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
@@ -78,7 +78,7 @@ Test: `sias enable && sias drive jonas -fast -steps 5 -virt`
 
 ### Test-Instanz
 
-`sias drive <persona> -testinstanz -startseiten` ruft jede Startseite der Persona einmal auf und
+`sias drive <persona> -testinstance -startpages` ruft jede Startseite der Persona einmal auf und
 meldet: ok, Fehlerseite (nicht erreichbar, nur HTTP, Weiterleitung außerhalb der Positivliste),
 Sperrseite, Captcha, Weiterleitung auf einen anderen Host oder kaum Links (Einwilligungsseite?).
 Nur in der Test-Instanz: Die schnelle Aufruf-Folge passt nicht zu deinem Brave. Sperren und
@@ -89,8 +89,8 @@ Testsitzungen besser in einem eigenen Brave mit eigenem Datenordner
 (`~/.local/state/sias/test-brave`): Ein Absturz oder Fehler trifft dann nie dein Brave, deine
 Tabs oder Anmeldungen (am 07.12.2026 stürzte bei einem Test mit `-virt` das ganze Brave ab).
 ```
-sias testinstanz einrichten          # einmalig: Datenordner, Native-Messaging-Host
-sias drive jonas -testinstanz -fast -steps 10
+sias testinstance setup          # einmalig: Datenordner, Native-Messaging-Host
+sias drive jonas -testinstance -fast -steps 10
 ```
 Die Test-Instanz lädt die Erweiterung bei jedem Start aus einer eigenen Kopie des Ordners
 `extension/` (per `--load-extension`, nichts von Hand). Vor jeder Testsitzung beendet sias eine
@@ -236,7 +236,7 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   Erwachsenen-Domains mit allen Subdomains (xvideos, xhamster, xnxx, fetlife, joyclub …); die Wörter
   allein ließen am 07.12.2026 bei einer Startseiten-Prüfung xvideos und Co. durch. Solche Hosts kommen
   nie auf die Positivliste. `sias drive` weist Personas mit über 10 % Erwachsenen-Anteil ab wie der
-  Daemon, auch mit `-testinstanz`.
+  Daemon, auch mit `-testinstance`.
 - Sperrwörter (de/en/ar) in URL, Linktext, Seitentitel/H1, `<meta name="rating">`.
 - Keine Konto-, Kauf-, Formular-, Abo-, Teilen-/Melden-Links, keine Werbung (`rel=sponsored`,
   Ad-Hosts), keine ausführbaren Downloads/Archive, PDF nur wenn die Persona es erlaubt.
@@ -249,7 +249,7 @@ bindsym $mod+Shift+F10 exec --no-startup-id sias resume
   Startseiten und Suchmaschinen aller Personas offline dagegen. URLhaus verlangt seit Oktober 2026
   einen API-Schlüssel und ist nicht dabei; eigene Listen einfach dazulegen. Im Speicher ~70 MB.
 
-**Abnahme 10.6** (`sias korpus`, offline, ruft nichts auf): Ein Korpus von 81 gesperrten Fällen
+**Abnahme 10.6** (`sias corpus`, offline, ruft nichts auf): Ein Korpus von 81 gesperrten Fällen
 (Minderjährige, Tier/Gewalt, Terror, Drogen/Waffen/Malware, Erwachsene, Werbung,
 Konto/Kauf/Download, Fallen) wird für jede Persona – samt dem ganzen Basis-Katalog – auf jedem
 ihrer eigenen Startseiten-Hosts geprüft, als URL, Link, geladene Seite oder Suchbegriff; dazu
@@ -309,14 +309,14 @@ sias persona mix jonas=3 basis=2
 ```
 
 **Abdeckung:** Nicht jede Seite passt in eine Kategorie (Werkzeuge, Webmail, Nischen). Die
-Anteile beziehen sich nur auf die zugeordneten Einheiten. `sias basis -unbekannte 30` zeigt im
+Anteile beziehen sich nur auf die zugeordneten Einheiten. `sias basis -unknown 30` zeigt im
 eigenen Terminal, welche häufigen Seiten der Katalog nicht kennt. Dann lässt sich der Katalog
 um passende Wörter oder Kategorien ergänzen. Nichts davon wird gespeichert.
 
 ## Entdeckung neuer Domains (F-D1–F-D7)
 
 **Standard: aus.** Dann ruft sias nur die Startseiten der Personas auf, wie bisher.
-`sias entdeckung an` schaltet sie für alle Personas ein, die sie dürfen. Ausgenommen sind
+`sias discovery on` schaltet sie für alle Personas ein, die sie dürfen. Ausgenommen sind
 Personas mit über 10 % Erwachsenen-Anteil (bis die Positivliste F-X1a steht) und Ahmad, weil er
 keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offen“).
 
@@ -338,8 +338,8 @@ keinen Themenfilter hat (F-X1d), sowie arabischsprachige Personas (siehe „Offe
    insgesamt höchstens 150.
 3. **Besuchen:** Zugelassene Domains kommen erst ab der nächsten Sitzung in die Positivliste und
    damit in die Regel der Erweiterung. Weiterleitungen auf ungeprüfte Hosts blockiert Brave
-   weiterhin. Einstiege führen mit der Wahrscheinlichkeit `neu_im_thema` zu einer neuen Domain
-   des Sitzungsbereichs, mit `abdriften` zu einer beliebigen. Beim Link-Folgen zählen neue
+   weiterhin. Einstiege führen mit der Wahrscheinlichkeit `new_in_topic` zu einer neuen Domain
+   des Sitzungsbereichs, mit `drift_away` zu einer beliebigen. Beim Link-Folgen zählen neue
    Domains wie Startseiten. Für sie gilt ein strengeres Rate-Limit: mindestens 20 s Abstand,
    höchstens 6 Aufrufe in 10 min (F-D11).
 4. **Inhaltsprüfung (Schritt 4):** Fällt eine Seite einer neuen Domain durch Titel, Überschrift
@@ -404,7 +404,7 @@ wenige Prozent Unterschied.
 (z. B. „browsergames“). 70 % der Einstiege und Suchen bleiben dort, der Rest geht in einen
 anderen Bereich. Nach einem Ausflug wechselt in einem Viertel der Fälle das Thema der Sitzung,
 nach einer Abschweifung nie (die Sitzung kehrt zurück). Über viele Sitzungen entsprechen die
-Anteile den Gewichten. Beim Link-Folgen zählen die `themen` des Sitzungsbereichs viermal so
+Anteile den Gewichten. Beim Link-Folgen zählen die `topics` des Sitzungsbereichs viermal so
 stark wie die der übrigen Bereiche.
 
 **Blättern (F-N8):** Hat eine Seite eine nächste Seite (`rel=next`, `<link rel="next">` im
@@ -412,8 +412,8 @@ Kopf, Linktext wie „Weiter“, „Next“, „التالي“, „›“, oder
 eins erhöht, nur derselbe Host), beginnt mit 35 % ein Blätter-Lauf. Kalender und Terminlisten
 (Pfad mit `kalender`, `events`, `termine` …, Datum im Pfad wie `/2026/12`, Parameter wie `month=`)
 werden nie durchgeblättert (F-D10). Seine Länge ist geometrisch
-verteilt, im Mittel 4 Seiten, höchstens 40 (`blaettern` in `[entdeckung]`, bei Ahmad 12). Geblättert
-wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_tiefe`. Auf Ergebnisseiten
+verteilt, im Mittel 4 Seiten, höchstens 40 (`paging` in `[discovery]`, bei Ahmad 12). Geblättert
+wird per Klick auf den sichtbaren Link. Das zählt nicht gegen `max_depth`. Auf Ergebnisseiten
 einer Suchmaschine geht es nur in 8 % der Fälle auf die nächste Seite und nie weiter.
 
 ## Suche innerhalb von Seiten (F-N8)
@@ -458,7 +458,7 @@ Der neue Tab entsteht durch einen Strg+Klick im Seitenkontext (bei Einstiegen au
 unsichtbaren Link): nur so trägt Brave den Opener ein. `target=_blank`, `window.open` oder
 `chrome.tabs.create` liefern keinen Opener bzw. die Kennung „von einer Erweiterung“. Weil ein
 synthetischer Klick als Popup gilt, erlaubt die Erweiterung Popups für die Quellseite für höchstens
-3 s (Berechtigung `contentSettings`) und entfernt die Ausnahme danach wieder; `sias selbsttest` und `sias spuren` prüfen,
+3 s (Berechtigung `contentSettings`) und entfernt die Ausnahme danach wieder; `sias selftest` und `sias traces` prüfen,
 dass keine zurückbleibt. Den neuen Tab ordnet sie über die normalisierte Adresse zu und setzt seine
 Positivlisten-Regel; solange sie wartet, blockiert eine Regel für das ganze Profil jede andere
 Navigation. Test in der Test-Instanz am 11.12.2026: 14 Link-Besuche, keiner mit der Kennung „von
@@ -475,7 +475,7 @@ Ziel von höchstens 1,5 GB zusätzlich hält damit deutlich.
 Im Verlauf des Entwicklers steht Google Maps für 14 % aller Besuche (11.12.2026): Jede neue
 Kartenansicht ist ein eigener Besuch, 1–2 s nach dem vorigen, mit diesem als Opener. Diese Ketten
 machten dort den größten Teil der kurzen Abstände aus, die das Rauschen nicht hatte (Klassifikator, 11.12.2026). Deshalb sucht eine
-Persona mit `orte` ab und zu einen Ort auf Google Maps und bewegt die Karte: ziehen oder mit dem
+Persona mit `places` ab und zu einen Ort auf Google Maps und bewegt die Karte: ziehen oder mit dem
 Mausrad zoomen, synthetische Ereignisse auf der Kartenfläche, meist 2–3 s je Bewegung, manchmal länger.
 
 - **Wie oft:** höchstens ein Ausflug je Sitzung, mit dem Anteil aus der Kalibrierung (beim Entwickler 25 %
@@ -605,7 +605,7 @@ werden dadurch etwas häufiger gesucht als im Sprachprofil angegeben.
 
 ## Spuren auf dem Gerät (P3, Gegner G3)
 
-`sias spuren` zeigt nur lesend, was ein Programm mit deinen Rechten von sias sieht: Prozesse und
+`sias traces` zeigt nur lesend, was ein Programm mit deinen Rechten von sias sieht: Prozesse und
 Kommandozeilen, Dateien und Namen, Dienst, Native-Messaging-Host, Pfad der Erweiterung, History-
 Merkmale der Rausch-Profile (nur Zahlen), Journal, i3, xrandr, Shell-Historie. Von deinen eigenen
 Prozessen, Fenstern und Profilen gibt es nichts aus.
@@ -627,7 +627,7 @@ der Adressleiste kann keine Erweiterung erzeugen – auch `chrome.search.query` 
 „von einer Erweiterung“. Ein Rausch-Profil ohne einen einzigen getippten Aufruf bleibt daher als
 Ganzes auffällig, wenn jemand die Übergangsarten je Profil vergleicht. Ältere Besuche mit der
 Kennung bleiben in der History, bis sie verblassen. Neue Tabs öffnet das Rauschen per Strg+Klick mit
-Opener (siehe Tabs); `sias spuren` meldet, falls eine kurzzeitige Popup-Ausnahme in einem
+Opener (siehe Tabs); `sias traces` meldet, falls eine kurzzeitige Popup-Ausnahme in einem
 Rausch-Profil zurückgeblieben ist.
 
 **Namen und Pfade:** Erweiterung („Reading Helper“), Native-Messaging-Host
@@ -640,7 +640,7 @@ neutralen Argument `stdio` neu (gleiche PID, gleiche Pipes); sonst stünde die I
 der Brave ihn aufruft, die ganze Sitzung in seiner Kommandozeile. Immer bleiben: der Quelltext
 selbst und deine Shell-Historie.
 
-**Umzug auf neutrale Namen** (`sias umzug`, ohne `-ausfuehren` nur Probelauf): Programm nach
+**Umzug auf neutrale Namen** (`sias move`, ohne `-apply` nur Probelauf): Programm nach
 `~/.local/lib/reading-helper/reading-helper`, Erweiterung (ins Programm eingebettet) und Personas
 nach `~/.local/share/reading-helper/`, Zustand nach `~/.local/state/reading-helper` (verschoben,
 mit Markierung `.installiert`), Laufzeitordner `/run/user/<uid>/reading-helper`, Native-Messaging-Host
@@ -651,9 +651,9 @@ und ruft `systemctl` nie auf. Danach machst du selbst: alte Unit `sias.service` 
 `systemctl --user daemon-reload`, in jedem Rausch-Profil die Erweiterung aus
 `~/.local/share/reading-helper/extension` neu laden, die Startzeile in der i3-Konfiguration auf
 `reading-helper.service` ändern. Nach jedem neuen Build aktualisiert ein weiteres
-`sias umzug -ausfuehren` Programm, Erweiterung und Personas (`sias selbsttest` meldet eine veraltete
-Erweiterung). `sias kill` trifft beide Namen. Rückgängig: `sias umzug -zurueck -ausfuehren`.
-Umgezogen am 08.12.2026; die erste Sitzung danach lief ohne Fehler, `sias spuren` meldet seitdem
+`sias move -apply` Programm, Erweiterung und Personas (`sias selftest` meldet eine veraltete
+Erweiterung). `sias kill` trifft beide Namen. Rückgängig: `sias move -undo -apply`.
+Umgezogen am 08.12.2026; die erste Sitzung danach lief ohne Fehler, `sias traces` meldet seitdem
 nur noch die alten Besuche mit Kennung „von einer Erweiterung“ (vom 06./07.12.), die fehlenden
 getippten Aufrufe und die Shell-Historie.
 
@@ -661,15 +661,15 @@ getippten Aufrufe und die Shell-Historie.
 
 Am 13.12.2026 gestrichen (Entscheidung des Nutzers): der Geräte-Klassifikator (10.3, AUC über
 30 Rausch-Sitzungen) und der Kill-Test (10.4, 24 h Betriebszeit ausgeschaltet). Befehle und Code
-dazu sind entfernt. Ob das Rauschen zu deinem Surfen passt, zeigen `sias sitzungen` und
-`sias seitenzeit`; was ein Programm mit deinen Rechten von sias sieht, zeigt `sias spuren`.
+dazu sind entfernt. Ob das Rauschen zu deinem Surfen passt, zeigen `sias sessions` und
+`sias pagetime`; was ein Programm mit deinen Rechten von sias sieht, zeigt `sias traces`.
 
 ## Abnahme 10.5 (über die Betriebszeit)
 
 Der Rechner ist nachts aus; „7 Tage“ heißen deshalb Betriebszeit über mehrere Tage
 (Entscheidung 08.12.2026). Einen Netz-Mitschnitt gibt es nicht (ebenfalls entschieden).
 
-**10.5, `sias messung`:** Der Dienst schreibt, solange sias an ist, jede Minute eine Stichprobe nach
+**10.5, `sias metrics`:** Der Dienst schreibt, solange sias an ist, jede Minute eine Stichprobe nach
 `~/.local/state/reading-helper/messung/` (30 Tage aufbewahrt): ob eine Sitzung läuft, Speicher des
 Daemons, Gesamtspeicher deines Brave (PSS, ohne Test-Instanz), Last, Datenvolumen des Tages und Monats.
 Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
@@ -686,7 +686,7 @@ Ausgewertet wird über 7 Betriebstage (Tage mit Sitzung):
 Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Scrollen, Pause, gesamt, und ob die Seite nur eine
 Ansicht war. Nur Zahlen, keine Adressen.
 Anlass: Am 12.12.2026 blieben Seiten in echten Sitzungen viel länger vorn als geplant, in der
-Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“, `sias seitenzeit` wertet
+Test-Instanz kaum. `sias drive` zeigt dieselben Zahlen als Zeile „Zeit:“, `sias pagetime` wertet
 sie je Sitzung aus. Endet eine Sitzung mitten auf einer Seite, steht dort auch der Grund.
 
 ## Aufbau

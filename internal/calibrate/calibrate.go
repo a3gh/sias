@@ -143,68 +143,68 @@ const SessionGap = defaults.SessionGap
 
 // Stats are the stored distributions.
 type Stats struct {
-	CreatedAt          time.Time      `json:"erzeugt_am"`
-	Period             [2]string      `json:"zeitraum"`
-	Days               int            `json:"tage"`
-	Visits             int            `json:"besuche"`
-	Sessions           int            `json:"sitzungen"`
-	WeekProfile        [7][24]float64 `json:"wochenprofil"` // share of visits per weekday (0=Mon) x hour
-	SessionsPerDay     Quantile       `json:"sitzungen_pro_tag"`
-	SessionDurationMin Quantile       `json:"sitzungsdauer_min"`
+	CreatedAt          time.Time      `json:"created_at" alias:"erzeugt_am"`
+	Period             [2]string      `json:"period" alias:"zeitraum"`
+	Days               int            `json:"days" alias:"tage"`
+	Visits             int            `json:"visits" alias:"besuche"`
+	Sessions           int            `json:"sessions" alias:"sitzungen"`
+	WeekProfile        [7][24]float64 `json:"week_profile" alias:"wochenprofil"` // share of visits per weekday (0=Mon) x hour
+	SessionsPerDay     Quantile       `json:"sessions_per_day" alias:"sitzungen_pro_tag"`
+	SessionDurationMin Quantile       `json:"session_duration_min" alias:"sitzungsdauer_min"`
 	// Sessions on this computer (without visits via sync): starts per weekday × hour and time in
 	// sessions in hours (plus 5 min lead-in per session). Together with the uptime this gives the
 	// start rate per operating hour and the share of uptime in which you browse.
-	Starts         [7][24]float64 `json:"sitzungsstarts"`
-	InSessionHours float64        `json:"in_sitzung_std"`
+	Starts         [7][24]float64 `json:"session_starts" alias:"sitzungsstarts"`
+	InSessionHours float64        `json:"in_session_hours" alias:"in_sitzung_std"`
 	// Uptime: when the computer ran in the same period, in hours per weekday × hour (boot list,
 	// internal/uptime); empty = unknown. Set by the caller, not by Compute.
-	Uptime          [7][24]float64     `json:"laufzeit_std"`
-	PagesPerSession Quantile           `json:"seiten_pro_sitzung"`
-	DwellSec        Quantile           `json:"verweildauer_sek"`
-	GapInSessionSec Quantile           `json:"abstand_in_sitzung_sek"`
-	Transitions     map[string]float64 `json:"uebergaenge"` // share link/typed/bookmark/search/...
+	Uptime          [7][24]float64     `json:"uptime_hours" alias:"laufzeit_std"`
+	PagesPerSession Quantile           `json:"pages_per_session" alias:"seiten_pro_sitzung"`
+	DwellSec        Quantile           `json:"dwell_sec" alias:"verweildauer_sek"`
+	GapInSessionSec Quantile           `json:"gap_in_session_sec" alias:"abstand_in_sitzung_sek"`
+	Transitions     map[string]float64 `json:"transitions" alias:"uebergaenge"` // share link/typed/bookmark/search/...
 	// New tabs (P4): share of links opened in a new tab, split into links to the same site and to
 	// another one. Entry: share of "other site in new tab" among all links to another site in a
 	// new tab or without origin – that is how the noise opens entries and searches (an extension
 	// cannot produce typed visits).
-	NewTabSame  float64 `json:"neuer_tab_gleiche_seite"`
-	NewTabOther float64 `json:"neuer_tab_andere_seite"`
-	NewTabEntry float64 `json:"neuer_tab_einstieg"`
+	NewTabSame  float64 `json:"new_tab_same_page" alias:"neuer_tab_gleiche_seite"`
+	NewTabOther float64 `json:"new_tab_other_page" alias:"neuer_tab_andere_seite"`
+	NewTabEntry float64 `json:"new_tab_entry" alias:"neuer_tab_einstieg"`
 	// number of link visits per origin (synced ones excluded), basis of the shares.
-	LinksSame     int `json:"links_gleiche_seite"`
-	LinksOther    int `json:"links_andere_seite"`
-	LinksNoOrigin int `json:"links_ohne_herkunft"`
+	LinksSame     int `json:"links_same_page" alias:"links_gleiche_seite"`
+	LinksOther    int `json:"links_other_page" alias:"links_andere_seite"`
+	LinksNoOrigin int `json:"links_no_origin" alias:"links_ohne_herkunft"`
 	// LinksView: new views within a page (no click to a new page, no new tab); they do not
 	// count in the shares.
-	LinksView int `json:"links_ansichten"`
+	LinksView int `json:"links_views" alias:"links_ansichten"`
 	// ReadTime (P4): foreground time per page in seconds, by page type, from 1 s on (below are
 	// transit pages); ReadTimeN: number of pages per type.
-	ReadTimeSearch Quantile `json:"lesezeit_suche_sek"`
-	ReadTimeStart  Quantile `json:"lesezeit_start_sek"`
-	ReadTimePage   Quantile `json:"lesezeit_seite_sek"`
-	ReadTimeN      [3]int   `json:"lesezeit_anzahl"`
+	ReadTimeSearch Quantile `json:"read_time_search_sec" alias:"lesezeit_suche_sek"`
+	ReadTimeStart  Quantile `json:"read_time_start_sec" alias:"lesezeit_start_sek"`
+	ReadTimePage   Quantile `json:"read_time_page_sec" alias:"lesezeit_seite_sek"`
+	ReadTimeN      [3]int   `json:"read_time_count" alias:"lesezeit_anzahl"`
 	// View: time per view within a page (web apps), from ViewFrom on; ViewN: count.
-	View  Quantile `json:"ansicht_sek"`
-	ViewN int      `json:"ansicht_anzahl"`
+	View  Quantile `json:"view_sec" alias:"ansicht_sek"`
+	ViewN int      `json:"view_count" alias:"ansicht_anzahl"`
 	// Pausen: share of gaps over PauseFrom before a new page (within a session) and their length –
 	// another window, a conversation, coffee.
-	PausesShare float64 `json:"pausen_anteil"`
+	PausesShare float64 `json:"pause_share" alias:"pausen_anteil"`
 	// Searches (12.12.2026): share of new queries among the new pages; share with an opened result;
 	// share of searches without a result that are directly followed by the next search.
-	SearchN     int      `json:"suchen_anzahl"`
-	SearchShare float64  `json:"suchen_anteil"`
-	SearchHit   float64  `json:"suche_treffer"`
-	SearchAgain float64  `json:"suche_erneut"`
-	PausesSec   Quantile `json:"pausen_sek"`
+	SearchN     int      `json:"search_count" alias:"suchen_anzahl"`
+	SearchShare float64  `json:"search_share" alias:"suchen_anteil"`
+	SearchHit   float64  `json:"search_hits" alias:"suche_treffer"`
+	SearchAgain float64  `json:"search_again" alias:"suche_erneut"`
+	PausesSec   Quantile `json:"pause_sec" alias:"pausen_sek"`
 	// New pages: without views within a page, reloads, maps, repetitions of the same search and
 	// bookmarks (folder opened at once). AbstandNeu: time between two of them.
-	NewPages  int      `json:"neue_seiten"`
-	GapNewSec Quantile `json:"abstand_neue_seiten_sek"`
+	NewPages  int      `json:"new_pages" alias:"neue_seiten"`
+	GapNewSec Quantile `json:"gap_new_pages_sec" alias:"abstand_neue_seiten_sek"`
 
 	// Maps (P4): share of sessions with Google Maps and views per trip (visits on Maps without a
 	// longer interruption).
-	MapSessions float64  `json:"karten_sitzungen"`
-	MapViews    Quantile `json:"karten_ansichten"`
+	MapSessions float64  `json:"map_sessions" alias:"karten_sitzungen"`
+	MapViews    Quantile `json:"map_views" alias:"karten_ansichten"`
 }
 
 // Quantile summarises a distribution.
@@ -214,7 +214,7 @@ type Quantile struct {
 	P50  float64 `json:"p50"`
 	P75  float64 `json:"p75"`
 	P90  float64 `json:"p90"`
-	Mean float64 `json:"mittel"`
+	Mean float64 `json:"mean" alias:"mittel"`
 }
 
 // Chromium timestamp: microseconds since 1601-01-01 UTC. The difference to the Unix epoch does
@@ -376,7 +376,7 @@ func scanVisits(profileDir string, since time.Time, keep func(uint32) bool, fn f
 	})
 }
 
-// WithHistory: withHistory for other packages (sias spuren).
+// WithHistory: withHistory for other packages (sias traces).
 func WithHistory(profileDir string, fn func(*sql.DB) error) error { return withHistory(profileDir, fn) }
 
 // withHistory copies the history file to a private directory under $XDG_RUNTIME_DIR

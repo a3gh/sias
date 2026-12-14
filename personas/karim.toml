@@ -1,71 +1,71 @@
 [persona]
 id = "karim"
-profil = "Privat"
+profile = "Privat"
 avatar = "mond"
-beschreibung = "29, Schichtarbeiter Logistik, Single; Erwachseneninhalte intensiv, Fußball, Jobs, Nachrichten ar/de"
-sprachen = { de = 0.45, ar = 0.35, en = 0.2 }
+description = "29, Schichtarbeiter Logistik, Single; Erwachseneninhalte intensiv, Fußball, Jobs, Nachrichten ar/de"
+languages = { de = 0.45, ar = 0.35, en = 0.2 }
 accept_language = "de-DE,de;q=0.9,ar;q=0.8,en;q=0.7"
-suchmaschinen = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
-erwachsen = 0.45
+search_engines = { "www.google.com" = 0.7, "search.brave.com" = 0.3 }
+adult = 0.45
 
-[entdeckung]
-stammseiten = 0.7
-neu_im_thema = 0.2
-abdriften = 0.1
-max_tiefe = 12
+[discovery]
+core_sites = 0.7
+new_in_topic = 0.2
+drift_away = 0.1
+max_depth = 12
 pdf = false
 
 # Adult content: allow list only (spec F-X1a–c). Navigate freely within the platforms;
 # search terms come from the platforms' own categories, in the respective
 # language version (de/en/ar), and pass the title/tag filter F-X1b.
-[[bereich]]
+[[area]]
 name = "erwachsen"
-art = "fokus"
-gewicht = 0.45
-seiten = [
+kind = "fokus"
+weight = 0.45
+pages = [
   "de.pornhub.com", "xhamster.com", "www.xvideos.com", "www.youporn.com", "www.redtube.com",
   "www.xnxx.com", "www.eporner.com", "spankbang.com",
 ]
-suchen_quelle = "plattform-kategorien"
-sprachversionen = ["de", "en", "ar"]
-themen = []
+search_source = "plattform-kategorien"
+lang_versions = ["de", "en", "ar"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "fussball"
-art = "alltag"
-gewicht = 0.2
-seiten = [
+kind = "alltag"
+weight = 0.2
+pages = [
   "www.kicker.de", "www.transfermarkt.de", "www.sport1.de", "www.kooora.com", "www.yallakora.com",
   "www.filgoal.com", "www.oddsportal.com", "www.flashscore.de", "www.youtube.com",
 ]
-suchen.de = ["bundesliga tabelle", "champions league highlights", "transfer gerüchte"]
-suchen.ar = ["نتائج مباريات اليوم", "أهداف مباراة", "ترتيب الدوري الألماني"]
-suchen.en = ["premier league highlights", "betting odds champions league"]
-themen = ["fußball", "bundesliga", "tor", "كرة القدم", "مباراة", "football"]
+searches.de = ["bundesliga tabelle", "champions league highlights", "transfer gerüchte"]
+searches.ar = ["نتائج مباريات اليوم", "أهداف مباراة", "ترتيب الدوري الألماني"]
+searches.en = ["premier league highlights", "betting odds champions league"]
+topics = ["fußball", "bundesliga", "tor", "كرة القدم", "مباراة", "football"]
 
-[[bereich]]
+[[area]]
 name = "arbeit"
-art = "arbeit"
-gewicht = 0.1
-seiten = ["www.stepstone.de", "de.indeed.com", "www.arbeitsagentur.de/jobsuche", "www.zeitarbeit.de", "www.gehalt.de"]
-suchen.de = ["staplerfahrer job nachtschicht", "lagerlogistik gehalt", "schichtzulage steuerfrei"]
-themen = ["lager", "logistik", "schicht", "job"]
+kind = "arbeit"
+weight = 0.1
+pages = ["www.stepstone.de", "de.indeed.com", "www.arbeitsagentur.de/jobsuche", "www.zeitarbeit.de", "www.gehalt.de"]
+searches.de = ["staplerfahrer job nachtschicht", "lagerlogistik gehalt", "schichtzulage steuerfrei"]
+topics = ["lager", "logistik", "schicht", "job"]
 
-[[bereich]]
+[[area]]
 name = "nachrichten-gaming"
-art = "alltag"
-gewicht = 0.2
-seiten = [
+kind = "alltag"
+weight = 0.2
+pages = [
   "www.aljazeera.net", "www.bild.de", "www.tagesschau.de", "www.youtube.com",
   "www.reddit.com/r/de", "store.steampowered.com", "www.amazon.de",
 ]
-suchen.ar = ["أخبار اليوم", "أفضل ألعاب البلايستيشن"]
-suchen.de = ["nachrichten heute", "fifa ultimate team tipps"]
-themen = []
+searches.ar = ["أخبار اليوم", "أفضل ألعاب البلايستيشن"]
+searches.de = ["nachrichten heute", "fifa ultimate team tipps"]
+topics = []
 
-[[bereich]]
+[[area]]
 name = "abschweifung"
-art = "abschweifung"
-gewicht = 0.05
-seiten = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
-themen = []
+kind = "abschweifung"
+weight = 0.05
+pages = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "ar.wikipedia.org/wiki/خاص:صفحة_عشوائية"]
+topics = []
