@@ -1,7 +1,7 @@
 # Persona-Generator (F-P6) – Entwurf
 
 Stand 15.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. Die Entscheidungen stehen in Abschnitt 7.
-**G1 in Teilen gebaut** (Abschnitt 9).
+**G1 in Teilen und G2 gebaut** (Abschnitte 9 und 10).
 
 ## 1. Warum
 
@@ -160,5 +160,22 @@ Offen in G1:
   gehören in den Katalog und klassifizieren dann auch die Basis-Persona (F-P5) – das verschiebt dort
   die Anteile und braucht Abstimmung. Arabische Wörter fehlen im Wörterbuch.
 - **Weitere Länder** in `regions.toml` (heute DE, AT, CH, GB, US) und Länderseiten für mehr
-  Kategorien. Die Länderseiten sind gegen die Sperrlisten geprüft, aber noch nicht in der
-  Test-Instanz aufgerufen (G2).
+  Kategorien. Die Länderseiten sind gegen die Sperrlisten geprüft; aufgerufen werden sie
+  mit `draft test` (G2) bei jedem Entwurf, der sie enthält.
+
+## 10. Stand G2 (15.12.2026)
+
+- `sias persona draft test <id> [-drop]` ruft jede Startseite des Entwurfs einmal in der Test-Instanz
+  auf (dieselbe Prüfung wie `sias drive <persona> -testinstance -startpages`, jetzt auch mit
+  `-draft`). Das Ergebnis liegt als `<id>.check.json` neben dem Entwurf; ein neuer Test ergänzt den
+  alten (nicht erreichte Seiten behalten ihr Ergebnis).
+- Einordnung (`drive.SeedVerdict`): **hart** = Fehlerseite, Sperrseite, leer, vom Filter gesperrt,
+  „Zustimmen oder Abo“ – die Seite taugt für kein Profil. **Weich** = Captcha, kaum Links,
+  Rate-Limit, Lesefehler – kann am frischen Test-Profil liegen und wird nur angezeigt.
+- `-drop` streicht die hart durchgefallenen Seiten gleich. `draft show` zeigt den Test.
+- `draft accept` verlangt einen Test ohne harte Fehler und ohne ungetestete Seiten; `-untested`
+  übergeht das bewusst.
+- Ein Entwurf surft nie: Mit `-draft` gibt es keine Entdeckung und keine gelernten Suchbegriffe, nur
+  den einen Aufruf je Startseite. Die Aufrufe zählen wie jede Test-Sitzung ins Budget.
+- Live geprüft am 15.12.2026: Entwurf mit 21 Startseiten in gut einer Minute, 20 ok, 1 weich
+  (kaum Links).

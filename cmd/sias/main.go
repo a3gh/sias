@@ -28,6 +28,7 @@ import (
 	"sias/internal/daemon"
 	"sias/internal/discover"
 	"sias/internal/drive"
+	"sias/internal/generator"
 	"sias/internal/persona"
 	"sias/internal/probe"
 	"sias/internal/safety"
@@ -1055,6 +1056,7 @@ func cmdDrive(args []string) error {
 	seedcheck := fs.Bool("startpages", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstance)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	mapstest := fs.Bool("mapstest", false, "gleich zu Beginn und danach oft ein Maps-Ausflug (Test)")
+	draft := fs.Bool("draft", false, "Entwurf des Generators statt einer Persona (nur mit -testinstance -startpages)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
@@ -1067,18 +1069,33 @@ func cmdDrive(args []string) error {
 		*steps = 0 // -minutes alone: the duration counts, not the default page count
 	}
 
-	ps, err := persona.LoadDir(persona.DirFromEnv())
-	if err != nil {
-		return err
-	}
 	var p *persona.Persona
-	for _, x := range ps {
-		if x.Persona.ID == id {
-			p = x
+	var drafts generator.Drafts
+	var err error
+	if *draft {
+		// A draft never surfs: only its start pages are called up once, in the test instance.
+		if !*testInst || !*seedcheck {
+			return errors.New("-draft nur mit -testinstance -startpages")
 		}
-	}
-	if p == nil {
-		return fmt.Errorf("Persona %q nicht gefunden", id)
+		if drafts, err = draftsDir(); err != nil {
+			return err
+		}
+		if p, err = drafts.Load(id); err != nil {
+			return err
+		}
+	} else {
+		ps, err := persona.LoadDir(persona.DirFromEnv())
+		if err != nil {
+			return err
+		}
+		for _, x := range ps {
+			if x.Persona.ID == id {
+				p = x
+			}
+		}
+		if p == nil {
+			return fmt.Errorf("Persona %q nicht gefunden", id)
+		}
 	}
 	// Same limit as in the daemon (daemon.Eligible): personas with a high adult share only browse
 	// once the allow list F-X1a exists – not in the test instance either.
@@ -1182,11 +1199,11 @@ func cmdDrive(args []string) error {
 		go wm.WatchVirt(ctx, b, 2*time.Second, logf)
 	}
 	var disc *discover.Store
-	if st, err := state.Load(); err == nil {
+	if st, err := state.Load(); err == nil && !*draft {
 		disc = daemon.PrepareDiscovery(st, p, filepath.Join(sd, "blocklists"), logf, logf)
 	}
 	var queries *discover.Store
-	if disc == nil {
+	if disc == nil && !*draft {
 		if queries = daemon.PrepareQueries(p, logf); queries != nil {
 			defer func() {
 				if err := queries.Save(); err != nil {
@@ -1203,7 +1220,34 @@ func cmdDrive(args []string) error {
 			}
 		}()
 	}
+	var seeds []generator.PageResult
+	if *draft {
+		defer func() {
+			if len(seeds) == 0 {
+				return
+			}
+			// Merge with the last test: pages not reached this time keep their old result.
+			c := generator.Check{Time: time.Now(), Results: seeds}
+			if old, _ := drafts.LoadCheck(id); old != nil {
+				got := map[string]bool{}
+				for _, r := range seeds {
+					got[r.Page] = true
+				}
+				for _, r := range old.Results {
+					if !got[r.Page] {
+						c.Results = append(c.Results, r)
+					}
+				}
+			}
+			if err := drafts.SaveCheck(id, c); err != nil {
+				fmt.Fprintln(os.Stderr, "Testergebnis speichern:", err)
+			}
+		}()
+	}
 	return drive.Run(ctx, p, drive.Options{
+		OnSeed: func(page, status string) {
+			seeds = append(seeds, generator.PageResult{Page: page, Status: status, Verdict: drive.SeedVerdict(status)})
+		},
 		Start:     *start,
 		Discovery: disc,
 		Queries:   queries,

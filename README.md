@@ -360,8 +360,8 @@ Datenschutz-Einstellungen gleicht sias beim nächsten Beenden von Brave selbst a
 
 **Neue Persona aus Stichworten (F-P6, erster Teil):** `sias persona new -keywords "Linux, Fußball,
 Rezepte" -profile "Mia" -languages de=0.7,en=0.3 -offline` legt einen **Entwurf** an (Seiten aus dem
-eingebauten Katalog, Streuung fest je Installation). `sias persona draft show|drop|accept|discard`
-zeigt, kürzt, übernimmt oder verwirft ihn; erst nach `accept` und dem Profil wie oben kommt er in die
+eingebauten Katalog, Streuung fest je Installation). `sias persona draft show|drop|test|accept|discard`
+zeigt, kürzt, testet (jede Startseite einmal in der Test-Instanz), übernimmt oder verwirft ihn; erst nach `accept` und dem Profil wie oben kommt er in die
 Mischung. Stand und Grenzen: PERSONA-GENERATOR.md, Abschnitt 9.
 
 ## Basis-Persona (F-P5)

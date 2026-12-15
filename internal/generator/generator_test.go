@@ -240,3 +240,46 @@ func TestRegions(t *testing.T) {
 		t.Errorf("unbekannte Region: %q %v", r.Region, r.Persona.Persona.Places)
 	}
 }
+
+func TestCheck(t *testing.T) {
+	k := catalog(t)
+	r, err := Generate(k, sample, Seed("a", sample), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Drafts{Dir: t.TempDir()}
+	if _, err := d.Save(r.Persona, ""); err != nil {
+		t.Fatal(err)
+	}
+	id := r.Persona.Persona.ID
+	if err := d.RequireTested(r.Persona); err == nil {
+		t.Fatal("ungetestet angenommen")
+	}
+	var c Check
+	for _, a := range r.Persona.Areas {
+		for _, pg := range a.Pages {
+			c.Results = append(c.Results, PageResult{pg, "ok (20 Links)", "ok"})
+		}
+	}
+	c.Results[0] = PageResult{c.Results[0].Page, "FEHLERSEITE", "hard"}
+	c.Results[1] = PageResult{c.Results[1].Page, "CAPTCHA", "soft"}
+	if err := d.SaveCheck(id, c); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RequireTested(r.Persona); err == nil || !strings.Contains(err.Error(), "durchgefallen") {
+		t.Fatalf("harter Fehler nicht gemeldet: %v", err)
+	}
+	p, err := d.Drop(id, c.Results[0].Page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RequireTested(p); err != nil {
+		t.Fatalf("nach dem Streichen: %v", err)
+	}
+	if err := d.Discard(id); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := d.LoadCheck(id); c != nil {
+		t.Error("Testergebnis nach discard noch da")
+	}
+}

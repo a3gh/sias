@@ -34,6 +34,9 @@ func (s *session) checkSeeds(ctx context.Context) []seedResult {
 			}
 			st := s.checkSeed(ctx, seed)
 			s.o.Log("  %-45s %s", seed, st)
+			if s.o.OnSeed != nil && !strings.HasPrefix(st, "abgebrochen") {
+				s.o.OnSeed(seed, st)
+			}
 			out = append(out, seedResult{seed, st})
 			if strings.HasPrefix(st, "abgebrochen") {
 				return out
@@ -112,4 +115,19 @@ func (s *session) checkSeed(ctx context.Context, seed string) string {
 		return fmt.Sprintf("KAUM LINKS (%d%s) – Einwilligungsseite oder Seite lädt per Skript nach?", len(pg.Links), note)
 	}
 	return fmt.Sprintf("ok (%d Links%s)", len(pg.Links), note)
+}
+
+// SeedVerdict sorts a start page result: "ok"; "hard" = the page is unusable for every profile
+// (error page, block page, empty, filter, consent-or-subscribe wall); "soft" = possibly due to the
+// fresh test profile or a slow page (captcha, few links, rate limit, read errors).
+func SeedVerdict(status string) string {
+	switch {
+	case strings.HasPrefix(status, "ok"):
+		return "ok"
+	case strings.HasPrefix(status, "FEHLERSEITE"), strings.HasPrefix(status, "SPERRSEITE"),
+		strings.HasPrefix(status, "LEER"), strings.HasPrefix(status, "vom Filter gesperrt"),
+		strings.HasPrefix(status, "ZUSTIMMEN ODER ABO"):
+		return "hard"
+	}
+	return "soft"
 }

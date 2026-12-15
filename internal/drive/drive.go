@@ -64,6 +64,8 @@ type Options struct {
 	Now time.Time
 	// SeedCheck: test instance only – visit every start page once and report the result.
 	SeedCheck bool
+	// OnSeed: with SeedCheck, the result of every start page (status as in the log, see SeedVerdict).
+	OnSeed func(page, status string)
 	// TabTest: test only – background tabs, switching and reloading much more often (F-N4).
 	TabTest bool
 	// MapsTest: test only – a Maps trip right at the start and often afterwards.

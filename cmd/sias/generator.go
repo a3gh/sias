@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -72,6 +73,15 @@ type draftReport struct {
 	Problems  []string           `json:"problems"` // validation; empty = valid
 	Blocked   []blockedPage      `json:"blocked"`  // pages on block lists or in blocked UT1 categories
 	ListsOK   bool               `json:"lists_ok"` // block lists present (accept needs them)
+	Test      draftTest          `json:"test"`     // start page test in the test instance (G2)
+}
+
+// draftTest: state of the start page test.
+type draftTest struct {
+	Time     *time.Time             `json:"time,omitempty"` // last test; null = never tested
+	Untested []string               `json:"untested"`       // pages without a result
+	Hard     []generator.PageResult `json:"hard"`           // failed: unusable, accept refuses
+	Soft     []generator.PageResult `json:"soft"`           // conspicuous, maybe the fresh test profile
 }
 
 // blockedPage: a start page the safety check rejects.
@@ -171,6 +181,31 @@ func newDraftReport(p *persona.Persona, file string) draftReport {
 	if r.Blocked == nil {
 		r.Blocked = []blockedPage{}
 	}
+	r.Test = draftTest{Untested: []string{}, Hard: []generator.PageResult{}, Soft: []generator.PageResult{}}
+	if d, err := draftsDir(); err == nil {
+		c, err := d.LoadCheck(p.Persona.ID)
+		if err != nil {
+			r.Problems = append(r.Problems, "Testergebnis: "+err.Error())
+		}
+		u, h := generator.TestState(p, c)
+		r.Test.Untested = append(r.Test.Untested, u...)
+		r.Test.Hard = append(r.Test.Hard, h...)
+		if c != nil {
+			t := c.Time
+			r.Test.Time = &t
+			pages := map[string]bool{}
+			for _, a := range p.Areas {
+				for _, x := range a.Pages {
+					pages[x] = true
+				}
+			}
+			for _, x := range c.Results {
+				if x.Verdict == "soft" && pages[x.Page] {
+					r.Test.Soft = append(r.Test.Soft, x)
+				}
+			}
+		}
+	}
 	return r
 }
 
@@ -208,6 +243,24 @@ func printDraft(r draftReport) {
 		fmt.Println("  ✗ Sperrlisten fehlen – übernehmen geht erst nach: sias blocklists update")
 	} else if len(r.Blocked) == 0 {
 		fmt.Println("  ✓ keine Seite auf Sperrlisten oder in gesperrten UT1-Kategorien")
+	}
+	switch {
+	case r.Test.Time == nil:
+		fmt.Println("  · Startseiten noch nicht getestet – sias persona draft test " + r.ID)
+	default:
+		fmt.Printf("  Test in der Test-Instanz vom %s:\n", r.Test.Time.Format("02.01. 15:04"))
+		for _, x := range r.Test.Hard {
+			fmt.Printf("  ✗ %s: %s\n", x.Page, x.Status)
+		}
+		for _, x := range r.Test.Soft {
+			fmt.Printf("  · %s: %s\n", x.Page, x.Status)
+		}
+		if len(r.Test.Untested) > 0 {
+			fmt.Printf("  · %d Seite(n) ohne Ergebnis\n", len(r.Test.Untested))
+		}
+		if len(r.Test.Hard) == 0 && len(r.Test.Untested) == 0 {
+			fmt.Println("  ✓ alle Startseiten erreichbar")
+		}
 	}
 	if r.File != "" {
 		fmt.Println("Datei:", r.File)
@@ -313,7 +366,7 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | accept <id> | discard <id>] [-json]")
+	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | test <id> [-drop] | accept <id> [-untested] | discard <id>] [-json]")
 	if len(args) == 0 {
 		ids, err := d.List()
 		if err != nil {
@@ -364,8 +417,19 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 		fmt.Printf("%s gestrichen.\n", args[2])
 		printDraft(r)
 		return nil
-	case args[0] == "accept" && len(args) == 2:
-		dst, err := d.Accept(args[1], persona.DirFromEnv(), checkDraft)
+	case args[0] == "test" && (len(args) == 2 || len(args) == 3 && args[2] == "-drop"):
+		return draftTestRun(d, args[1], len(args) == 3, asJSON)
+	case args[0] == "accept" && (len(args) == 2 || len(args) == 3 && args[2] == "-untested"):
+		untested := len(args) == 3
+		dst, err := d.Accept(args[1], persona.DirFromEnv(), func(p *persona.Persona) error {
+			if err := checkDraft(p); err != nil {
+				return err
+			}
+			if untested {
+				return nil
+			}
+			return d.RequireTested(p)
+		})
 		if err != nil {
 			return err
 		}
@@ -390,4 +454,60 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 		return nil
 	}
 	return usage
+}
+
+// draftTestRun: sias persona draft test – every start page of the draft once in the test instance
+// (sias drive <id> -draft -testinstance -startpages); -drop removes the pages that failed hard.
+func draftTestRun(d generator.Drafts, id string, drop, asJSON bool) error {
+	if _, err := d.Load(id); err != nil {
+		return err
+	}
+	run := func() error { return cmdDrive([]string{id, "-draft", "-testinstance", "-startpages", "-fast"}) }
+	var err error
+	if asJSON {
+		// The session log goes to stderr, stdout carries only the JSON.
+		out := os.Stdout
+		os.Stdout = os.Stderr
+		err = run()
+		os.Stdout = out
+	} else {
+		err = run()
+	}
+	if err != nil {
+		return err
+	}
+	p, err := d.Load(id)
+	if err != nil {
+		return err
+	}
+	var notes []string
+	if drop {
+		c, err := d.LoadCheck(id)
+		if err != nil {
+			return err
+		}
+		_, hard := generator.TestState(p, c)
+		if len(hard) > 0 {
+			gone := map[string]bool{}
+			for _, h := range hard {
+				gone[h.Page] = true
+			}
+			n, err := generator.RemovePages(p, gone)
+			if err != nil {
+				return fmt.Errorf("alle Seiten durchgefallen – Entwurf verwerfen: sias persona draft discard %s", id)
+			}
+			if _, err := d.Save(p, fmt.Sprintf("%d im Test durchgefallene Seite(n) gestrichen.", n)); err != nil {
+				return err
+			}
+			notes = append(notes, fmt.Sprintf("%d durchgefallene Seite(n) gestrichen", n))
+		}
+	}
+	r := newDraftReport(p, "")
+	r.Notes = notes
+	if asJSON {
+		return printJSON(r)
+	}
+	fmt.Println()
+	printDraft(r)
+	return nil
 }
