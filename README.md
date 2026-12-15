@@ -359,8 +359,9 @@ neue Profil wechseln, Erweiterung laden (oben) → Profil wieder schließen. Spr
 Datenschutz-Einstellungen gleicht sias beim nächsten Beenden von Brave selbst an.
 
 **Neue Persona aus Stichworten (F-P6, erster Teil):** `sias persona new -keywords "Linux, Fußball,
-Rezepte" -profile "Mia" -languages de=0.7,en=0.3 -offline` legt einen **Entwurf** an (Seiten aus dem
-eingebauten Katalog, Streuung fest je Installation). `sias persona draft show|drop|test|accept|discard`
+Rezepte" -profile "Mia" -languages de=0.7,en=0.3` legt einen **Entwurf** an: Seiten aus dem
+eingebauten Katalog, dazu eine Suchernte in der Test-Instanz (jedes Stichwort einmal gesucht, passende
+Treffer-Domains nach der Prüfkette; `-offline` lässt sie weg). Streuung fest je Installation. `sias persona draft show|drop|test|accept|discard`
 zeigt, kürzt, testet (jede Startseite einmal in der Test-Instanz), übernimmt oder verwirft ihn; erst nach `accept` und dem Profil wie oben kommt er in die
 Mischung. Stand und Grenzen: PERSONA-GENERATOR.md, Abschnitt 9.
 

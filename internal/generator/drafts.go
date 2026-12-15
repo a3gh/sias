@@ -171,6 +171,7 @@ func (d Drafts) Accept(id, dir string, check func(*persona.Persona) error) (stri
 		return "", err
 	}
 	_ = os.Remove(d.checkPath(id))
+	_ = os.Remove(filepath.Join(d.Dir, id+".input.json"))
 	return dst, os.Remove(d.path(id))
 }
 
@@ -180,6 +181,7 @@ func (d Drafts) Discard(id string) error {
 		return fmt.Errorf("ungültige ID %q", id)
 	}
 	_ = os.Remove(d.checkPath(id))
+	_ = os.Remove(filepath.Join(d.Dir, id+".input.json"))
 	err := os.Remove(d.path(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("kein Entwurf %q", id)

@@ -1,7 +1,7 @@
 # Persona-Generator (F-P6) – Entwurf
 
 Stand 15.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. Die Entscheidungen stehen in Abschnitt 7.
-**G1 in Teilen und G2 gebaut** (Abschnitte 9 und 10).
+**G1 in Teilen, G2 und G3 gebaut** (Abschnitte 9–11).
 
 ## 1. Warum
 
@@ -179,3 +179,28 @@ Offen in G1:
   den einen Aufruf je Startseite. Die Aufrufe zählen wie jede Test-Sitzung ins Budget.
 - Live geprüft am 15.12.2026: Entwurf mit 21 Startseiten in gut einer Minute, 20 ok, 1 weich
   (kaum Links).
+
+## 11. Stand G3 (15.12.2026)
+
+- `persona new` ohne `-offline` erntet gleich nach dem Erzeugen; `sias persona draft harvest <id>`
+  wiederholt das (die Eingaben liegen als `<id>.input.json` neben dem Entwurf).
+- Ablauf in der Test-Instanz (`sias drive <id> -draft -testinstance -harvest`): jedes Stichwort
+  einmal suchen, Stichworte ohne Katalog-Kategorie zusätzlich mit „forum“. Gelesen wird nur die
+  Ergebnisseite, kein Treffer wird geöffnet.
+- **Quelle:** zuerst die skriptfreie HTML-Seite von DuckDuckGo (`html.duckduckgo.com`, nur für die
+  Ernte zugelassen), dann Brave Search. Brave Search lieferte im Test kaum Treffer: die Ergebnisse
+  laden per Skript nach, sichtbar waren vor allem Normdaten-Links des Infokastens (wikidata, d-nb …).
+- **Auswahl:** nur Treffer, deren Linktext oder Pfad das Stichwort nennt (Wortstamm, 5 Buchstaben);
+  ohne Plattformen (Katalog-Liste „neutral“ plus Pinterest, GitHub, IMDb, Wörterbücher …), ohne
+  schon vorhandene Seiten, dann die Prüfkette für neue Domains (`discover.CheckChain`: Sperrlisten,
+  UT1-Kategorien, Wörter im Hostnamen).
+- **Einbau:** Stichwort mit Katalog-Bereich: bis zu 4 Seiten dazu. Stichwort ohne: eigener Bereich
+  `fokus` mit bis zu 8 Seiten (mindestens 3, sonst „zu wenig brauchbare Treffer“). Neue Bereiche
+  teilen sich den Themenanteil; Alltag und Abschweifung bleiben, wie sie waren.
+- Die geernteten Seiten sind ungetestet, bis `draft test` sie aufruft; `accept` verlangt das.
+- Live geprüft am 15.12.2026 mit „Grillen, Fotografie, Angeln“: 5 Suchen, 18 neue Seiten (Foto- und
+  Angelforen, Grillseiten), Startseiten-Test 44 Seiten, 1 hart durchgefallen und gestrichen.
+
+Offen: verwandte Suchen liefert die HTML-Seite von DuckDuckGo nicht (Brave Search schon, ohne
+Treffer); Suchbegriffe kommen daher aus Stichworten und Katalog. Ohne `duckduckgo.com` in den
+Suchmaschinen der Persona fällt die Ernte auf Brave Search zurück.

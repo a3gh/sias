@@ -1056,7 +1056,8 @@ func cmdDrive(args []string) error {
 	seedcheck := fs.Bool("startpages", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstance)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
 	mapstest := fs.Bool("mapstest", false, "gleich zu Beginn und danach oft ein Maps-Ausflug (Test)")
-	draft := fs.Bool("draft", false, "Entwurf des Generators statt einer Persona (nur mit -testinstance -startpages)")
+	draft := fs.Bool("draft", false, "Entwurf des Generators statt einer Persona (nur mit -testinstance und -startpages oder -harvest)")
+	harvest := fs.Bool("harvest", false, "Suchernte: die Stichworte des Entwurfs einmal suchen (nur mit -draft -testinstance)")
 	if len(args) == 0 {
 		return fmt.Errorf("Aufruf: sias drive <persona-id> [-steps N] [-minutes M] [-fast] [-virt]")
 	}
@@ -1074,8 +1075,8 @@ func cmdDrive(args []string) error {
 	var err error
 	if *draft {
 		// A draft never surfs: only its start pages are called up once, in the test instance.
-		if !*testInst || !*seedcheck {
-			return errors.New("-draft nur mit -testinstance -startpages")
+		if !*testInst || *seedcheck == *harvest {
+			return errors.New("-draft nur mit -testinstance und entweder -startpages oder -harvest")
 		}
 		if drafts, err = draftsDir(); err != nil {
 			return err
@@ -1176,6 +1177,10 @@ func cmdDrive(args []string) error {
 	case "off", "aus":
 		mix.Omnibox = 0
 	}
+	if *draft {
+		// Start page, not a search: the draft only checks its pages or harvests its keywords.
+		mix.Omnibox, mix.StartSearch = 0, 0
+	}
 	fmt.Printf("Suchen: %.0f %% über die Adressleiste\n", mix.Omnibox*100)
 	logf := func(f string, a ...any) { fmt.Printf(time.Now().Format("15:04:05 ")+f+"\n", a...) }
 	if *virt {
@@ -1220,6 +1225,27 @@ func cmdDrive(args []string) error {
 			}
 		}()
 	}
+	var hq []drive.HarvestQuery
+	if *harvest {
+		if !*draft {
+			return errors.New("-harvest nur mit -draft")
+		}
+		in, err := drafts.LoadInput(id)
+		if err != nil {
+			return err
+		}
+		for _, q := range generator.Queries(p, in.Keywords) {
+			hq = append(hq, drive.HarvestQuery{Keyword: q.Keyword, Query: q.Query})
+		}
+		// The harvest reads DuckDuckGo's script-free results page; allow that host for this run only
+		// (weight 0, the draft file stays as it is).
+		cp := *p
+		cp.Persona.SearchEngines = map[string]float64{"html.duckduckgo.com": 0}
+		for k, v := range p.Persona.SearchEngines {
+			cp.Persona.SearchEngines[k] = v
+		}
+		p = &cp
+	}
 	var seeds []generator.PageResult
 	if *draft {
 		defer func() {
@@ -1245,6 +1271,12 @@ func cmdDrive(args []string) error {
 		}()
 	}
 	return drive.Run(ctx, p, drive.Options{
+		Harvest: hq,
+		OnHarvest: func(r drive.HarvestResult) {
+			if harvestSink != nil {
+				harvestSink(r)
+			}
+		},
 		OnSeed: func(page, status string) {
 			seeds = append(seeds, generator.PageResult{Page: page, Status: status, Verdict: drive.SeedVerdict(status)})
 		},

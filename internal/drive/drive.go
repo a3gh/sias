@@ -64,6 +64,10 @@ type Options struct {
 	Now time.Time
 	// SeedCheck: test instance only – visit every start page once and report the result.
 	SeedCheck bool
+	// Harvest: test instance only – search these queries once each and report the results pages
+	// (persona generator, G3); nothing else happens in the session.
+	Harvest   []HarvestQuery
+	OnHarvest func(HarvestResult)
 	// OnSeed: with SeedCheck, the result of every start page (status as in the log, see SeedVerdict).
 	OnSeed func(page, status string)
 	// TabTest: test only – background tabs, switching and reloading much more often (F-N4).
@@ -424,6 +428,12 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 	}
 	foreign := func() bool { return s.tabEvents(func() int { return wm.Show(hidden) }) }
 	o.Trace("Start: %s (geladen: %v)", first, r["loaded"])
+	if len(o.Harvest) > 0 {
+		logf("Suchernte für %s: %d Suche(n)", p.Persona.ID, len(o.Harvest))
+		s.harvest(ctx)
+		_, _ = srv.Call("close", map[string]any{"windowId": win}, 10*time.Second)
+		return nil
+	}
 	if o.SeedCheck {
 		logf("Startseiten von %s:", p.Persona.ID)
 		res := s.checkSeeds(ctx)

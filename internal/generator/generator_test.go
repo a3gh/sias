@@ -283,3 +283,63 @@ func TestCheck(t *testing.T) {
 		t.Error("Testergebnis nach discard noch da")
 	}
 }
+
+func TestMerge(t *testing.T) {
+	k := catalog(t)
+	r, err := Generate(k, sample, Seed("a", sample), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := r.Persona
+	kws := sample.Keywords // Linux, Rezepte, Fußball, Xylofonbau
+	qs := Queries(p, kws)
+	if len(qs) != 5 || qs[4].Query != "xylofonbau forum" {
+		t.Fatalf("Suchen: %+v", qs)
+	}
+	res := []Harvested{
+		{Keyword: "Linux", Hosts: []string{"linuxmint.com", "youtube.com", "www.debian.org", "debian.org", "itsfoss.com", "bad.example", "omgubuntu.co.uk", "wikidata.org", "unrelated.example", "linuxize.com", "extra.example"},
+			Texts:   []string{"linux mint", "linux auf youtube", "debian linux", "debian linux", "it's foss: linux", "linux", "omg! ubuntu linux", "linux /entity/q1", "kochrezepte /", "linuxize", "linux extra"},
+			Related: []string{"linux für anfänger", "linux mint vs ubuntu"}},
+		{Keyword: "Xylofonbau", Hosts: []string{"xylo-werkstatt.de", "instrumentenbau-forum.de"}, Texts: []string{"xylofon bauen", "forum /xylofonbau"}},
+		{Keyword: "Xylofonbau", Hosts: []string{"xylo-werkstatt.de", "holz-klang.de", "Bad Host!", "d-nb.info"}, Texts: []string{"xylofon", "xylofone aus holz", "xylofon", " /gnd/123"}},
+		{Keyword: "Fußball", Hosts: []string{"reddit.com"}, Texts: []string{"fußball"}},
+	}
+	rep, err := Merge(p, kws, res, map[string]string{"bad.example": "Sperrliste"}, k.Neutral)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lin := p.Areas[areaOf(p, "Linux")]
+	want := []string{"linuxmint.com", "itsfoss.com", "omgubuntu.co.uk", "linuxize.com"}
+	if !reflect.DeepEqual(rep.Added[lin.Name], want) {
+		t.Errorf("Linux: %v, erwartet %v (ohne Plattform, Vorhandenes, Gesperrtes)", rep.Added[lin.Name], want)
+	}
+	if !strings.Contains(strings.Join(lin.Searches["de"], "|"), "linux für anfänger") {
+		t.Error("verwandte Suche fehlt")
+	}
+	if rep.Blocked != 1 {
+		t.Errorf("%d gesperrt", rep.Blocked)
+	}
+	i := areaIndex(p, "xylofonbau")
+	if i < 0 || len(p.Areas[i].Pages) != 3 || p.Areas[i].Weight <= 0 {
+		t.Fatalf("neuer Bereich: %+v", rep)
+	}
+	sum, everyday := 0.0, 0.0
+	for _, a := range p.Areas {
+		sum += a.Weight
+		if a.Kind == "alltag" || a.Kind == "abschweifung" {
+			everyday += a.Weight
+		}
+	}
+	if sum < 0.999 || sum > 1.001 {
+		t.Errorf("Gewichte %v", sum)
+	}
+	if everyday < 0.38 || everyday > 0.42 {
+		t.Errorf("Alltag und Abschweifung zusammen %.2f statt 0.4", everyday)
+	}
+	// Too few results: no area.
+	r2, _ := Generate(k, sample, Seed("a", sample), nil)
+	rep2, err := Merge(r2.Persona, kws, res[:2], nil, k.Neutral)
+	if err != nil || len(rep2.Skipped) != 1 || rep2.Skipped[0] != "Xylofonbau" {
+		t.Errorf("übersprungen: %+v %v", rep2, err)
+	}
+}

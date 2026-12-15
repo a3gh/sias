@@ -14,6 +14,8 @@ import (
 	"sias/internal/basis"
 	"sias/internal/brave"
 	"sias/internal/daemon"
+	"sias/internal/discover"
+	"sias/internal/drive"
 	"sias/internal/generator"
 	"sias/internal/identity"
 	"sias/internal/persona"
@@ -298,9 +300,6 @@ func cmdPersonaNew(args []string, asJSON bool) error {
 		return err
 	}
 	var notes []string
-	if !*offline {
-		notes = append(notes, "Suchernte noch nicht gebaut (Phase G3) – Entwurf nur aus dem Katalog")
-	}
 	id, _, err := identity.Load()
 	if err != nil {
 		return err
@@ -346,6 +345,19 @@ func cmdPersonaNew(args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
+	if err := d.SaveInput(res.Persona.Persona.ID, in); err != nil {
+		return err
+	}
+	if *offline {
+		notes = append(notes, "ohne Suchernte (-offline) – nur Katalog; später: sias persona draft harvest "+res.Persona.Persona.ID)
+	} else if hr, err := draftHarvest(d, res.Persona.Persona.ID, asJSON); err != nil {
+		notes = append(notes, "Suchernte nicht möglich: "+err.Error()+" – Entwurf nur aus dem Katalog; später: sias persona draft harvest "+res.Persona.Persona.ID)
+	} else {
+		notes = append(notes, harvestNotes(hr)...)
+		if res.Persona, err = d.Load(res.Persona.Persona.ID); err != nil {
+			return err
+		}
+	}
 	r := newDraftReport(res.Persona, f)
 	if res.Region == "" {
 		notes = append(notes, fmt.Sprintf("Region %s ohne eigene Daten (vorhanden: %s) – allgemeine Ortssuchen, keine Seiten des Landes",
@@ -366,7 +378,7 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | test <id> [-drop] | accept <id> [-untested] | discard <id>] [-json]")
+	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | harvest <id> | test <id> [-drop] | accept <id> [-untested] | discard <id>] [-json]")
 	if len(args) == 0 {
 		ids, err := d.List()
 		if err != nil {
@@ -417,6 +429,26 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 		fmt.Printf("%s gestrichen.\n", args[2])
 		printDraft(r)
 		return nil
+	case args[0] == "harvest" && len(args) == 2:
+		hr, err := draftHarvest(d, args[1], asJSON)
+		if err != nil {
+			return err
+		}
+		p, err := d.Load(args[1])
+		if err != nil {
+			return err
+		}
+		r := newDraftReport(p, "")
+		r.Notes = harvestNotes(hr)
+		if asJSON {
+			return printJSON(struct {
+				Draft   draftReport             `json:"draft"`
+				Harvest generator.HarvestReport `json:"harvest"`
+			}{r, hr})
+		}
+		fmt.Println()
+		printDraft(r)
+		return nil
 	case args[0] == "test" && (len(args) == 2 || len(args) == 3 && args[2] == "-drop"):
 		return draftTestRun(d, args[1], len(args) == 3, asJSON)
 	case args[0] == "accept" && (len(args) == 2 || len(args) == 3 && args[2] == "-untested"):
@@ -463,17 +495,7 @@ func draftTestRun(d generator.Drafts, id string, drop, asJSON bool) error {
 		return err
 	}
 	run := func() error { return cmdDrive([]string{id, "-draft", "-testinstance", "-startpages", "-fast"}) }
-	var err error
-	if asJSON {
-		// The session log goes to stderr, stdout carries only the JSON.
-		out := os.Stdout
-		os.Stdout = os.Stderr
-		err = run()
-		os.Stdout = out
-	} else {
-		err = run()
-	}
-	if err != nil {
+	if err := quietFor(asJSON, run); err != nil {
 		return err
 	}
 	p, err := d.Load(id)
@@ -510,4 +532,100 @@ func draftTestRun(d generator.Drafts, id string, drop, asJSON bool) error {
 	fmt.Println()
 	printDraft(r)
 	return nil
+}
+
+// harvestSink receives the results pages of a harvest run (set by draftHarvest around cmdDrive).
+var harvestSink func(drive.HarvestResult)
+
+// quietFor runs f with stdout on stderr when asJSON (the session log must not mix with JSON).
+func quietFor(asJSON bool, f func() error) error {
+	if !asJSON {
+		return f()
+	}
+	out := os.Stdout
+	os.Stdout = os.Stderr
+	defer func() { os.Stdout = out }()
+	return f()
+}
+
+// draftHarvest: search harvest for a draft in the test instance (G3) – each keyword searched once,
+// result domains through the check chain (block lists, UT1 categories, host name words), then
+// merged into the draft. The new pages are untested until 'draft test'.
+func draftHarvest(d generator.Drafts, id string, asJSON bool) (generator.HarvestReport, error) {
+	var rep generator.HarvestReport
+	p, err := d.Load(id)
+	if err != nil {
+		return rep, err
+	}
+	in, err := d.LoadInput(id)
+	if err != nil {
+		return rep, err
+	}
+	sd, err := state.Dir()
+	if err != nil {
+		return rep, err
+	}
+	bl := filepath.Join(sd, "blocklists")
+	if _, ok := safety.Age(bl); !ok {
+		return rep, errors.New("Sperrlisten fehlen – erst: sias blocklists update")
+	}
+	var got []drive.HarvestResult
+	harvestSink = func(r drive.HarvestResult) { got = append(got, r) }
+	defer func() { harvestSink = nil }()
+	if err := quietFor(asJSON, func() error {
+		return cmdDrive([]string{id, "-draft", "-testinstance", "-harvest", "-fast"})
+	}); err != nil {
+		return rep, err
+	}
+	ok := 0
+	var hosts []string
+	seen := map[string]bool{}
+	var res []generator.Harvested
+	for _, r := range got {
+		if r.Status == "ok" {
+			ok++
+		}
+		for _, h := range r.Hosts {
+			if !seen[h] {
+				seen[h] = true
+				hosts = append(hosts, h)
+			}
+		}
+		res = append(res, generator.Harvested{Keyword: r.Keyword, Hosts: r.Hosts, Texts: r.Texts, Related: r.Related})
+	}
+	if ok == 0 {
+		return rep, fmt.Errorf("keine Suche lieferte Treffer (%d versucht)", len(got))
+	}
+	blocked, err := discover.CheckChain(bl, hosts)
+	if err != nil {
+		return rep, err
+	}
+	k, err := basis.LoadCatalog()
+	if err != nil {
+		return rep, err
+	}
+	if rep, err = generator.Merge(p, in.Keywords, res, blocked, k.Neutral); err != nil {
+		return rep, err
+	}
+	n := 0
+	for _, x := range rep.Added {
+		n += len(x)
+	}
+	_, err = d.Save(p, fmt.Sprintf("Stichworte: %s\nSuchernte: %d Suche(n), %d neue Seite(n).", strings.Join(in.Keywords, ", "), len(got), n))
+	return rep, err
+}
+
+func harvestNotes(r generator.HarvestReport) []string {
+	n := 0
+	for _, x := range r.Added {
+		n += len(x)
+	}
+	out := []string{fmt.Sprintf("Suchernte: %d neue Seite(n), %d Treffer-Domain(s) von der Prüfkette abgewiesen – neue Seiten noch ungetestet (draft test)", n, r.Blocked)}
+	if len(r.NewAreas) > 0 {
+		out = append(out, "neue Bereiche aus der Suche: "+strings.Join(r.NewAreas, ", "))
+	}
+	if len(r.Skipped) > 0 {
+		out = append(out, "zu wenig brauchbare Treffer für: "+strings.Join(r.Skipped, ", "))
+	}
+	return out
 }

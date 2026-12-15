@@ -422,6 +422,8 @@ func appendNew(xs []string, s string) []string {
 
 func normalize(raw []float64) []float64 { return basis.Normalize(raw, 1) }
 
+func normalizeTo(raw []float64, total float64) []float64 { return basis.Normalize(raw, total) }
+
 // isSynonym: short words (2 letters) count only if the dictionary lists them on purpose ("vw", "f1").
 func isSynonym(cat, v string) bool {
 	for _, x := range synonyms[cat] {
