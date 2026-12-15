@@ -140,6 +140,10 @@ Gebaut (`internal/generator`, `cmd/sias/generator.go`, Tests in `internal/genera
   [show | drop <id> <seite> | accept | discard]`, alles mit `-json`. `accept` überschreibt nie eine
   vorhandene Persona und lehnt ein schon vergebenes Profil ab; aktiv wird nichts.
 - Ohne `-offline` steht ein Hinweis, dass die Suchernte (G3) noch fehlt.
+- Sperrlisten-Prüfung (lokal, wie `sias blocklists check`): `persona new` entfernt gesperrte Seiten
+  sofort, `draft show` zeigt Treffer, `accept` verweigert bei Treffern und ohne Sperrlisten. Geprüft
+  werden die Malware-/Phishing-Listen und die gesperrten UT1-Kategorien (Entwürfe bringen neue
+  Domains). Der Startseiten-Test in der Test-Instanz folgt mit G2.
 
 Offen in G1:
 
@@ -148,4 +152,3 @@ Offen in G1:
   Achtung: Der Katalog klassifiziert auch die Basis-Persona (F-P5); neue Erkennungswörter verschieben
   dort die Anteile.
 - **Region:** nur für `accept_language`; Seiten, Suchmaschinen und `places` nach Land fehlen.
-- **Prüfkette vor `accept`:** Sperrlisten laufen erst über `sias blocklists check` nach der Übernahme.

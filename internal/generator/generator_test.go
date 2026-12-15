@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"sias/internal/basis"
+	"sias/internal/persona"
 )
 
 func catalog(t *testing.T) *basis.Catalog {
@@ -137,7 +139,10 @@ func TestDrafts(t *testing.T) {
 		t.Error("unbekannte Seite gestrichen")
 	}
 	pers := filepath.Join(tmp, "personas")
-	dst, err := d.Accept("mia-kraeuter", pers)
+	if _, err := d.Accept("mia-kraeuter", pers, func(*persona.Persona) error { return errors.New("gesperrt") }); err == nil {
+		t.Error("Prüfung abgelehnt, trotzdem übernommen")
+	}
+	dst, err := d.Accept("mia-kraeuter", pers, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +156,7 @@ func TestDrafts(t *testing.T) {
 	if _, err := d.Save(r.Persona, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Accept("mia-kraeuter", pers); err == nil {
+	if _, err := d.Accept("mia-kraeuter", pers, nil); err == nil {
 		t.Error("vorhandene Persona überschrieben")
 	}
 	if err := d.Discard("mia-kraeuter"); err != nil {

@@ -72,20 +72,16 @@ func (d Drafts) List() ([]string, error) {
 	return ids, nil
 }
 
-// Drop removes a start page from a draft. An area left without pages goes too; the weights of
-// the rest are scaled back to 1.
-func (d Drafts) Drop(id, page string) (*persona.Persona, error) {
-	p, err := d.Load(id)
-	if err != nil {
-		return nil, err
-	}
-	found := false
+// RemovePages removes the pages in drop from p. An area left without pages goes too; the weights
+// of the rest are scaled back to 1. Returns the number of removed pages.
+func RemovePages(p *persona.Persona, drop map[string]bool) (int, error) {
+	n := 0
 	var keep []persona.Area
 	for _, a := range p.Areas {
 		var pages []string
 		for _, x := range a.Pages {
-			if x == page {
-				found = true
+			if drop[x] {
+				n++
 				continue
 			}
 			pages = append(pages, x)
@@ -95,11 +91,11 @@ func (d Drafts) Drop(id, page string) (*persona.Persona, error) {
 			keep = append(keep, a)
 		}
 	}
-	if !found {
-		return nil, fmt.Errorf("Seite %q steht nicht im Entwurf %s", page, id)
+	if n == 0 {
+		return 0, nil
 	}
 	if len(keep) == 0 {
-		return nil, errors.New("das wäre die letzte Seite – Entwurf lieber verwerfen")
+		return 0, errors.New("keine Seite bliebe übrig")
 	}
 	if len(keep) < len(p.Areas) {
 		raw := make([]float64, len(keep))
@@ -112,6 +108,22 @@ func (d Drafts) Drop(id, page string) (*persona.Persona, error) {
 		}
 	}
 	p.Areas = keep
+	return n, nil
+}
+
+// Drop removes a start page from a draft (see RemovePages).
+func (d Drafts) Drop(id, page string) (*persona.Persona, error) {
+	p, err := d.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	n, err := RemovePages(p, map[string]bool{page: true})
+	if err != nil {
+		return nil, fmt.Errorf("%v – Entwurf lieber verwerfen", err)
+	}
+	if n == 0 {
+		return nil, fmt.Errorf("Seite %q steht nicht im Entwurf %s", page, id)
+	}
 	if errs := p.Validate(); len(errs) > 0 {
 		return nil, fmt.Errorf("Entwurf danach ungültig: %v", errs[0])
 	}
@@ -120,14 +132,19 @@ func (d Drafts) Drop(id, page string) (*persona.Persona, error) {
 }
 
 // Accept moves a valid draft into the persona folder dir. An existing persona with the same ID
-// is never overwritten.
-func (d Drafts) Accept(id, dir string) (string, error) {
+// is never overwritten. check (may be nil) is the safety check (block lists); an error refuses.
+func (d Drafts) Accept(id, dir string, check func(*persona.Persona) error) (string, error) {
 	p, err := d.Load(id)
 	if err != nil {
 		return "", err
 	}
 	if errs := p.Validate(); len(errs) > 0 {
 		return "", fmt.Errorf("Entwurf ungültig: %v", errs[0])
+	}
+	if check != nil {
+		if err := check(p); err != nil {
+			return "", err
+		}
 	}
 	if ps, err := persona.LoadDir(dir); err == nil {
 		for _, q := range ps {

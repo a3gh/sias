@@ -16,6 +16,7 @@ import (
 	"sias/internal/generator"
 	"sias/internal/identity"
 	"sias/internal/persona"
+	"sias/internal/safety"
 	"sias/internal/state"
 )
 
@@ -67,6 +68,77 @@ type draftReport struct {
 	SharesOK  *bool              `json:"from_your_shares,omitempty"` // everyday areas by your shares
 	Notes     []string           `json:"notes,omitempty"`
 	Problems  []string           `json:"problems"` // validation; empty = valid
+	Blocked   []blockedPage      `json:"blocked"`  // pages on block lists or in blocked UT1 categories
+	ListsOK   bool               `json:"lists_ok"` // block lists present (accept needs them)
+}
+
+// blockedPage: a start page the safety check rejects.
+type blockedPage struct {
+	Page   string `json:"page"`
+	Reason string `json:"reason"`
+}
+
+// draftSafety checks the pages of p like 'sias blocklists check', locally: block lists (malware,
+// phishing) and the blocked UT1 categories (drafts bring new domains). listsOK false: lists
+// missing, nothing could be checked.
+func draftSafety(p *persona.Persona) (blocked []blockedPage, listsOK bool, err error) {
+	sd, err := state.Dir()
+	if err != nil {
+		return nil, false, err
+	}
+	dir := filepath.Join(sd, "blocklists")
+	if _, ok := safety.Age(dir); !ok {
+		return nil, false, nil
+	}
+	hits, _, _, err := safety.CheckPersonas([]*persona.Persona{p}, dir)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, h := range hits {
+		blocked = append(blocked, blockedPage{h.Page, "Sperrliste (" + h.Record + ")"})
+	}
+	if _, ok := safety.UT1Age(dir); !ok {
+		return blocked, false, nil
+	}
+	pages := map[string][]string{}
+	var hosts []string
+	for _, a := range p.Areas {
+		for _, x := range a.Pages {
+			h, _, _ := strings.Cut(x, "/")
+			if _, ok := pages[h]; !ok {
+				hosts = append(hosts, h)
+			}
+			pages[h] = append(pages[h], x)
+		}
+	}
+	cats, err := safety.CategoryHits(dir, hosts)
+	if err != nil {
+		return nil, false, err
+	}
+	sort.Strings(hosts)
+	for _, h := range hosts {
+		if c, ok := cats[h]; ok {
+			for _, x := range pages[h] {
+				blocked = append(blocked, blockedPage{x, "UT1-Kategorie " + c})
+			}
+		}
+	}
+	return blocked, true, nil
+}
+
+// checkDraft: refusal for accept – lists missing or a page blocked.
+func checkDraft(p *persona.Persona) error {
+	blocked, ok, err := draftSafety(p)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("Sperrlisten fehlen – erst: sias blocklists update")
+	}
+	if len(blocked) > 0 {
+		return fmt.Errorf("%d Seite(n) gesperrt, z. B. %s (%s) – mit sias persona draft drop streichen", len(blocked), blocked[0].Page, blocked[0].Reason)
+	}
+	return nil
 }
 
 type draftArea struct {
@@ -85,6 +157,14 @@ func newDraftReport(p *persona.Persona, file string) draftReport {
 	}
 	for _, e := range p.Validate() {
 		r.Problems = append(r.Problems, e.Error())
+	}
+	b, ok, err := draftSafety(p)
+	if err != nil {
+		r.Problems = append(r.Problems, "Sperrlisten-Prüfung: "+err.Error())
+	}
+	r.Blocked, r.ListsOK = b, ok
+	if r.Blocked == nil {
+		r.Blocked = []blockedPage{}
 	}
 	return r
 }
@@ -112,6 +192,14 @@ func printDraft(r draftReport) {
 		}
 	} else {
 		fmt.Println("  ✓ gültig (sias personas check)")
+	}
+	for _, b := range r.Blocked {
+		fmt.Printf("  ✗ gesperrt: %s (%s)\n", b.Page, b.Reason)
+	}
+	if !r.ListsOK {
+		fmt.Println("  ✗ Sperrlisten fehlen – übernehmen geht erst nach: sias blocklists update")
+	} else if len(r.Blocked) == 0 {
+		fmt.Println("  ✓ keine Seite auf Sperrlisten oder in gesperrten UT1-Kategorien")
 	}
 	if r.File != "" {
 		fmt.Println("Datei:", r.File)
@@ -170,6 +258,18 @@ func cmdPersonaNew(args []string, asJSON bool) error {
 	res, err := generator.Generate(k, in, generator.Seed(id.Key, in), shares)
 	if err != nil {
 		return err
+	}
+	// Blocked pages never get into the draft.
+	if blocked, ok, err := draftSafety(res.Persona); err == nil && ok && len(blocked) > 0 {
+		drop := map[string]bool{}
+		for _, b := range blocked {
+			drop[b.Page] = true
+		}
+		if n, err := generator.RemovePages(res.Persona, drop); err != nil {
+			return fmt.Errorf("alle Seiten des Entwurfs sind gesperrt")
+		} else {
+			notes = append(notes, fmt.Sprintf("%d gesperrte Seite(n) gleich entfernt", n))
+		}
 	}
 	ps, _ := persona.LoadDir(persona.DirFromEnv())
 	for _, q := range ps {
@@ -253,7 +353,7 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 		printDraft(r)
 		return nil
 	case args[0] == "accept" && len(args) == 2:
-		dst, err := d.Accept(args[1], persona.DirFromEnv())
+		dst, err := d.Accept(args[1], persona.DirFromEnv(), checkDraft)
 		if err != nil {
 			return err
 		}
