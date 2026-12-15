@@ -143,43 +143,62 @@ func cmdMove(args []string) error {
 	run := fs.Bool("apply", false, "wirklich umziehen bzw. aktualisieren (sonst nur Probelauf)")
 	back := fs.Bool("undo", false, "Umzug rückgängig machen")
 	alias(fs, "ausfuehren", "apply", "zurueck", "undo")
+	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
 	p, err := planMove()
 	if err != nil {
 		return err
 	}
+	r := &moveReport{Action: "move", DryRun: !*run, Obstacles: []string{}, Todo: []string{}}
+	say, sayf := moveOut(asJSON)
 	if *back {
-		return moveBack(p, *run)
+		r.Action = "undo"
+		err := moveBack(p, *run, r, say, sayf)
+		return r.finish(asJSON, err)
 	}
 	what := "Umzug auf neutrale Namen"
 	if p.moved {
 		what = "Aktualisierung (Umzug ist schon erfolgt)"
+		r.Action = "update"
 	}
-	fmt.Println(what + ":")
-	fmt.Printf("  1. Programm         %s → %s\n", p.exe, p.prog)
-	fmt.Printf("  2. Erweiterung      eingebettet → %s\n", p.ext)
-	fmt.Printf("     Personas         %s → %s\n", p.personaSrc, p.pers)
+	r.Steps = map[string]string{"program_from": p.exe, "program": p.prog, "extension": p.ext,
+		"personas_from": p.personaSrc, "personas": p.pers,
+		"host_manifest": filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json"),
+		"unit":          p.unitNew, "test_instance": p.testDD}
 	if !p.moved {
-		fmt.Printf("  3. Zustand          %s → %s (verschieben)\n", p.oldState, p.newState)
+		r.Steps["state_from"], r.Steps["state"] = p.oldState, p.newState
 	}
-	fmt.Printf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json"), p.prog)
-	fmt.Printf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
-	fmt.Printf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
+	say(what + ":")
+	sayf("  1. Programm         %s → %s\n", p.exe, p.prog)
+	sayf("  2. Erweiterung      eingebettet → %s\n", p.ext)
+	sayf("     Personas         %s → %s\n", p.personaSrc, p.pers)
+	if !p.moved {
+		sayf("  3. Zustand          %s → %s (verschieben)\n", p.oldState, p.newState)
+	}
+	sayf("  4. Native-Messaging %s → %s\n", filepath.Join(p.braveDD, "NativeMessagingHosts", bridge.HostName()+".json"), p.prog)
+	sayf("  5. Dienst           %s (ohne Persona und SIAS_*-Variable)\n", p.unitNew)
+	sayf("  6. Test-Instanz     neu einrichten (%s)\n", p.testDD)
 	hs := moveObstacles(p, p.moved)
 	if err := needIdentity(); err != nil {
 		hs = append(hs, err.Error())
 	}
 	if len(hs) > 0 {
-		fmt.Println("\nGeht gerade nicht:")
+		r.Obstacles = hs
+		say("\nGeht gerade nicht:")
 		for _, h := range hs {
-			fmt.Println("  ✗ " + h)
+			say("  ✗ " + h)
 		}
-		return errors.New("Vorbedingungen nicht erfüllt")
+		return r.finish(asJSON, errors.New("Vorbedingungen nicht erfüllt"))
 	}
 	if !*run {
-		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias move -apply")
-		return nil
+		say("\nProbelauf – nichts geändert. Ausführen: sias move -apply")
+		return r.finish(asJSON, nil)
 	}
+	return r.finish(asJSON, applyMove(p, r, say))
+}
+
+// applyMove carries out the move or update planned in p (sias move -apply).
+func applyMove(p movePlan, r *moveReport, say func(...any)) error {
 
 	// 1. Program (atomic)
 	if err := copyAtomic(p.exe, p.prog, 0o755); err != nil {
@@ -229,26 +248,30 @@ func cmdMove(args []string) error {
 			return fmt.Errorf("Test-Instanz: %w", err)
 		}
 	}
+	r.Applied = true
 	if p.moved {
-		fmt.Println("\nAktualisiert. Die Erweiterung lädt sias beim nächsten Einschalten selbst neu (gleicher Pfad).")
+		say("\nAktualisiert. Die Erweiterung lädt sias beim nächsten Einschalten selbst neu (gleicher Pfad).")
 		if service.Active() == "active" {
-			fmt.Println("Der Dienst läuft noch mit dem alten Programm – neu starten: sias disable && sias enable")
+			r.RestartService = true
+			say("Der Dienst läuft noch mit dem alten Programm – neu starten: sias disable && sias enable")
 		}
 		return nil
 	}
-	fmt.Println("\nErledigt. Jetzt bitte selbst:")
-	fmt.Println("  a) Alten Dienst entfernen:  rm " + p.unitOld + " && systemctl --user daemon-reload")
-	fmt.Println("  b) In Brave, Profil „Freizeit“ (und jedes weitere Rausch-Profil): brave://extensions →")
-	fmt.Println("     Entwicklermodus → „Entpackte Erweiterung laden“ → " + p.ext)
-	fmt.Println("     Bleibt „" + bridge.ParkTitle() + "“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
-	fmt.Println("  c) In " + i3Config() + " die Startzeile ändern auf:")
-	fmt.Println("     exec --no-startup-id " + service.StartCmd())
-	fmt.Println("  d) Danach wie gewohnt: sias enable (startet " + state.NewName + ".service)")
-	fmt.Println("Rückgängig: sias move -undo -apply")
+	r.Todo = []string{"remove_old_unit", "load_extension", "i3_start_line", "enable"}
+	r.OldUnit, r.StartCmd = p.unitOld, service.StartCmd()
+	say("\nErledigt. Jetzt bitte selbst:")
+	say("  a) Alten Dienst entfernen:  rm " + p.unitOld + " && systemctl --user daemon-reload")
+	say("  b) In Brave, Profil „Freizeit“ (und jedes weitere Rausch-Profil): brave://extensions →")
+	say("     Entwicklermodus → „Entpackte Erweiterung laden“ → " + p.ext)
+	say("     Bleibt „" + bridge.ParkTitle() + "“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
+	say("  c) In " + i3Config() + " die Startzeile ändern auf:")
+	say("     exec --no-startup-id " + service.StartCmd())
+	say("  d) Danach wie gewohnt: sias enable (startet " + state.NewName + ".service)")
+	say("Rückgängig: sias move -undo -apply")
 	return nil
 }
 
-func moveBack(p movePlan, run bool) error {
+func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(string, ...any)) error {
 	if !p.moved {
 		return errors.New("kein Umzug erfolgt")
 	}
@@ -256,13 +279,16 @@ func moveBack(p movePlan, run bool) error {
 	if b, err := os.ReadFile(filepath.Join(p.newState, state.Marker)); err == nil {
 		_ = compat.UnmarshalJSON(b, &info)
 	}
-	fmt.Println("Umzug rückgängig machen:")
-	fmt.Printf("  Zustand            %s → %s\n", p.newState, p.oldState)
-	fmt.Printf("  Native-Messaging   → %s\n", info.OldProgram)
-	fmt.Printf("  Dienst             %s entfernen (die alte Unit %s muss wieder da sein)\n", p.unitNew, p.unitOld)
+	r.Steps = map[string]string{"state_from": p.newState, "state": p.oldState, "program": info.OldProgram,
+		"unit_removed": p.unitNew, "unit": p.unitOld}
+	say("Umzug rückgängig machen:")
+	sayf("  Zustand            %s → %s\n", p.newState, p.oldState)
+	sayf("  Native-Messaging   → %s\n", info.OldProgram)
+	sayf("  Dienst             %s entfernen (die alte Unit %s muss wieder da sein)\n", p.unitNew, p.unitOld)
 	if hs := moveObstacles(p, false); len(hs) > 0 {
+		r.Obstacles = hs
 		for _, h := range hs {
-			fmt.Println("  ✗ " + h)
+			say("  ✗ " + h)
 		}
 		return errors.New("Vorbedingungen nicht erfüllt")
 	}
@@ -273,7 +299,7 @@ func moveBack(p movePlan, run bool) error {
 		return errors.New("altes Programm unbekannt (Marker unlesbar)")
 	}
 	if !run {
-		fmt.Println("\nProbelauf – nichts geändert. Ausführen: sias move -undo -apply")
+		say("\nProbelauf – nichts geändert. Ausführen: sias move -undo -apply")
 		return nil
 	}
 	if err := os.Remove(filepath.Join(p.newState, state.Marker)); err != nil {
@@ -289,9 +315,12 @@ func moveBack(p movePlan, run bool) error {
 		_, _ = bridge.Install(filepath.Join(p.oldState, "test-brave"), info.OldProgram)
 	}
 	_ = os.Remove(p.unitNew)
-	fmt.Println("Zurück. Jetzt bitte selbst: systemctl --user daemon-reload; Startzeile in " + i3Config() + " wieder auf")
-	fmt.Println("  " + service.StartCmd() + "; in Brave die Erweiterung aus")
-	fmt.Println("  " + info.OldExt + " laden. Programm und Daten unter " + p.prog + " und " + p.data + " kannst du löschen.")
+	r.Applied = true
+	r.Todo = []string{"daemon_reload", "i3_start_line", "load_extension", "delete_new_files"}
+	r.StartCmd, r.OldExtension = service.StartCmd(), info.OldExt
+	say("Zurück. Jetzt bitte selbst: systemctl --user daemon-reload; Startzeile in " + i3Config() + " wieder auf")
+	say("  " + service.StartCmd() + "; in Brave die Erweiterung aus")
+	say("  " + info.OldExt + " laden. Programm und Daten unter " + p.prog + " und " + p.data + " kannst du löschen.")
 	return nil
 }
 
@@ -366,4 +395,43 @@ func copyPersonas(src, dst string) error {
 		return err
 	}
 	return os.RemoveAll(old)
+}
+
+// moveReport: sias move -json. Steps are the paths involved (keys in English); Todo lists what
+// the user still has to do by hand, in order (the text form explains each step).
+type moveReport struct {
+	Action         string            `json:"action"` // move | update | undo
+	DryRun         bool              `json:"dry_run"`
+	Applied        bool              `json:"applied"`
+	Steps          map[string]string `json:"steps"`
+	Obstacles      []string          `json:"obstacles"`
+	RestartService bool              `json:"restart_service,omitempty"`
+	Todo           []string          `json:"todo"`
+	OldUnit        string            `json:"old_unit,omitempty"`
+	StartCmd       string            `json:"start_cmd,omitempty"`
+	OldExtension   string            `json:"old_extension,omitempty"`
+	Error          string            `json:"error,omitempty"`
+}
+
+// finish prints the report in JSON mode (also when err is set, so a UI sees how far it got)
+// and passes err on.
+func (r *moveReport) finish(asJSON bool, err error) error {
+	if !asJSON {
+		return err
+	}
+	if err != nil {
+		r.Error = err.Error()
+	}
+	if perr := printJSON(r); perr != nil {
+		return perr
+	}
+	return err
+}
+
+// moveOut: the printers of sias move; silent in JSON mode.
+func moveOut(asJSON bool) (func(...any), func(string, ...any)) {
+	if asJSON {
+		return func(...any) {}, func(string, ...any) {}
+	}
+	return func(a ...any) { fmt.Println(a...) }, func(f string, a ...any) { fmt.Printf(f, a...) }
 }

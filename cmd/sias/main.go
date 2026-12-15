@@ -120,7 +120,7 @@ Phase P0 (Testaufbau S1):
 
 -json (status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest,
 setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis,
-calibrate) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
+calibrate, profile create, move) gibt dasselbe maschinenlesbar aus, für Programme wie eine grafische Oberfläche; es darf
 an beliebiger Stelle stehen (sias pause 2h -json).
 
 Die deutschen Befehle und Flags von vor dem 14.12.2026 (selbsttest, umzug -ausfuehren, sitzungen,
@@ -968,6 +968,7 @@ func loadFP(path string) (probe.Fingerprint, error) {
 }
 
 func cmdProfile(args []string) error {
+	asJSON, args := jsonFlag(args)
 	if len(args) != 2 || args[0] != "create" {
 		return fmt.Errorf("Aufruf: sias profile create <persona-id>")
 	}
@@ -1004,6 +1005,13 @@ func cmdProfile(args []string) error {
 	dir, err := brave.CreateProfile(bin, dd, brave.CreateOptions{Name: name, Display: display, Backup: filepath.Join(sd, "backup")})
 	if err != nil {
 		return err
+	}
+	if asJSON {
+		return printJSON(struct {
+			Profile string `json:"profile"`
+			Dir     string `json:"dir"`
+			Persona string `json:"persona"`
+		}{name, dir, args[1]})
 	}
 	fmt.Printf("Profil %q angelegt (%s) für Persona %s.\nBeim nächsten Start öffnet Brave wie gewohnt dein Profil.\n", name, dir, args[1])
 	return nil

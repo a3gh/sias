@@ -60,7 +60,7 @@ Zustand und Ergebnisse liegen in `~/.local/state/sias/`.
 
 **Für Programme (`-json`):** `status`, `enable`, `kill`, `pause`, `resume`, `mode`, `persona` (auch
 `use`/`mix`), `personas`, `profiles`, `discovery` (auch `on`/`off`/`check`/`show`), `selftest`
-(`doctor`), `setup`, `config`, `plan`, `blocklists`, `service`, `basis`, `calibrate` und die
+(`doctor`), `setup`, `config`, `plan`, `blocklists`, `service`, `basis`, `calibrate`, `profile create`, `move` und die
 Auswertungen `sessions`, `pagetime`, `captchas`, `metrics`, `traces` geben mit `-json` dasselbe maschinenlesbar aus (Auswertungen: nur Zahlen, Anteile 0–1,
 `null` wo nichts zu zählen ist): englische, stabile
 Schlüssel, Modi als `parallel`/`autonomous`/`mixed`, Zeiten in RFC 3339, Dienst-Aktivität als

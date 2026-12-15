@@ -209,7 +209,9 @@ Nötig:
     Standard, Herkunft), nicht erst in der Oberfläche.
   Heute so gebaut: `sias config` (auch der Ausweg aus einer kaputten Datei: `sias config reset`), `sias setup -json`, `sias selftest -json`, seit 14.12.2026 auch `status`, `enable`, `kill`, `pause`, `resume`, `mode`,
   `persona`, `personas`, `profiles`, `discovery`, `sessions`, `pagetime`, `captchas`, `metrics`,
-  `traces`, `plan`, `blocklists`, `service`, `basis`, `calibrate` mit `-json`. Nachzuziehen mit `-json`: `profile create`, `move`.
+  `traces`, `plan`, `blocklists`, `service`, `basis`, `calibrate`, `profile create`, `move` mit
+  `-json`. Ohne `-json` sind noch `disable`, `version`, `virt`, `testinstance` und die
+  Entwicklerwerkzeuge (`probe`, `bridge`, `inspect`, `corpus`, `drive`, `run`).
 - **Deinstallation:** `sias uninstall` entfernt Dienst, Native-Messaging-Host, virtuellen Monitor und
   wahlweise die Rausch-Profile.
 
@@ -374,7 +376,7 @@ Nötig:
 | 5 | Verhaltensparameter je Installation ziehen | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
 | 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
-| 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) (**status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest, setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis, calibrate erledigt 14./15.12.2026**) | 1 |
+| 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) (**status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest, setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis, calibrate, profile create, move erledigt 14./15.12.2026**) | 1 |
 | 7b | Grafische Oberfläche für Laien über dem CLI (Sprache offen, z. B. Rust) | 2, 7a |
 | 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
 | später | Wayland-Prüfung, weitere Chromium-Browser, KDE, Firefox | Rückmeldungen |
