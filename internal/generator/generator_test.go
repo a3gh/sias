@@ -166,3 +166,29 @@ func TestDrafts(t *testing.T) {
 		t.Error("Pfad außerhalb der Entwürfe angenommen")
 	}
 }
+
+func TestSynonyms(t *testing.T) {
+	k := catalog(t)
+	names := map[string]basis.Category{}
+	for _, c := range k.Categories {
+		names[c.Name] = c
+	}
+	for cat := range synonyms {
+		if _, ok := names[cat]; !ok {
+			t.Errorf("keywords.toml: Kategorie %q gibt es im Katalog nicht", cat)
+		}
+	}
+	for kw, want := range map[string]string{
+		"Grillen": "kochen", "Rezepte": "kochen", "Serien": "film-serien-musik", "BMW E46": "auto-mobilitaet", "Formel 1": "sport", "Smart Home": "heim-garten",
+		"Brettspiele": "gaming", "Raspberry Pi": "linux-opensource", "VW": "auto-mobilitaet",
+		"Altersvorsorge": "finanzen", "Städtereisen": "reisen",
+	} {
+		if !matches(names[want], kw) {
+			t.Errorf("%q findet %s nicht", kw, want)
+		}
+	}
+	// Short words do not match by accident.
+	if matches(names["auto-mobilitaet"], "Pi") || matches(names["sport"], "ab") || matches(names["film-serien-musik"], "Bandscheibe") || matches(names["auto-mobilitaet"], "Carbonara") {
+		t.Error("Zufallstreffer bei kurzen Wörtern")
+	}
+}

@@ -7,6 +7,7 @@ package generator
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -15,9 +16,25 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/BurntSushi/toml"
+
 	"sias/internal/basis"
 	"sias/internal/persona"
 )
+
+//go:embed keywords.toml
+var keywordsTOML string
+
+// synonyms: category → extra words from keywords.toml (generator only).
+var synonyms = func() map[string][]string {
+	var f struct {
+		Synonyms map[string][]string `toml:"synonyms"`
+	}
+	if _, err := toml.Decode(keywordsTOML, &f); err != nil {
+		panic("keywords.toml: " + err.Error())
+	}
+	return f.Synonyms
+}()
 
 // Shares of the weight (PERSONA-GENERATOR.md 4): your topics, everyday areas, digression.
 const (
@@ -228,7 +245,8 @@ func Generate(k *basis.Catalog, in Input, seed [2]uint64, shares map[string]floa
 }
 
 // matches: does keyword kw point to category c? Compared word by word with the category name,
-// its topics, its title words ("*" = word start) and the names of its domains.
+// its topics, its title words, the dictionary (keywords.toml; "*" = word start) and the names of
+// its domains. Without "*" whole words count, plus simple plural endings.
 func matches(c basis.Category, kw string) bool {
 	words := fields(kw)
 	if len(words) == 0 {
@@ -236,21 +254,29 @@ func matches(c basis.Category, kw string) bool {
 	}
 	vocab := append(append([]string{}, strings.Split(c.Name, "-")...), c.Topics...)
 	vocab = append(vocab, c.DetectWords...)
+	vocab = append(vocab, synonyms[c.Name]...)
 	for _, d := range append(append([]string{}, c.Pages...), c.DetectDomains...) {
 		h, _, _ := strings.Cut(strings.TrimPrefix(d, "www."), "/")
 		if i := strings.Index(h, "."); i > 0 {
 			vocab = append(vocab, h[:i])
 		}
 	}
+	joined := " " + strings.Join(words, " ") + " "
 	for _, v := range vocab {
 		v = strings.ToLower(v)
 		prefix := strings.HasSuffix(v, "*")
 		v = strings.TrimSuffix(v, "*")
-		if len([]rune(v)) < 3 {
+		if strings.Contains(v, " ") {
+			if p := " " + strings.Join(fields(v), " "); strings.Contains(joined, p+" ") || prefix && strings.Contains(joined, p) {
+				return true
+			}
+			continue
+		}
+		if len([]rune(v)) < 2 || len([]rune(v)) < 3 && !(prefix || strings.ContainsAny(v, "0123456789")) && !isSynonym(c.Name, v) {
 			continue
 		}
 		for _, w := range words {
-			if w == v || prefix && strings.HasPrefix(w, v) || len([]rune(v)) >= 5 && strings.HasPrefix(w, v) {
+			if w == v || prefix && strings.HasPrefix(w, v) || plural(w, v) {
 				return true
 			}
 		}
@@ -344,3 +370,25 @@ func appendNew(xs []string, s string) []string {
 }
 
 func normalize(raw []float64) []float64 { return basis.Normalize(raw, 1) }
+
+// isSynonym: short words (2 letters) count only if the dictionary lists them on purpose ("vw", "f1").
+func isSynonym(cat, v string) bool {
+	for _, x := range synonyms[cat] {
+		if strings.TrimSuffix(strings.ToLower(x), "*") == v {
+			return true
+		}
+	}
+	return false
+}
+
+// plural: w is v with a plural ending ("rezepte", "serien", "games").
+func plural(w, v string) bool {
+	if len([]rune(v)) < 4 || !strings.HasPrefix(w, v) {
+		return false
+	}
+	switch w[len(v):] {
+	case "s", "e", "n", "en", "er", "es":
+		return true
+	}
+	return false
+}

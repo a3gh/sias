@@ -139,6 +139,9 @@ Gebaut (`internal/generator`, `cmd/sias/generator.go`, Tests in `internal/genera
 - Entwürfe in `<daten>/personas/drafts/` (vor dem Umzug: Zustand/drafts). `sias persona draft
   [show | drop <id> <seite> | accept | discard]`, alles mit `-json`. `accept` überschreibt nie eine
   vorhandene Persona und lehnt ein schon vergebenes Profil ab; aktiv wird nichts.
+- Wörterbuch `internal/generator/keywords.toml` (nur Generator, die Basis-Persona bleibt
+  unberührt): Synonyme deutsch/englisch je Kategorie, „*“ für Wortanfang, sonst ganze Wörter mit
+  einfachen Pluralendungen. „Grillen“ findet Kochen, „BMW E46“ Auto, „Formel 1“ Sport.
 - Ohne `-offline` steht ein Hinweis, dass die Suchernte (G3) noch fehlt.
 - Sperrlisten-Prüfung (lokal, wie `sias blocklists check`): `persona new` entfernt gesperrte Seiten
   sofort, `draft show` zeigt Treffer, `accept` verweigert bei Treffern und ohne Sperrlisten. Geprüft
@@ -147,8 +150,8 @@ Gebaut (`internal/generator`, `cmd/sias/generator.go`, Tests in `internal/genera
 
 Offen in G1:
 
-- **Katalog mehrsprachig und breiter.** Heute 15 Kategorien, deutsch/englisch, ohne sensible Themen;
-  Stichworte wie „Grillen“ finden noch nichts. Erweiterung um Synonyme und weitere Kategorien.
-  Achtung: Der Katalog klassifiziert auch die Basis-Persona (F-P5); neue Erkennungswörter verschieben
-  dort die Anteile.
+- **Katalog breiter und mehrsprachig.** Heute 15 Kategorien, deutsch/englisch, ohne sensible Themen;
+  Stichworte wie „Fotografie“, „Angeln“, „Hund“ oder „Kinder“ finden noch nichts. Neue Kategorien
+  gehören in den Katalog und klassifizieren dann auch die Basis-Persona (F-P5) – das verschiebt dort
+  die Anteile und braucht Abstimmung. Arabische Wörter fehlen im Wörterbuch.
 - **Region:** nur für `accept_language`; Seiten, Suchmaschinen und `places` nach Land fehlen.
