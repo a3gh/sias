@@ -25,6 +25,40 @@ import (
 //go:embed keywords.toml
 var keywordsTOML string
 
+//go:embed regions.toml
+var regionsTOML string
+
+// region: extra pages per category and place searches per language (regions.toml).
+type region struct {
+	Places map[string][]string `toml:"places"`
+	Pages  map[string][]string `toml:"pages"`
+}
+
+var regions = func() map[string]region {
+	var f struct {
+		Region map[string]region `toml:"region"`
+	}
+	if _, err := toml.Decode(regionsTOML, &f); err != nil {
+		panic("regions.toml: " + err.Error())
+	}
+	return f.Region
+}()
+
+// Regions lists the countries with own data.
+func Regions() []string {
+	var out []string
+	for k := range regions {
+		if k != "default" {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// placesPerPersona: how many place searches a draft gets.
+const placesPerPersona = 5
+
 // synonyms: category → extra words from keywords.toml (generator only).
 var synonyms = func() map[string][]string {
 	var f struct {
@@ -65,6 +99,7 @@ type Result struct {
 	Matches   []Match  // categories used for your topics, best first
 	Unmatched []string // keywords without a category (the search harvest, phase G3, will use them)
 	Everyday  []string // everyday categories, chosen by your shares if known
+	Region    string   // country used ("" = no own data, general place searches)
 }
 
 // Seed derives the fixed seed of an installation (decision 4): same installation and same input
@@ -199,6 +234,12 @@ func Generate(k *basis.Catalog, in Input, seed [2]uint64, shares map[string]floa
 		Discovery: persona.Discovery{CoreSites: 0.6, NewInTopic: 0.3, DriftAway: 0.1, MaxDepth: 15},
 	}
 	first := primary(langs)
+	reg, ok := regions[strings.ToUpper(strings.TrimSpace(in.Region))]
+	if ok {
+		r.Region = strings.ToUpper(strings.TrimSpace(in.Region))
+	} else {
+		reg = regions["default"]
+	}
 	for j, i := range append(append([]int(nil), topics...), everyday...) {
 		c := k.Categories[i]
 		a := persona.Area{Name: c.Name, Kind: c.Kind, Weight: w[j], Searches: map[string][]string{},
@@ -207,6 +248,9 @@ func Generate(k *basis.Catalog, in Input, seed [2]uint64, shares map[string]floa
 			a.Kind = "fokus" // one of your topics, even if the catalogue files it as everyday
 		}
 		a.Pages = append([]string(nil), c.Pages...)
+		for _, x := range reg.Pages[c.Name] {
+			a.Pages = appendNew(a.Pages, x)
+		}
 		rng.Shuffle(len(a.Pages), func(x, y int) { a.Pages[x], a.Pages[y] = a.Pages[y], a.Pages[x] })
 		for l, qs := range c.Searches {
 			if _, ok := langs[l]; ok {
@@ -232,6 +276,13 @@ func Generate(k *basis.Catalog, in Input, seed [2]uint64, shares map[string]floa
 		}
 	}
 	p.Areas = append(p.Areas, dig)
+	pl := first
+	if _, ok := reg.Places[pl]; !ok {
+		pl = "en"
+	}
+	places := append([]string(nil), reg.Places[pl]...)
+	rng.Shuffle(len(places), func(x, y int) { places[x], places[y] = places[y], places[x] })
+	p.Persona.Places = places[:min(len(places), placesPerPersona)]
 	names := make([]string, 0, len(r.Matches))
 	for _, m := range r.Matches {
 		names = append(names, m.Category)

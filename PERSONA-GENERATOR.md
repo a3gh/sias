@@ -142,6 +142,11 @@ Gebaut (`internal/generator`, `cmd/sias/generator.go`, Tests in `internal/genera
 - Wörterbuch `internal/generator/keywords.toml` (nur Generator, die Basis-Persona bleibt
   unberührt): Synonyme deutsch/englisch je Kategorie, „*“ für Wortanfang, sonst ganze Wörter mit
   einfachen Pluralendungen. „Grillen“ findet Kochen, „BMW E46“ Auto, „Formel 1“ Sport.
+- Region (`internal/generator/regions.toml`): `accept_language` mit Land (de-AT, en-GB …), 5
+  Ortssuchen für Maps in der Hauptsprache, zusätzliche Startseiten des Landes für Nachrichten, Sport,
+  Einkaufen, Reisen, Auto (AT, CH, GB, US; DE nutzt den Katalog). Unbekanntes Land: allgemeine
+  Ortssuchen und ein Hinweis. Suchmaschinen bleiben überall gleich (die Erweiterung kann Brave Search,
+  Google, DuckDuckGo; Braves Standard ist überall Brave Search).
 - Ohne `-offline` steht ein Hinweis, dass die Suchernte (G3) noch fehlt.
 - Sperrlisten-Prüfung (lokal, wie `sias blocklists check`): `persona new` entfernt gesperrte Seiten
   sofort, `draft show` zeigt Treffer, `accept` verweigert bei Treffern und ohne Sperrlisten. Geprüft
@@ -154,4 +159,6 @@ Offen in G1:
   Stichworte wie „Fotografie“, „Angeln“, „Hund“ oder „Kinder“ finden noch nichts. Neue Kategorien
   gehören in den Katalog und klassifizieren dann auch die Basis-Persona (F-P5) – das verschiebt dort
   die Anteile und braucht Abstimmung. Arabische Wörter fehlen im Wörterbuch.
-- **Region:** nur für `accept_language`; Seiten, Suchmaschinen und `places` nach Land fehlen.
+- **Weitere Länder** in `regions.toml` (heute DE, AT, CH, GB, US) und Länderseiten für mehr
+  Kategorien. Die Länderseiten sind gegen die Sperrlisten geprüft, aber noch nicht in der
+  Test-Instanz aufgerufen (G2).

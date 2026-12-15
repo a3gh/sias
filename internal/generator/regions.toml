@@ -1,0 +1,51 @@
+# Region data of the persona generator (F-P6): extra start pages per catalogue category and place
+# searches for Maps trips, per country. Maps relates "nearby" to the location of the IP address,
+# so place searches name no place. Language of the place searches: the persona's main language
+# (Arabic personas get the English ones).
+#
+# Search engines do not vary by country: the extension supports Brave Search, Google and
+# DuckDuckGo, and Brave's default is Brave Search everywhere.
+#
+# Unknown country: the "default" entry (no extra pages, general place searches).
+
+[region.default]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Bäckerei in der Nähe", "Tankstelle in der Nähe", "Café in der Nähe"]
+places.en = ["supermarket near me", "pharmacy near me", "bakery near me", "gas station near me", "coffee near me"]
+
+[region.DE]
+places.de = ["Bäckerei in der Nähe", "Supermarkt in der Nähe", "Apotheke in der Nähe", "Döner in der Nähe", "Tankstelle in der Nähe", "Baumarkt in der Nähe", "Drogerie in der Nähe", "Biergarten in der Nähe"]
+places.en = ["bakery near me", "supermarket near me", "pharmacy near me", "kebab near me", "hardware store near me"]
+
+[region.AT]
+places.de = ["Bäckerei in der Nähe", "Billa in der Nähe", "Trafik in der Nähe", "Würstelstand in der Nähe", "Apotheke in der Nähe", "Heuriger in der Nähe", "Tankstelle in der Nähe"]
+places.en = ["bakery near me", "supermarket near me", "pharmacy near me", "coffee house near me"]
+pages.nachrichten = ["orf.at", "www.derstandard.at", "www.diepresse.com", "kurier.at"]
+pages.sport = ["sport.orf.at", "www.laola1.at"]
+pages.einkaufen = ["www.willhaben.at", "geizhals.at"]
+pages.reisen = ["www.oebb.at"]
+pages.auto-mobilitaet = ["www.oeamtc.at"]
+
+[region.CH]
+places.de = ["Bäckerei in der Nähe", "Migros in der Nähe", "Coop in der Nähe", "Apotheke in der Nähe", "Kebab in der Nähe", "Tankstelle in der Nähe"]
+places.en = ["bakery near me", "supermarket near me", "pharmacy near me", "coffee near me"]
+pages.nachrichten = ["www.srf.ch", "www.nzz.ch", "www.20min.ch", "www.watson.ch"]
+pages.sport = ["www.srf.ch/sport", "www.blick.ch/sport"]
+pages.einkaufen = ["www.ricardo.ch", "www.digitec.ch", "www.galaxus.ch"]
+pages.reisen = ["www.sbb.ch"]
+pages.auto-mobilitaet = ["www.tcs.ch"]
+
+[region.GB]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Pub in der Nähe"]
+places.en = ["pub near me", "Tesco near me", "chemist near me", "fish and chips near me", "post office near me", "coffee near me"]
+pages.nachrichten = ["www.bbc.co.uk/news", "www.theguardian.com/uk", "news.sky.com"]
+pages.sport = ["www.bbc.co.uk/sport", "www.skysports.com"]
+pages.einkaufen = ["www.argos.co.uk", "www.johnlewis.com"]
+pages.reisen = ["www.nationalrail.co.uk"]
+
+[region.US]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Diner in der Nähe"]
+places.en = ["grocery store near me", "pharmacy near me", "gas station near me", "coffee near me", "diner near me", "hardware store near me"]
+pages.nachrichten = ["apnews.com", "www.npr.org", "www.usatoday.com"]
+pages.sport = ["www.espn.com", "www.cbssports.com"]
+pages.einkaufen = ["www.target.com", "www.bestbuy.com"]
+pages.reisen = ["www.amtrak.com"]

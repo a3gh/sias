@@ -192,3 +192,51 @@ func TestSynonyms(t *testing.T) {
 		t.Error("Zufallstreffer bei kurzen Wörtern")
 	}
 }
+
+func TestRegions(t *testing.T) {
+	k := catalog(t)
+	names := map[string]bool{}
+	for _, c := range k.Categories {
+		names[c.Name] = true
+	}
+	for code, r := range regions {
+		for cat := range r.Pages {
+			if !names[cat] {
+				t.Errorf("regions.toml %s: Kategorie %q gibt es nicht", code, cat)
+			}
+		}
+		for _, l := range []string{"de", "en"} {
+			if len(r.Places[l]) < 3 {
+				t.Errorf("regions.toml %s: zu wenige Ortssuchen auf %s", code, l)
+			}
+		}
+	}
+	in := sample
+	in.Region = "at"
+	in.Keywords = []string{"Fußball", "Linux"}
+	r, err := Generate(k, in, Seed("a", in), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Region != "AT" || len(r.Persona.Persona.Places) != placesPerPersona {
+		t.Fatalf("Region %q, %d Ortssuchen", r.Region, len(r.Persona.Persona.Places))
+	}
+	found := false
+	for _, a := range r.Persona.Areas {
+		for _, pg := range a.Pages {
+			found = found || pg == "www.laola1.at"
+		}
+	}
+	if !found {
+		t.Error("österreichische Sportseite fehlt")
+	}
+	in.Region = "ZZ"
+	in.Languages = map[string]float64{"ar": 1}
+	r, err = Generate(k, in, Seed("a", in), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Region != "" || len(r.Persona.Persona.Places) == 0 || !strings.Contains(r.Persona.Persona.Places[0], "near me") {
+		t.Errorf("unbekannte Region: %q %v", r.Region, r.Persona.Persona.Places)
+	}
+}

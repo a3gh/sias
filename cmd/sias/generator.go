@@ -61,6 +61,8 @@ type draftReport struct {
 	File      string             `json:"file,omitempty"`
 	Languages map[string]float64 `json:"languages"`
 	Accept    string             `json:"accept_language"`
+	Places    []string           `json:"places"`
+	Region    string             `json:"region,omitempty"` // country with own data that was used
 	Areas     []draftArea        `json:"areas"`
 	Matches   []generator.Match  `json:"matches,omitempty"`
 	Unmatched []string           `json:"unmatched,omitempty"`
@@ -151,7 +153,10 @@ type draftArea struct {
 
 func newDraftReport(p *persona.Persona, file string) draftReport {
 	r := draftReport{ID: p.Persona.ID, Profile: p.Persona.Profile, File: file, Languages: p.Persona.Languages,
-		Accept: p.Persona.AcceptLanguage, Areas: []draftArea{}, Problems: []string{}}
+		Accept: p.Persona.AcceptLanguage, Places: p.Persona.Places, Areas: []draftArea{}, Problems: []string{}}
+	if r.Places == nil {
+		r.Places = []string{}
+	}
 	for _, a := range p.Areas {
 		r.Areas = append(r.Areas, draftArea{a.Name, a.Kind, a.Weight, a.Pages, a.Searches})
 	}
@@ -176,6 +181,9 @@ func printDraft(r draftReport) {
 		for _, pg := range a.Pages {
 			fmt.Printf("      %s\n", pg)
 		}
+	}
+	if len(r.Places) > 0 {
+		fmt.Printf("  Ortssuchen (Maps): %s\n", strings.Join(r.Places, " · "))
 	}
 	for _, m := range r.Matches {
 		fmt.Printf("  · %s ← %s\n", m.Category, strings.Join(m.Keywords, ", "))
@@ -211,7 +219,7 @@ func cmdPersonaNew(args []string, asJSON bool) error {
 	fs := flag.NewFlagSet("persona new", flag.ContinueOnError)
 	kws := fs.String("keywords", "", "Interessen, durch Komma getrennt (1–20)")
 	langs := fs.String("languages", "de", "Sprachen mit Anteil, z. B. de=0.7,en=0.3 (de, en, ar)")
-	region := fs.String("region", "DE", "Land (zweistelliger Code)")
+	region := fs.String("region", "DE", "Land (zweistelliger Code; eigene Daten für "+strings.Join(generator.Regions(), ", ")+")")
 	profile := fs.String("profile", "", "Name des Brave-Profils (daraus die ID)")
 	breadth := fs.Int("breadth", 5, "Zahl der Bereiche, 3–8")
 	offline := fs.Bool("offline", false, "ohne Suchernte, nur Katalog")
@@ -286,7 +294,11 @@ func cmdPersonaNew(args []string, asJSON bool) error {
 		return err
 	}
 	r := newDraftReport(res.Persona, f)
-	r.Matches, r.Unmatched, r.Everyday, r.SharesOK, r.Notes = res.Matches, res.Unmatched, res.Everyday, &fromShares, notes
+	if res.Region == "" {
+		notes = append(notes, fmt.Sprintf("Region %s ohne eigene Daten (vorhanden: %s) – allgemeine Ortssuchen, keine Seiten des Landes",
+			strings.ToUpper(*region), strings.Join(generator.Regions(), ", ")))
+	}
+	r.Matches, r.Unmatched, r.Everyday, r.SharesOK, r.Notes, r.Region = res.Matches, res.Unmatched, res.Everyday, &fromShares, notes, res.Region
 	if asJSON {
 		return printJSON(r)
 	}
