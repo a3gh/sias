@@ -562,3 +562,13 @@ func Write(p *persona.Persona, path string, in Interests) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+// Languages: language shares and Accept-Language for a language setting like "de-DE,de,en"
+// (exported for the persona generator).
+func Languages(langs string) (map[string]float64, string) { return languages(langs) }
+
+// DefaultEngines: the default search engine mix.
+func DefaultEngines() map[string]float64 { return engines(nil) }
+
+// Normalize distributes total proportionally to raw, rounded to two places, sum exactly total.
+func Normalize(raw []float64, total float64) []float64 { return weightsPlain(raw, total) }

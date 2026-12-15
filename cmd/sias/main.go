@@ -1285,6 +1285,10 @@ func cmdPersona(args []string) error {
 		}
 		fmt.Printf("Aktive Persona: %s (Profil %q), ab der nächsten Sitzung.\n", p.Persona.ID, p.Persona.Profile)
 		return nil
+	case "new":
+		return cmdPersonaNew(args[1:], asJSON)
+	case "draft", "drafts":
+		return cmdPersonaDraft(args[1:], asJSON)
 	case "mix":
 		if len(args) < 2 {
 			break
@@ -1311,7 +1315,7 @@ func cmdPersona(args []string) error {
 		}
 		return showPersonas(st, asJSON)
 	}
-	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> …] [-json]")
+	return fmt.Errorf("Aufruf: sias persona [use <id> | mix <id>=<gewicht> … | new … | draft …] [-json]")
 }
 
 // showPersonas shows the active persona or mix and which personas could browse.

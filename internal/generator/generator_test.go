@@ -1,0 +1,163 @@
+package generator
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"sias/internal/basis"
+)
+
+func catalog(t *testing.T) *basis.Catalog {
+	t.Helper()
+	k, err := basis.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+var sample = Input{Keywords: []string{"Linux", "Rezepte", "Fußball", "Xylofonbau"},
+	Languages: map[string]float64{"de": 0.7, "en": 0.3}, Region: "de", Profile: "Mia Kräuter"}
+
+func TestGenerate(t *testing.T) {
+	k := catalog(t)
+	r, err := Generate(k, sample, Seed("a", sample), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := r.Persona
+	if p.Persona.ID != "mia-kraeuter" || p.Persona.AcceptLanguage != "de-DE,de;q=0.9,en;q=0.8" {
+		t.Fatalf("Kopf: %q %q", p.Persona.ID, p.Persona.AcceptLanguage)
+	}
+	if !reflect.DeepEqual(r.Unmatched, []string{"Xylofonbau"}) {
+		t.Fatalf("ohne Kategorie: %v", r.Unmatched)
+	}
+	got := map[string]bool{}
+	for _, m := range r.Matches {
+		got[m.Category] = true
+	}
+	for _, want := range []string{"linux-opensource", "kochen", "sport"} {
+		if !got[want] {
+			t.Errorf("Kategorie %s fehlt: %+v", want, r.Matches)
+		}
+	}
+	if len(p.Areas) != 5 {
+		t.Errorf("%d Bereiche, Standard 5", len(p.Areas))
+	}
+	sum := 0.0
+	for _, a := range p.Areas {
+		sum += a.Weight
+		if a.Name == "kochen" && a.Kind != "fokus" {
+			t.Errorf("eigenes Thema als %s statt fokus", a.Kind)
+		}
+		if _, ok := a.Searches["ar"]; ok {
+			t.Error("Suchen in einer Sprache, die die Persona nicht spricht")
+		}
+	}
+	if sum < 0.999 || sum > 1.001 {
+		t.Errorf("Gewichte ergeben %v", sum)
+	}
+}
+
+func TestSeedFixedPerInstallation(t *testing.T) {
+	k := catalog(t)
+	a, _ := Generate(k, sample, Seed("a", sample), nil)
+	b, _ := Generate(k, sample, Seed("a", sample), nil)
+	c, _ := Generate(k, sample, Seed("b", sample), nil)
+	if !reflect.DeepEqual(a.Persona, b.Persona) {
+		t.Error("gleiche Installation, gleiche Eingabe, anderer Entwurf")
+	}
+	if reflect.DeepEqual(a.Persona, c.Persona) {
+		t.Error("andere Installation, gleicher Entwurf")
+	}
+	shuffled := sample
+	shuffled.Keywords = []string{"rezepte", "Xylofonbau", "linux", "Fußball"}
+	if Seed("a", shuffled) != Seed("a", sample) {
+		t.Error("Reihenfolge und Schreibung der Stichworte ändern den Startwert")
+	}
+}
+
+func TestEverydayFollowsShares(t *testing.T) {
+	k := catalog(t)
+	in := sample
+	in.Breadth = 6 // 3 topics, 2 everyday areas, digression
+	r, err := Generate(k, in, Seed("a", in), map[string]float64{"reisen": 0.4, "heim-garten": 0.3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Everyday) == 0 || r.Everyday[0] != "reisen" {
+		t.Fatalf("Alltag ohne Rücksicht auf die Anteile: %v", r.Everyday)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	k := catalog(t)
+	for _, in := range []Input{
+		{Keywords: []string{"Xylofonbau"}, Profile: "X"},
+		{Keywords: []string{"Linux"}, Profile: "!!"},
+		{Keywords: []string{"Linux"}, Profile: "X", Languages: map[string]float64{"fr": 1}},
+		{Profile: "X"},
+	} {
+		if _, err := Generate(k, in, Seed("a", in), nil); err == nil {
+			t.Errorf("kein Fehler für %+v", in)
+		}
+	}
+}
+
+func TestDrafts(t *testing.T) {
+	k := catalog(t)
+	r, err := Generate(k, sample, Seed("a", sample), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	d := Drafts{Dir: filepath.Join(tmp, "drafts")}
+	if _, err := d.Save(r.Persona, "Stichworte: Linux"); err != nil {
+		t.Fatal(err)
+	}
+	ids, _ := d.List()
+	if !reflect.DeepEqual(ids, []string{"mia-kraeuter"}) {
+		t.Fatalf("Liste %v", ids)
+	}
+	// Dropping the only page of the digression removes the area; the weights stay at 1.
+	dig := r.Persona.Areas[len(r.Persona.Areas)-1]
+	var p = r.Persona
+	for _, pg := range dig.Pages {
+		if p, err = d.Drop("mia-kraeuter", pg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(p.Areas) != len(r.Persona.Areas)-1 {
+		t.Fatalf("Bereich nicht entfernt: %d", len(p.Areas))
+	}
+	if _, err := d.Drop("mia-kraeuter", "example.org"); err == nil {
+		t.Error("unbekannte Seite gestrichen")
+	}
+	pers := filepath.Join(tmp, "personas")
+	dst, err := d.Accept("mia-kraeuter", pers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dst); !strings.Contains(string(b), "Entwurf des Persona-Generators") {
+		t.Error("übernommene Datei ohne Kopf")
+	}
+	if ids, _ := d.List(); len(ids) != 0 {
+		t.Error("Entwurf nach accept noch da")
+	}
+	// Same ID again: never overwrite.
+	if _, err := d.Save(r.Persona, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Accept("mia-kraeuter", pers); err == nil {
+		t.Error("vorhandene Persona überschrieben")
+	}
+	if err := d.Discard("mia-kraeuter"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Discard("../x"); err == nil {
+		t.Error("Pfad außerhalb der Entwürfe angenommen")
+	}
+}

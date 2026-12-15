@@ -1,7 +1,7 @@
 # Persona-Generator (F-P6) – Entwurf
 
-Stand 14.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. **Noch kein Code.** Die Entscheidungen
-stehen in Abschnitt 7.
+Stand 15.12.2026. Fahrplan-Schritt 4 in OPEN-SOURCE.md. Die Entscheidungen stehen in Abschnitt 7.
+**G1 in Teilen gebaut** (Abschnitt 9).
 
 ## 1. Warum
 
@@ -123,3 +123,29 @@ sias profile create <id>  (wie heute) → Rausch-Profil, dann Erweiterung laden 
 | G3 | Suchernte (Standard) über die Entdeckungs-Technik | ja, Test-Instanz | G2 |
 | G4 | Hinweise bei sensiblen Stichworten aus Sprachdaten, Streuung mit Startwert aus `identity.json` | nein | Schritt 5 |
 | G5 | Assistent in der Oberfläche (Rust-UI) über die `-json`-Schritte | – | 7b |
+
+## 9. Stand G1 (15.12.2026)
+
+Gebaut (`internal/generator`, `cmd/sias/generator.go`, Tests in `internal/generator`):
+
+- `sias persona new -keywords "…" -profile "…" [-languages de=0.7,en=0.3] [-region DE] [-breadth 5]
+  [-offline] [-json]`: Stichworte werden Wort für Wort mit Name, Themen, Titelwörtern und Domains der
+  Kategorien des eingebauten Katalogs (`internal/basis/katalog.toml`) abgeglichen. Gewichte: Themen
+  0.6 (nach Zahl der Treffer), Alltag 0.3, Abschweifung 0.1, je ±15 % Streuung.
+- Startwert aus dem Schlüssel in `identity.json` und der Eingabe (Entscheidung 4); ohne eigene
+  Identität der von `Default`, also wie bei allen alten Installationen gleich.
+- Alltag nach deinen Kategorie-Anteilen aus dem Verlauf (Entscheidung 5, nur Anteile), sonst zufällig
+  mit festem Startwert.
+- Entwürfe in `<daten>/personas/drafts/` (vor dem Umzug: Zustand/drafts). `sias persona draft
+  [show | drop <id> <seite> | accept | discard]`, alles mit `-json`. `accept` überschreibt nie eine
+  vorhandene Persona und lehnt ein schon vergebenes Profil ab; aktiv wird nichts.
+- Ohne `-offline` steht ein Hinweis, dass die Suchernte (G3) noch fehlt.
+
+Offen in G1:
+
+- **Katalog mehrsprachig und breiter.** Heute 15 Kategorien, deutsch/englisch, ohne sensible Themen;
+  Stichworte wie „Grillen“ finden noch nichts. Erweiterung um Synonyme und weitere Kategorien.
+  Achtung: Der Katalog klassifiziert auch die Basis-Persona (F-P5); neue Erkennungswörter verschieben
+  dort die Anteile.
+- **Region:** nur für `accept_language`; Seiten, Suchmaschinen und `places` nach Land fehlen.
+- **Prüfkette vor `accept`:** Sperrlisten laufen erst über `sias blocklists check` nach der Übernahme.

@@ -358,6 +358,12 @@ Pro neuer Persona einmalig: Brave beenden → `sias profile create <id>` → Bra
 neue Profil wechseln, Erweiterung laden (oben) → Profil wieder schließen. Sprachen und
 Datenschutz-Einstellungen gleicht sias beim nächsten Beenden von Brave selbst an.
 
+**Neue Persona aus Stichworten (F-P6, erster Teil):** `sias persona new -keywords "Linux, Fußball,
+Rezepte" -profile "Mia" -languages de=0.7,en=0.3 -offline` legt einen **Entwurf** an (Seiten aus dem
+eingebauten Katalog, Streuung fest je Installation). `sias persona draft show|drop|accept|discard`
+zeigt, kürzt, übernimmt oder verwirft ihn; erst nach `accept` und dem Profil wie oben kommt er in die
+Mischung. Stand und Grenzen: PERSONA-GENERATOR.md, Abschnitt 9.
+
 ## Basis-Persona (F-P5)
 
 Damit „alles außerhalb deiner Themen ist Rauschen“ keine Trennregel ist, surft die Persona
