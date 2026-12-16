@@ -220,5 +220,9 @@ Suchmaschinen der Persona fällt die Ernte auf Brave Search zurück.
   dabeisteht. Ältere Entwürfe ohne `<id>.input.json` werden über die Bereichsnamen geprüft.
 - Die Streuung mit Startwert aus `identity.json` (zweiter Teil von G4) steht seit G1.
 
-Offen: Arabische Wörter fehlen; Treffer der Suchernte werden nicht auf sensible Themen geprüft
-(nur die Stichworte, aus denen gesucht wird).
+- Seit 16.12.2026 prüft der Entwurf auch seine Startseiten über Host und Pfad
+  („islamportal.de“, „…/forum/kirchenmusik“): Die Suchernte kann solche Seiten auch zu einem harmlosen
+  Stichwort bringen. Katalog- und Länderseiten lösen nichts aus (`TestSensitiveCatalog`, 434 Seiten).
+  Im JSON nennt `pages` die betroffenen Seiten.
+
+Offen: Arabische Wörter fehlen; Seiteninhalte werden nicht geprüft, nur Host und Pfad.

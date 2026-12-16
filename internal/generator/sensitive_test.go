@@ -1,6 +1,10 @@
 package generator
 
-import "testing"
+import (
+	"testing"
+
+	"sias/internal/basis"
+)
 
 func TestSensitive(t *testing.T) {
 	cases := map[string]string{
@@ -35,5 +39,32 @@ func TestSensitive(t *testing.T) {
 	h := Sensitive([]string{"Fotografie", "Islam", "Angeln", "Cannabis"})
 	if len(h) != 2 || h[0].Topic != "drogen" || h[1].Topic != "religion" || h[1].Keywords[0] != "Islam" {
 		t.Errorf("mixed: %+v", h)
+	}
+}
+
+// The pages of the catalogue and of regions.toml must not warn: only harvested pages may.
+func TestSensitiveCatalog(t *testing.T) {
+	k, err := basis.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []string
+	for _, c := range k.Categories {
+		pages = append(append(pages, c.Pages...), c.DetectDomains...)
+	}
+	for _, r := range regions {
+		for _, ps := range r.Pages {
+			pages = append(pages, ps...)
+		}
+	}
+	if len(pages) < 300 {
+		t.Fatalf("only %d pages", len(pages))
+	}
+	if h := SensitiveDraft(nil, pages); len(h) > 0 {
+		t.Errorf("catalogue pages warn: %+v", h)
+	}
+	h := SensitiveDraft([]string{"Geschichte"}, []string{"www.example.org/forum", "islamportal.example/", "example.net/thema/kirchenmusik"})
+	if len(h) != 1 || h[0].Topic != "religion" || len(h[0].Pages) != 2 || len(h[0].Keywords) != 0 {
+		t.Errorf("pages: %+v", h)
 	}
 }

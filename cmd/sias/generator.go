@@ -188,7 +188,7 @@ func newDraftReport(p *persona.Persona, file string) draftReport {
 	r.Test = draftTest{Untested: []string{}, Hard: []generator.PageResult{}, Soft: []generator.PageResult{}}
 	r.Sensitive = []generator.SensitiveHit{}
 	if d, err := draftsDir(); err == nil {
-		r.Sensitive = append(r.Sensitive, generator.Sensitive(draftKeywords(d, p))...)
+		r.Sensitive = append(r.Sensitive, draftSensitive(d, p)...)
 		c, err := d.LoadCheck(p.Persona.ID)
 		if err != nil {
 			r.Problems = append(r.Problems, "Testergebnis: "+err.Error())
@@ -278,11 +278,27 @@ func printDraft(r draftReport) {
 // printSensitive: the warning of G4, at the top and at the end of the draft so it is not missed.
 func printSensitive(hits []generator.SensitiveHit) {
 	for _, h := range hits {
-		fmt.Printf("  ⚠ ACHTUNG: %s (Stichwort %s)\n", h.Warning, strings.Join(h.Keywords, ", "))
+		var why []string
+		if len(h.Keywords) > 0 {
+			why = append(why, "Stichwort "+strings.Join(h.Keywords, ", "))
+		}
+		if len(h.Pages) > 0 {
+			why = append(why, "Seite "+strings.Join(h.Pages, ", "))
+		}
+		fmt.Printf("  ⚠ ACHTUNG: %s (%s)\n", h.Warning, strings.Join(why, "; "))
 	}
 	if len(hits) > 0 {
 		fmt.Println("  ⚠ Übernehmen nur mit ausdrücklicher Bestätigung: -confirm-sensitive")
 	}
+}
+
+// draftSensitive: sensitive topics of a draft's keywords and start pages (G4).
+func draftSensitive(d generator.Drafts, p *persona.Persona) []generator.SensitiveHit {
+	var pages []string
+	for _, a := range p.Areas {
+		pages = append(pages, a.Pages...)
+	}
+	return generator.SensitiveDraft(draftKeywords(d, p), pages)
 }
 
 // draftKeywords: the keywords of a draft from <id>.input.json; for older drafts without it the area
@@ -496,7 +512,7 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 			if err := checkDraft(p); err != nil {
 				return err
 			}
-			if hits := generator.Sensitive(draftKeywords(d, p)); len(hits) > 0 && !confirmed {
+			if hits := draftSensitive(d, p); len(hits) > 0 && !confirmed {
 				var ls []string
 				for _, h := range hits {
 					ls = append(ls, h.Label)
