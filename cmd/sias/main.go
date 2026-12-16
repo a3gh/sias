@@ -1,4 +1,4 @@
-// sias – browser traffic simulator. See PFLICHTENHEFT.md.
+// sias – browser traffic simulator. See README.md and DESIGN.md.
 package main
 
 import (
@@ -87,7 +87,7 @@ Entdeckung (F-D1–F-D7, Standard aus):
 Dienst (P1):
   sias blocklists update|check Sperrlisten (Malware/Phishing) laden bzw. alle Startseiten der
                               Personas offline dagegen prüfen (der Daemon lädt sie wöchentlich)
-  sias service install [-persona jonas]
+  sias service install [-persona <id>]
                               systemd-User-Dienst einrichten (Start beim Anmelden über i3)
   sias service uninstall      Dienst stoppen und entfernen
   sias metrics [-days 30]     Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des
@@ -110,7 +110,7 @@ Dienst (P1):
                               (macht der Daemon selbst, solange er läuft)
   sias behavior [-json]       Verhaltenswerte dieser Installation (je Installation gezogen)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
-  sias run [-persona jonas] [-v] [-debug]
+  sias run [-persona <id>] [-v] [-debug]
                               Daemon (startet der Dienst; -debug schreibt URLs ins Journal)
 
 Stufe S2 (echtes Brave):
@@ -808,7 +808,7 @@ func cmdBasis(args []string) error {
 	fmt.Printf("  Sprachen %s · Suchmaschinen %v\n", p.Persona.AcceptLanguage, p.Persona.SearchEngines)
 	fmt.Println("\nGespeichert (nur Kategorien, keine Adressen aus deinem Verlauf):", path)
 	fmt.Printf("Einmalig: Brave beenden → sias profile create %s → Erweiterung im Profil %q laden.\n", p.Persona.ID, p.Persona.Profile)
-	fmt.Printf("Dann in die Mischung aufnehmen, z. B.: sias persona mix jonas=3 %s=2\n", p.Persona.ID)
+	fmt.Printf("Dann in die Mischung aufnehmen, z. B.: sias persona mix <andere-id>=3 %s=2\n", p.Persona.ID)
 	return nil
 }
 
@@ -1381,7 +1381,7 @@ func cmdPersona(args []string) error {
 			id, val, ok := strings.Cut(a, "=")
 			x, err := strconv.ParseFloat(val, 64)
 			if !ok || err != nil || x <= 0 {
-				return fmt.Errorf("%q: erwartet id=gewicht, z. B. jonas=3", a)
+				return fmt.Errorf("%q: erwartet id=gewicht, z. B. hobby=3", a)
 			}
 			p, err := findPersona(id)
 			if err != nil {
@@ -1474,7 +1474,7 @@ func cmdRun(args []string) error {
 func cmdService(args []string) error {
 	asJSON, args := jsonFlag(args)
 	if len(args) == 0 {
-		return fmt.Errorf("Aufruf: sias service install [-persona jonas] | sias service uninstall")
+		return fmt.Errorf("Aufruf: sias service install [-persona <id>] | sias service uninstall")
 	}
 	switch args[0] {
 	case "install":

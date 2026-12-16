@@ -1,5 +1,5 @@
 // Package generator builds persona drafts from a few answers (F-P6, phase G1: offline, from the
-// built-in catalogue). See PERSONA-GENERATOR.md.
+// built-in catalogue). See DESIGN.md 5.
 //
 // A draft is an ordinary persona file. It never becomes active by itself: it is stored as a draft,
 // can be looked at and trimmed, and only "accept" moves it to the personas.
@@ -73,7 +73,7 @@ var synonyms = func() map[string][]string {
 	return f.Synonyms
 }()
 
-// Shares of the weight (PERSONA-GENERATOR.md 4): your topics, everyday areas, digression.
+// Shares of the weight (DESIGN.md 5): your topics, everyday areas, digression.
 const (
 	topicShare      = 0.6
 	everydayShare   = 0.3

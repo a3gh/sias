@@ -149,7 +149,7 @@ func (s *session) wantPage(pg pageInfo) string {
 		s.paging--
 		return next
 	}
-	// End of a run: do not start the next one right away – otherwise Jonas paged through the heise
+	// End of a run: do not start the next one right away – otherwise a persona paged through the heise
 	// start page up to ?p=18 on 08.12.2026. Only again after another step.
 	if s.pageRun {
 		s.pageRun = false

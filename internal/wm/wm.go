@@ -1,7 +1,7 @@
 package wm
 
 // Two layers, so that further window managers (Sway) and displays (Wayland) can be added
-// without touching the callers (OPEN-SOURCE.md, step 3):
+// without touching the callers (DESIGN.md 3):
 //   - Manager: the window manager's tree, workspaces and commands. i3 speaks it through i3-msg;
 //     Sway uses the same protocol and command language through swaymsg.
 //   - Display: the virtual monitor outside the visible area. Under X11 xrandr creates it; the

@@ -1,5 +1,5 @@
 bin/
-# Data of an installation – never into the repo (OPEN-SOURCE.md 8).
+# Data of an installation – never into the repo (DESIGN.md 7).
 identity.json
 calibration.json
 state.json

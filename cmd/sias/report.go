@@ -1,7 +1,6 @@
 package main
 
-// Machine-readable output (-json) for the commands a graphical interface needs (OPEN-SOURCE.md
-// chapter 4, roadmap 7a). Each command first collects its data into a struct; the text output
+// Machine-readable output (-json) for the commands a graphical interface needs (DESIGN.md 6). Each command first collects its data into a struct; the text output
 // for people is printed from the same struct and stays as it was. Keys are English and stable,
 // mode values too ("parallel", "autonomous", "mixed"), times in RFC 3339.
 
@@ -564,7 +563,7 @@ func printPersonaChoice(r personaChoice) {
 		}
 		fmt.Printf("  %-8s %-12q %-6s %s\n", e.ID, e.Profile, share, status)
 	}
-	fmt.Println("\nMischung setzen: sias persona mix jonas=3 frank=1 · eine Persona: sias persona use <id>")
+	fmt.Println("\nMischung setzen: sias persona mix <id>=3 <id2>=1 · eine Persona: sias persona use <id>")
 }
 
 // ---------- discovery ----------

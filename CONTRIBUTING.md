@@ -14,7 +14,7 @@ wird daran gemessen, ob sie Rauschen leichter oder schwerer von echtem Surfen tr
   übernommen.
 - **Daten des Nutzers bleiben lokal.** Auswertungen des Verlaufs speichern Zahlen, keine Adressen
   oder Titel. Nichts geht an Dritte.
-- **Was eine Installation auszeichnet, entsteht bei ihr** (OPEN-SOURCE.md 1.2). Keine festen Namen,
+- **Was eine Installation auszeichnet, entsteht bei ihr** (DESIGN.md 2). Keine festen Namen,
   Listen oder Konstanten, die alle Installationen gleich aussehen lassen, ohne Variation je Installation.
 
 ## Code

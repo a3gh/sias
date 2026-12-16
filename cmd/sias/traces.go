@@ -175,7 +175,7 @@ func cmdTraces(args []string) error {
 			Checks  []checkResult `json:"checks"`
 		}{reveals, neutral, results})
 	}
-	fmt.Printf("\n%d Merkmal(e) verraten sias, %d neutral. Grenze laut Pflichtenheft: Wer gezielt nach sias\n", reveals, neutral)
+	fmt.Printf("\n%d Merkmal(e) verraten sias, %d neutral. Grenze laut THREAT-MODEL.md: Wer gezielt nach sias\n", reveals, neutral)
 	fmt.Println("sucht, findet es; Ziel ist, dass Rauschen und echtes Surfen in den Profildaten nicht zu trennen sind.")
 	return nil
 }

@@ -1,4 +1,4 @@
-# Sensitive keywords of the persona generator (PERSONA-GENERATOR.md 5, phase G4).
+# Sensitive keywords of the persona generator (DESIGN.md 5).
 #
 # A keyword that matches one of these words is NOT blocked. The draft shows a clear warning and
 # 'persona draft accept' needs an explicit confirmation (-confirm-sensitive): visiting such pages can

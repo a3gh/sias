@@ -31,7 +31,7 @@ var sensitiveTopics = func() map[string]sensitiveTopic {
 	return f.Topics
 }()
 
-// SensitiveWarning: the warning of PERSONA-GENERATOR.md 5 for one topic.
+// SensitiveWarning: the warning of DESIGN.md 5 for one topic.
 func SensitiveWarning(label string) string {
 	return "Diese Persona besucht Seiten zu " + label + ". In manchen Ländern kann das dich gefährden statt dich zu tarnen."
 }

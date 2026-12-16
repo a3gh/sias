@@ -1,8 +1,7 @@
 package main
 
 // sias reidentify: an existing installation gets a new identity (extension key and ID, host name,
-// extension name) and a new installation name in one step (OPEN-SOURCE.md 9.2, step 2: "change an
-// existing installation"). Afterwards nothing on the computer carries the old names – installations
+// extension name) and a new installation name in one step (DESIGN.md 2). Afterwards nothing on the computer carries the old names – installations
 // from before 16.12.2026 lose every special case of "reading-helper" (marker, monitor names and
 // size, default behaviour values). Like sias move it never calls systemctl; the user (or whoever
 // they ask) reloads the units, loads the new extension in Brave and starts the service.

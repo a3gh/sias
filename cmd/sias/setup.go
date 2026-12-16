@@ -50,7 +50,7 @@ func setupSteps() []setupStep {
 	case existingInstall():
 		add(setupStep{ID: "identity", Title: "Identität der Installation", Done: true,
 			Detail: "bisherige Identität („" + identity.Default.Name + "“, " + identity.Default.ExtensionID + "). " +
-				"Sie steht im Quelltext; vor einer Veröffentlichung des Codes ist ein Wechsel nötig (OPEN-SOURCE.md 9.2, Schritt 2)"})
+				"Sie steht im Quelltext und ist damit für jeden erkennbar; sias reidentify stellt auf eine eigene um"})
 	default:
 		add(setupStep{ID: "identity", Title: "Identität der Installation", Auto: true, Command: "sias setup run identity",
 			Detail: "neue Installation: eigener Schlüssel, eigene Erweiterungs-ID und eigener Host-Name werden erzeugt",
@@ -382,7 +382,7 @@ func setupName(args []string, asJSON bool) error {
 	}
 	if p := extensionInUse(); p != "" {
 		return fmt.Errorf("die Erweiterung ist in Brave schon geladen (Profil %s); einen neuen Namen übernimmt sias erst, "+
-			"wenn das Umstellen einer bestehenden Installation unterstützt wird (OPEN-SOURCE.md 9.2, Schritt 2)", p)
+			"wenn die Installation umgestellt wird: sias reidentify -ext-name <name>", p)
 	}
 	id, err := identity.Rename(args[0], desc)
 	if err != nil {

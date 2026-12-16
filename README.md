@@ -142,8 +142,9 @@ eigenen Brave mit eigenem Datenordner. Dein Brave, deine Tabs und Anmeldungen bl
 ## Personas
 
 Eine Persona ist eine TOML-Datei: Sprachen, Themen mit Gewichten, Startseiten, Suchbegriffe,
-Filterregeln. Von den Startseiten aus entdeckt sie selbstständig weitere Seiten. Beispiele für das
-Format liegen in `testdata/personas/`.
+Filterregeln. Von den Startseiten aus entdeckt sie selbstständig weitere Seiten. Format und
+Anleitung: [PERSONAS.md](PERSONAS.md), Beispiele in `testdata/personas/`. Aufbau und Begründungen:
+[DESIGN.md](DESIGN.md).
 
 **Baue Personas, die zu deinem Umfeld passen,** und übernimm keine fremden: Rauschen tarnt nur, wenn
 es zu Sprache, Land und Themen deines Haushalts passt. `sias basis` erzeugt aus den Themen deines

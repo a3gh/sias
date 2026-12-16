@@ -1,5 +1,5 @@
 // Package identity holds what makes one installation recognisable from the outside
-// (OPEN-SOURCE.md 1.2): the extension's public key (and with it its ID), its name, which is also
+// (DESIGN.md 2): the extension's public key (and with it its ID), its name, which is also
 // the window title of its start page, its description and the name of the native messaging
 // host. Open code would otherwise give every installation the same markers.
 //
@@ -190,7 +190,7 @@ func Load() (id Identity, exists bool, err error) {
 }
 
 // Save writes the identity. An existing file is never overwritten: changing the identity of an
-// installation means a new extension in Brave (see OPEN-SOURCE.md 9.2, step 2).
+// installation means a new extension in Brave (sias reidentify, DESIGN.md 2).
 func Save(id Identity) error {
 	if err := id.Check(); err != nil {
 		return err

@@ -1,4 +1,4 @@
-# CI (OPEN-SOURCE.md 8): vet, tests and builds without Brave, X server or real state.
+# CI (DESIGN.md 7): vet, tests and builds without Brave, X server or real state.
 # The tests read no files of the user (identity falls back to the default, HOME is the runner's).
 name: ci
 

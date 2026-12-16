@@ -38,7 +38,7 @@ func cmdMetrics(args []string) error {
 	}
 	gb := func(b int64) string { return fmt.Sprintf("%.2f GB", float64(b)/(1<<30)) }
 	gbk := func(kb int64) string { return fmt.Sprintf("%.2f GB", float64(kb)/(1<<20)) }
-	fmt.Println("Abnahme 10.5: Bandbreite und Arbeitsspeicher über", metrics.OperatingDays, "Betriebstage (Pflichtenheft 7.1/7.2)")
+	fmt.Println("Abnahme 10.5: Bandbreite und Arbeitsspeicher über", metrics.OperatingDays, "Betriebstage")
 	if r.Samples == 0 {
 		fmt.Println("  Noch keine Stichproben – der Dienst sammelt sie jede Minute, solange sias an ist.")
 		return nil

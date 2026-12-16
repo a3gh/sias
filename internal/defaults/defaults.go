@@ -1,5 +1,5 @@
 // Package defaults collects the values that determine how sias browses and plans
-// (OPEN-SOURCE.md 9.1): probabilities, limits of reading, video and session times, thresholds
+// (DESIGN.md 2): probabilities, limits of reading, video and session times, thresholds
 // for your presence. Every value is here exactly once. The values that shape visible behaviour
 // are drawn per installation around these defaults by package behavior (roadmap step 5); the
 // packages read those through behavior.Get(), all others directly from here.

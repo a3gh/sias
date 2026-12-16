@@ -1,5 +1,4 @@
-// Package behavior draws the behaviour parameters of an installation (OPEN-SOURCE.md 1.2, step 5
-// of the roadmap): values like the chance to open a background tab, to page on or to watch a
+// Package behavior draws the behaviour parameters of an installation (DESIGN.md 2): values like the chance to open a background tab, to page on or to watch a
 // video differ between installations, so that the program is harder to recognise by its
 // behaviour. They stay stable for one installation.
 //

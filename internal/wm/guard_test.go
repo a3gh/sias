@@ -75,7 +75,7 @@ func TestBarrierLine(t *testing.T) {
 	}
 }
 
-// Monitor and workspace per installation (OPEN-SOURCE.md 1.2): older installations unchanged.
+// Monitor and workspace per installation (DESIGN.md 2): older installations unchanged.
 func TestVirtNames(t *testing.T) {
 	for _, n := range []string{"reading-helper", "sias"} {
 		if o, w := virtNames(n); o != "rh-virt" || w != "rh" {

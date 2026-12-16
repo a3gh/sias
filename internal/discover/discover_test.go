@@ -23,7 +23,7 @@ func lists(t *testing.T) string {
 
 func store(t *testing.T) *Store {
 	t.Helper()
-	s, err := LoadFile(filepath.Join(t.TempDir(), "x", "jonas.json"), "jonas")
+	s, err := LoadFile(filepath.Join(t.TempDir(), "x", "test.json"), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestCheckFlow(t *testing.T) {
 	if fi, _ := os.Stat(s.path); fi.Mode().Perm() != 0o600 {
 		t.Errorf("Rechte %v", fi.Mode().Perm())
 	}
-	s2, err := LoadFile(s.path, "jonas")
+	s2, err := LoadFile(s.path, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,21 +166,21 @@ func TestBlockPersists(t *testing.T) {
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
-	old, err := LoadFile(s.path, "jonas") // e.g. a parallel 'sias discovery check'
+	old, err := LoadFile(s.path, "test") // e.g. a parallel 'sias discovery check'
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Block("neu.example", "Inhaltsprüfung", now); err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := LoadFile(s.path, "jonas"); d.Blocked["neu.example"].Reason == "" {
+	if d, _ := LoadFile(s.path, "test"); d.Blocked["neu.example"].Reason == "" {
 		t.Fatal("Sperre nicht sofort gespeichert")
 	}
 	old.Note("anderes.example", "", "x", 0, now)
 	if err := old.Save(); err != nil {
 		t.Fatal(err)
 	}
-	d, _ := LoadFile(s.path, "jonas")
+	d, _ := LoadFile(s.path, "test")
 	if d.Blocked["neu.example"].Reason == "" || d.Admitted["neu.example"] != nil {
 		t.Error("älterer Stand hat die Sperre überschrieben")
 	}

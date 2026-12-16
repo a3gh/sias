@@ -167,8 +167,8 @@ func Focused() int64 {
 }
 
 // VirtOutput is the name of the virtual monitor (xrandr --setmonitor) outside the visible
-// area; VirtWorkspace the i3 workspace on it. Both follow the installation's name (OPEN-SOURCE.md
-// 1.2), so that installations do not share them; older installations ("reading-helper", before
+// area; VirtWorkspace the i3 workspace on it. Both follow the installation's name (DESIGN.md
+// 2), so that installations do not share them; older installations ("reading-helper", before
 // the move "sias") keep rh-virt and rh.
 func VirtOutput() string { o, _ := virtNames(state.Name()); return o }
 

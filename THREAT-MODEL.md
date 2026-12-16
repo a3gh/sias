@@ -2,8 +2,7 @@
 
 Dieses Dokument sagt, wovor sias schützen soll, wovor nicht, und welche Spuren es auf einem Rechner
 hinterlässt. Es ist bewusst ehrlich: Ein Werkzeug für Privatsphäre, das mehr verspricht, als es hält,
-gefährdet die Menschen, die sich darauf verlassen. Hintergrund und Herleitung: PFLICHTENHEFT.md,
-Kapitel 1–3 und 6, sowie OPEN-SOURCE.md, Kapitel 1.
+gefährdet die Menschen, die sich darauf verlassen. Aufbau und Begründungen: DESIGN.md.
 
 ## 1. Idee in einem Satz
 
@@ -33,10 +32,10 @@ Es versteckt nichts und verschlüsselt nichts. Es überlagert.
   kommen aus deinem eigenen Verlauf (Kalibrierung, nur Zahlen, keine Adressen).
 - **Variation je Installation.** Erweiterungs-ID, Erweiterungsname, Name des Native-Messaging-Hosts,
   Personas (Generator aus Stichworten) und Verhaltenswerte werden je Installation erzeugt, damit nicht
-  alle Installationen gleich aussehen (OPEN-SOURCE.md 1.2).
+  alle Installationen gleich aussehen (DESIGN.md 2).
 - **Rücksicht und Sicherheit.** Sperrlisten gegen Malware, Phishing und strafbare Inhalte, Prüfkette
   vor jeder neuen Domain, Rate-Limits je Seite, keine Werbeklicks, keine Formulare, Logins, Käufe oder
-  Downloads ausführbarer Dateien (PFLICHTENHEFT.md 5.7).
+  Downloads ausführbarer Dateien (DESIGN.md 4).
 - **Ein Befehl, und alles ist aus** (`sias kill`). Ohne deine Anwesenheit am Rechner startet keine
   neue Sitzung; Budgets begrenzen Datenvolumen, Akku und Last.
 
@@ -60,7 +59,7 @@ Es versteckt nichts und verschlüsselt nichts. Es überlagert.
   das. Das Verhalten ist zudem im öffentlichen Code nachlesbar.
 - **Gemeinsames Muster vieler Installationen.** Ähnliche Startseiten bei vielen Nutzern bilden auf
   Netzseite selbst ein Muster. Gegenmittel: Generator, Suchernte und Entdeckung geben jeder Installation
-  mit der Zeit einen eigenen Bestand (OPEN-SOURCE.md 1.3).
+  mit der Zeit einen eigenen Bestand (DESIGN.md 2).
 - **Sensible Themen.** Eine Persona, die Seiten zu Religion, Politik, Gesundheit, Sexualität, Waffen oder
   Drogen besucht, kann dich in manchen Ländern gefährden statt dich zu tarnen. Der Generator warnt und
   verlangt eine ausdrückliche Bestätigung. Was in deinem Land erlaubt ist, musst du selbst prüfen.
@@ -84,7 +83,7 @@ Wer mit deinen Rechten oder als Root auf dem Rechner sucht, findet unter anderem
 Die **Standardidentität** (Erweiterungs-ID, Name und Host-Name ohne eigene `identity.json`) steht im
 öffentlichen Code und ist damit eine bekannte Signatur. Neue Installationen erzeugen deshalb zuerst eine
 eigene Identität (`sias setup run identity`). Ältere Installationen ohne `identity.json` behalten
-die Standardidentität, bis sie umgestellt werden (OPEN-SOURCE.md 1.2, offen).
+die Standardidentität, bis sie umgestellt werden (`sias reidentify`, DESIGN.md 2).
 
 Der **Mechanismus** selbst bleibt öffentlich: Erweiterung mit `nativeMessaging` und
 `declarativeNetRequest` in einem Nebenprofil, Fenster außerhalb des sichtbaren Bereichs, ein Dienst mit
@@ -99,7 +98,7 @@ Unix-Socket. Eine Heuristik auf diese Kombination ist schwerer als ein Namensver
   Dienst, statt es endlos weiter zu versuchen.
 - Du nutzt die Rausch-Profile nicht selbst. Jede eigene Anmeldung dort verknüpft sie mit dir.
 - Die Personas passen zu deinem Haushalt. Eine Persona, die offensichtlich nicht zu dir passt, ist
-  leichter als Rauschen zu erkennen (PERSONA-GENERATOR.md, Überlappung mit dir).
+  leichter als Rauschen zu erkennen (DESIGN.md 5).
 
 ## 7. Datenschutz in sias selbst
 

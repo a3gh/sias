@@ -1,4 +1,4 @@
-// Package config reads and writes the configuration file (OPEN-SOURCE.md chapter 5):
+// Package config reads and writes the configuration file (DESIGN.md 6):
 // settings of one installation that a person chooses – your real browser profile, data volume,
 // guard thresholds, browser program and data folder. Runtime switches (on/off, pause, mode)
 // stay in state.json.

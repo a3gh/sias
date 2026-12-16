@@ -6,9 +6,9 @@ import (
 )
 
 func TestUnit(t *testing.T) {
-	u := Unit("/home/a b/bin/sias", "/home/a b/personas", "jonas")
+	u := Unit("/home/a b/bin/sias", "/home/a b/personas", "test")
 	for _, want := range []string{
-		`ExecStart="/home/a b/bin/sias" run -persona jonas`,
+		`ExecStart="/home/a b/bin/sias" run -persona test`,
 		`Environment="SIAS_PERSONAS=/home/a b/personas"`,
 		"Restart=no",             // kill switch: never restart by itself
 		"KillMode=control-group", // end all child processes too
