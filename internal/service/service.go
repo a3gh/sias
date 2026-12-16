@@ -119,6 +119,17 @@ func Start() error {
 }
 
 // Active reports the systemd state (active, inactive, failed …).
+// ActiveUnit: the state of unit if it is running or about to ("active", "activating",
+// "deactivating"), otherwise "".
+func ActiveUnit(unit string) string {
+	out, _ := exec.Command("systemctl", "--user", "is-active", unit).Output()
+	switch s := strings.TrimSpace(string(out)); s {
+	case "active", "activating", "deactivating":
+		return s
+	}
+	return ""
+}
+
 func Active() string {
 	out, _ := exec.Command("systemctl", "--user", "is-active", state.ServiceUnit()).Output()
 	return strings.TrimSpace(string(out))

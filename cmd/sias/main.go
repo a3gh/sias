@@ -99,6 +99,8 @@ Dienst (P1):
                               Maps (nur lesend, nur Zahlen)
   sias pagetime [-days 7]     je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden,
                               Einlesen, Banner, Video (nur Zahlen)
+  sias reidentify [-ext-name N] [-name n] [-apply] [-undo]
+                              neue Identität und neuer Name für eine bestehende Installation
   sias move [-apply] [-undo]
                               auf neutrale Namen (reading-helper) umziehen bzw. aktualisieren;
                               ohne -apply nur Probelauf
@@ -213,6 +215,8 @@ func main() {
 		err = cmdTestInstance(args)
 	case "traces":
 		err = cmdTraces(args)
+	case "reidentify":
+		err = cmdReidentify(args)
 	case "move":
 		err = cmdMove(args)
 	case "sessions":

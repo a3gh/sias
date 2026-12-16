@@ -278,6 +278,9 @@ var generation atomic.Uint64
 // Generation: see generation.
 func Generation() uint64 { return generation.Load() }
 
+// Forget makes Current read the file again (after the file was removed from outside).
+func Forget() { forget() }
+
 // forget makes Current read the file again.
 func forget() {
 	mu.Lock()

@@ -337,6 +337,9 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 	if !p.moved {
 		return errors.New("kein Umzug erfolgt")
 	}
+	if _, err := os.Stat(filepath.Join(p.newState, reidFile)); err == nil {
+		return errors.New("die Installation wurde umgestellt – zuerst sias reidentify -undo")
+	}
 	var info moveInfo
 	if b, err := os.ReadFile(filepath.Join(p.newState, state.MarkerFor(p.name))); err == nil {
 		_ = compat.UnmarshalJSON(b, &info)
