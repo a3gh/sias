@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"sias/internal/defaults"
+	"sias/internal/behavior"
 	"sias/internal/typing"
 )
 
@@ -65,8 +65,8 @@ func (s *session) siteSearch(ctx context.Context, pg pageInfo) bool {
 	if err := s.f.Take(pg.URL, time.Now()); err != nil {
 		return false
 	}
-	if s.rng.Float64() < defaults.SiteSearchType {
-		keys := typing.Plan(s.rng, q, typing.Default)
+	if s.rng.Float64() < behavior.Get().SiteSearchType {
+		keys := typing.Plan(s.rng, q, typing.Default())
 		tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true, "site": true}, 120*time.Second)
 		s.arrived = time.Now()
 		if err == nil && tr["found"] == true {
@@ -139,14 +139,14 @@ func navWeight(href, cur string) float64 {
 	p := strings.Trim(u.Path, "/")
 	if u.Hostname() == c.Hostname() {
 		if p == "" && u.RawQuery == "" {
-			return defaults.LinkHome
+			return behavior.Get().LinkHome
 		}
 		if cp := strings.Trim(c.Path, "/"); p != "" && strings.HasPrefix(cp, p+"/") && u.RawQuery == "" {
-			return defaults.LinkParent
+			return behavior.Get().LinkParent
 		}
 	}
 	if h := u.Hostname(); (h == "www.youtube.com" || h == "youtube.com") && p == "watch" {
-		return defaults.LinkVideo
+		return behavior.Get().LinkVideo
 	}
 	return 1
 }

@@ -81,6 +81,15 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
 - **Verhaltensparameter:** Konstanten wie die Blätter- oder Video-Wahrscheinlichkeit werden je
   Installation einmalig in plausiblen Bereichen gezogen und gespeichert (stabil für diese Installation,
   verschieden zwischen Installationen). Das Zeitverhalten ist schon heute individuell (Kalibrierung).
+  **Gebaut 16.12.2026** (`internal/behavior`, `sias behavior [-json]`): 38 Werte (Tabs, Linkwahl,
+  Themenwechsel, Suchvarianten, Blättern, Videos, Maps, Scrollen, Reaktion, Tippen) werden je Wert aus
+  dem Schlüssel in `identity.json` und dem Namen des Werts abgeleitet, je ±12–40 % um den Standard,
+  mit Grenzen und Abhängigkeiten (Wahrscheinlichkeiten unter 1, Scroll-Minimum unter Maximum).
+  „Gespeichert“ ist damit der Schlüssel selbst: keine weitere Datei, nichts zu sichern oder umzuziehen;
+  ein später neuer Wert lässt die alten unverändert. Ohne eigene `identity.json` (ältere Installationen
+  wie die des Entwicklers, Tests) gelten exakt die Standardwerte. Fest bleiben Sicherheits- und
+  Rechnergrenzen, Plausibilitätsbereiche der Kalibrierung, Werte, die die Kalibrierung ersetzt, und
+  Wartezeiten auf Programme.
 
 ### 1.3 Was Variation nicht löst
 
@@ -373,7 +382,7 @@ Nötig:
 | 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; Erweiterungsname selbst wählbar; offen: Installationsname frei, bestehende Installation umstellen) | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in (**Entwurf zur Abstimmung: PERSONA-GENERATOR.md, 14.12.2026**) | 1 |
-| 5 | Verhaltensparameter je Installation ziehen | 1 |
+| 5 | Verhaltensparameter je Installation ziehen (**erledigt 16.12.2026**, 1.2) | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
 | 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI | parallel |
 | 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) (**status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest, setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis, calibrate, profile create, move erledigt 14./15.12.2026**) | 1 |

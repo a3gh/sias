@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/bridge"
 	"sias/internal/calibrate"
 	"sias/internal/defaults"
@@ -644,7 +645,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		} else if watched {
 			z.Kind = "video"
 			// afterwards scroll briefly below the video (comments, recommendations)
-			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": defaults.ScrollVideoMin + s.rng.IntN(defaults.ScrollVideoSpan), "minDelay": defaults.ScrollMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 60*time.Second)
+			_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": defaults.ScrollVideoMin + s.rng.IntN(defaults.ScrollVideoSpan), "minDelay": behavior.Get().ScrollMinDelayMs, "maxDelay": behavior.Get().ScrollMaxDelayMs}, 60*time.Second)
 		} else {
 			// Scrolling is part of the reading time: short glances barely scroll, long ones up to seven
 			// times.
@@ -657,7 +658,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 			if rest := d - time.Since(t0) - time.Second; rest > defaults.ScrollFrom {
 				steps := min(max(int(rest.Seconds()/defaults.ScrollEverySec), 1), defaults.ScrollMaxMin+s.rng.IntN(defaults.ScrollMaxSpan))
 				mark = time.Now()
-				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": defaults.ScrollMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 60*time.Second)
+				_, _ = srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": steps, "minDelay": behavior.Get().ScrollMinDelayMs, "maxDelay": behavior.Get().ScrollMaxDelayMs}, 60*time.Second)
 				z.Scrolling = time.Since(mark)
 			}
 			// A good second still passes until the next click (pageClick, new tab).
@@ -695,7 +696,7 @@ func (s *session) loop(ctx context.Context, foreign func() bool) (done bool, err
 		}
 		// search within the page (mostly the YouTube start page, otherwise occasionally).
 		if pu, err := url.Parse(page.URL); err == nil {
-			if y := s.rng.Float64(); (searchFirst(pu) && y < defaults.SiteSearchStart) || y < defaults.SiteSearchRate {
+			if y := s.rng.Float64(); (searchFirst(pu) && y < behavior.Get().SiteSearchStart) || y < behavior.Get().SiteSearchRate {
 				if s.siteSearch(ctx, page) {
 					continue
 				}
@@ -1033,7 +1034,7 @@ func (s *session) settle(ctx context.Context, next string) bool {
 	if !ok || d > defaults.MaxTakeWait {
 		return false
 	}
-	return d <= 0 || sleep(ctx, d+time.Duration(defaults.ReactionMs+s.rng.IntN(defaults.ReactionSpanMs))*time.Millisecond, s.checkStop) == nil
+	return d <= 0 || sleep(ctx, d+time.Duration(behavior.Get().ReactionMs+s.rng.IntN(behavior.Get().ReactionSpanMs))*time.Millisecond, s.checkStop) == nil
 }
 
 // readingSince: from when the reading time of the current page runs. Your history measures
@@ -1126,7 +1127,7 @@ func (s *session) typeSearch(ctx context.Context, engine string) {
 		s.entry()
 		return
 	}
-	keys := typing.Plan(s.rng, q, typing.Default)
+	keys := typing.Plan(s.rng, q, typing.Default())
 	tr, err := s.srv.Call("type", map[string]any{"tabId": s.tab, "keys": keys, "submit": true}, 120*time.Second)
 	// The results page only appears now; the clock was still running from the search engine's
 	// start page, and the persona left the results after 0 s (12.12.2026).
@@ -1429,7 +1430,7 @@ func (s *session) pickQueryOnce() string {
 	}
 	// Multilingual follow-up searches (F-P9): if the search stays in the same area, it sometimes
 	// switches language – first Arabic, then the same topic in English – like multilingual people.
-	if i == prevArea && lang == prevLang && s.rng.Float64() < defaults.CrossLang {
+	if i == prevArea && lang == prevLang && s.rng.Float64() < behavior.Get().CrossLang {
 		if l := s.otherLang(langs, lang); l != "" {
 			s.trace("    nachsuchen auf %s statt %s", l, lang)
 			lang = l
@@ -1439,13 +1440,13 @@ func (s *session) pickQueryOnce() string {
 	// With a term memory: sometimes a learned term, sometimes varied (F-D2, F-P4).
 	if d := s.queryStore(); d != nil {
 		now := time.Now()
-		if s.rng.Float64() < defaults.LearnedQueryShare {
+		if s.rng.Float64() < behavior.Get().LearnedQueryShare {
 			if q := d.PickQuery(s.rng, b.Name, lang, now); q != "" {
-				return discover.Vary(s.rng, q, lang, defaults.VaryLearned, now)
+				return discover.Vary(s.rng, q, lang, behavior.Get().VaryLearned, now)
 			}
 		}
 		if qs := b.Searches[lang]; len(qs) > 0 {
-			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, defaults.VaryFixed, now)
+			return discover.Vary(s.rng, qs[s.rng.IntN(len(qs))], lang, behavior.Get().VaryFixed, now)
 		}
 		return ""
 	}
@@ -1539,7 +1540,7 @@ func chooseLink(rng *rand.Rand, p *persona.Persona, topic int, f *safety.Filter,
 		lower := strings.ToLower(l.Href + " " + l.Text)
 		w := 1.0
 		if len(l.Text) > defaults.LinkTitleFrom {
-			w += defaults.LinkTitle // article/thread titles rather than icons
+			w += behavior.Get().LinkTitle // article/thread titles rather than icons
 		}
 		for _, t := range topics {
 			if themeHit(lower, t.word) {

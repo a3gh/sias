@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/calibrate"
 	"sias/internal/defaults"
 )
@@ -20,7 +21,7 @@ func (s *session) tabRates() (open, sw, reload float64) {
 	if s.o.TabTest {
 		return 0.6, 0.6, 0.15
 	}
-	return defaults.BgOpenRate, defaults.BgSwitch, defaults.ReloadRate
+	return behavior.Get().BgOpenRate, behavior.Get().BgSwitch, behavior.Get().ReloadRate
 }
 
 type bgTab struct {
@@ -76,7 +77,7 @@ func (s *session) switchBackground() bool {
 	s.tab = next.id
 	s.depth, s.tabRoot, s.paging, s.pageRun = 0, 0, 0, false
 	s.skipCount = true
-	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < defaults.BgKeepOld {
+	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < behavior.Get().BgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
 		s.trace("    zum Hintergrund-Tab gewechselt (alter Tab bleibt offen)")
 	} else {
@@ -154,7 +155,7 @@ func (s *session) openNewTab(target string, link bool) (ok, loaded bool) {
 	s.tab = id
 	// follow only increases the depth afterwards; entry and search set both values to 0.
 	s.tabRoot = s.depth + 1
-	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < defaults.BgKeepOld {
+	if len(s.bg) < defaults.MaxBgTabs && s.rng.Float64() < behavior.Get().BgKeepOld {
 		s.bg = append(s.bg, bgTab{id: old})
 	} else {
 		_, _ = s.srv.Call("closeTab", map[string]any{"tabId": old}, 10*time.Second)

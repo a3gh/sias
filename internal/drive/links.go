@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"sias/internal/behavior"
 	"sias/internal/defaults"
 )
 
@@ -52,7 +53,7 @@ func placeWeight(l link) float64 {
 	case "fuss":
 		w = defaults.LinkFooter
 	case "nav":
-		w = defaults.LinkNav
+		w = behavior.Get().LinkNav
 	}
 	if u, err := url.Parse(l.Href); err == nil {
 		for _, p := range strings.Split(strings.ToLower(u.Path), "/") {

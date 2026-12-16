@@ -11,7 +11,7 @@ func TestPlanProducesText(t *testing.T) {
 	typos := 0
 	for i := 0; i < 500; i++ {
 		for _, s := range texts {
-			keys := Plan(rng, s, Default)
+			keys := Plan(rng, s, Default())
 			if got := Apply(keys); got != s {
 				t.Fatalf("Plan für %q ergibt %q", s, got)
 			}
@@ -35,7 +35,7 @@ func TestTypoRateRoughly(t *testing.T) {
 	s := "multiplayer browserspiel kostenlos"
 	n, withTypo := 2000, 0
 	for i := 0; i < n; i++ {
-		for _, k := range Plan(rng, s, Default) {
+		for _, k := range Plan(rng, s, Default()) {
 			if k.K == Backspace {
 				withTypo++
 				break

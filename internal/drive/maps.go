@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/calibrate"
 	"sias/internal/defaults"
 )
@@ -77,7 +78,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			break // the session end applies here too
 		}
 		kind := "drag"
-		if s.rng.Float64() < defaults.MapsZoom {
+		if s.rng.Float64() < behavior.Get().MapsZoom {
 			kind = "zoom"
 		}
 		r, err := s.srv.Call("mapPan", map[string]any{"tabId": s.tab, "kind": kind}, 30*time.Second)
@@ -93,7 +94,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view for you), sometimes the
 		// persona takes a closer look.
 		look := defaults.MapsGlanceMs + s.rng.IntN(defaults.MapsGlanceSpanMs)
-		if s.rng.Float64() < defaults.MapsClose {
+		if s.rng.Float64() < behavior.Get().MapsClose {
 			look = defaults.MapsCloseMs + s.rng.IntN(defaults.MapsCloseSpanMs)
 		}
 		if err := sleep(ctx, time.Duration(look)*time.Millisecond, s.checkStop); err != nil {

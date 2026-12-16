@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"sias/internal/defaults"
+	"sias/internal/behavior"
 	"sias/internal/safety"
 )
 
@@ -243,12 +243,12 @@ func Vary(rng *rand.Rand, q, lang string, rate float64, now time.Time) string {
 	}
 	words := strings.Fields(q)
 	switch x := rng.Float64(); {
-	case x < defaults.VaryExtra && len(extras[lang]) > 0:
+	case x < behavior.Get().VaryExtra && len(extras[lang]) > 0:
 		z := extras[lang][rng.IntN(len(extras[lang]))]
 		if !strings.Contains(q, z) && len(words) < maxWords {
 			return q + " " + z
 		}
-	case x < defaults.VaryExtra+defaults.VaryYear && lang != "ar":
+	case x < behavior.Get().VaryExtra+behavior.Get().VaryYear && lang != "ar":
 		y := now.Format("2006")
 		if !strings.Contains(q, y) {
 			return q + " " + y

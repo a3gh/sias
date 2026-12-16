@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/calibrate"
 	"sias/internal/defaults"
 )
@@ -56,8 +57,8 @@ func (s *session) play(ctx context.Context, start time.Time) error {
 		d = min(d, max(s.o.Duration-time.Since(start), 3*time.Second))
 	}
 	s.trace("    Spielseite: %s im Leerlauf", d.Round(time.Second))
-	if s.srv != nil && s.rng.Float64() < defaults.GameScroll {
-		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": defaults.ScrollGameMinDelayMs, "maxDelay": defaults.ScrollMaxDelayMs}, 30*time.Second)
+	if s.srv != nil && s.rng.Float64() < behavior.Get().GameScroll {
+		_, _ = s.srv.Call("scroll", map[string]any{"tabId": s.tab, "steps": 1, "minDelay": behavior.Get().ScrollGameMinDelayMs, "maxDelay": behavior.Get().ScrollMaxDelayMs}, 30*time.Second)
 	}
 	t0 := time.Now()
 	err := sleep(ctx, d, s.checkStop)

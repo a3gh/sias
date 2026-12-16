@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"sias/internal/behavior"
 	"sias/internal/defaults"
 )
 
@@ -30,14 +31,18 @@ type Options struct {
 	ThinkRate float64 // probability of a thinking pause at a word boundary
 }
 
-// Default corresponds to a practised touch typist with occasional errors.
-var Default = Options{MedianMs: defaults.TypeMedianMs, TypoRate: defaults.TypeError, ThinkRate: defaults.TypeThinkPause}
+// Default corresponds to a practised touch typist with occasional errors (values of this
+// installation, package behavior).
+func Default() Options {
+	b := behavior.Get()
+	return Options{MedianMs: b.TypeMedianMs, TypoRate: b.TypeError, ThinkRate: b.TypeThinkPause}
+}
 
 // Plan generates the key sequence for text. After playback the result is exactly text.
 func Plan(rng *rand.Rand, text string, o Options) []Key {
 	var out []Key
 	gap := func(scale float64) int {
-		ms := math.Exp(math.Log(o.MedianMs)+defaults.TypeSigma*rng.NormFloat64()) * scale
+		ms := math.Exp(math.Log(o.MedianMs)+behavior.Get().TypeSigma*rng.NormFloat64()) * scale
 		return int(math.Max(defaults.TypeMinMs, math.Min(ms, defaults.TypeMaxMs)))
 	}
 	runes := []rune(text)

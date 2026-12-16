@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/budget"
 	"sias/internal/defaults"
 )
@@ -20,16 +21,16 @@ import (
 // watchPlan: how long a persona watches a video of length length (seconds), at most left.
 // 0: do not watch.
 func watchPlan(rng *rand.Rand, length float64, left time.Duration) time.Duration {
-	if length < defaults.VideoMinLen || rng.Float64() >= defaults.VideoWatch {
+	if length < defaults.VideoMinLen || rng.Float64() >= behavior.Get().VideoWatch {
 		return 0
 	}
 	var sec float64
-	if rng.Float64() < defaults.VideoBounce {
+	if rng.Float64() < behavior.Get().VideoBounce {
 		sec = defaults.VideoShortMin + rng.Float64()*defaults.VideoShortSpan // peeked in, gone
 	} else {
 		// Part or whole: share uniform between 20 % and 100 %, a quarter to the end.
 		f := defaults.VideoPartMin + defaults.VideoPartSpan*rng.Float64()
-		if rng.Float64() < defaults.VideoWhole {
+		if rng.Float64() < behavior.Get().VideoWhole {
 			f = 1
 		}
 		sec = f * length

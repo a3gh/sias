@@ -45,6 +45,7 @@ go test ./...
 | `sias bridge install` | Native-Messaging-Host für die Erweiterung registrieren |
 | `sias drive <id> [-steps N] [-minutes M] [-fast] [-virt] [-search] [-omnibox an\|aus] [-start seite]` | Test-Sitzung einer Persona in ihrem Profil (S2), zeigt alle URLs |
 | `sias plan [-days 7] [-mode M]` | Vorschau, wann der Scheduler surfen würde |
+| `sias behavior [-json]` | Verhaltenswerte dieser Installation (Tabs, Linkwahl, Tippen …), je Installation aus `identity.json` gezogen; ohne eigene Identität die Standardwerte |
 | `sias service install [-persona jonas]` · `uninstall` | systemd-User-Dienst einrichten/entfernen |
 | `sias metrics [-days 30]` | Abnahme 10.5: Datenvolumen und Arbeitsspeicher aus den Stichproben des Dienstes |
 | `sias corpus [-samples 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |

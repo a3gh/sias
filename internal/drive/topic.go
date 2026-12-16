@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/behavior"
 	"sias/internal/bridge"
-	"sias/internal/defaults"
 	"sias/internal/persona"
 	"sias/internal/safety"
 )
@@ -39,11 +39,11 @@ func (s *session) area(search bool) int {
 		}
 		return len(b.Pages) > 0
 	}
-	if s.topic >= 0 && ok(s.p.Areas[s.topic]) && s.rng.Float64() < defaults.TopicStay {
+	if s.topic >= 0 && ok(s.p.Areas[s.topic]) && s.rng.Float64() < behavior.Get().TopicStay {
 		return s.topic
 	}
 	i := s.weighted(ok)
-	if i >= 0 && i != s.topic && s.p.Areas[i].Kind != "abschweifung" && s.rng.Float64() < defaults.TopicSwitch {
+	if i >= 0 && i != s.topic && s.p.Areas[i].Kind != "abschweifung" && s.rng.Float64() < behavior.Get().TopicSwitch {
 		s.trace("    Themenwechsel: %s → %s", s.areaName(s.topic), s.p.Areas[i].Name)
 		s.topic = i
 	}
@@ -160,12 +160,12 @@ func (s *session) wantPage(pg pageInfo) string {
 		onSearch = s.f.IsSearchHost(u.Hostname())
 	}
 	if onSearch {
-		if s.rng.Float64() < defaults.PageStartSearch {
+		if s.rng.Float64() < behavior.Get().PageStartSearch {
 			return next
 		}
 		return ""
 	}
-	if s.rng.Float64() < defaults.PageStart {
+	if s.rng.Float64() < behavior.Get().PageStart {
 		s.paging = runLength(s.rng, s.pageMean()) - 1
 		s.pageRun = true
 		return next
@@ -177,7 +177,7 @@ func (s *session) pageMean() float64 {
 	if m := s.p.Discovery.Paging; m >= 1 {
 		return m
 	}
-	return defaults.PageMean
+	return behavior.Get().PageMean
 }
 
 // turnPage turns the page (click on the visible link). Paging does not count against

@@ -106,6 +106,7 @@ Dienst (P1):
   sias captchas [-days 30]    Captcha-Rate des Rauschens gegen deine (Abnahme 10.7)
   sias testinstance [setup]   eigenes Brave für Testsitzungen (drive -testinstance)
                               (macht der Daemon selbst, solange er läuft)
+  sias behavior [-json]       Verhaltenswerte dieser Installation (je Installation gezogen)
   sias plan [-days 7] [-mode M] Vorschau: wann der Scheduler surfen würde (nichts wird gespeichert)
   sias run [-persona jonas] [-v] [-debug]
                               Daemon (startet der Dienst; -debug schreibt URLs ins Journal)
@@ -226,6 +227,8 @@ func main() {
 		err = cmdVirt(args)
 	case "plan":
 		err = cmdPlan(args)
+	case "behavior", "verhalten":
+		err = cmdBehavior(args)
 	case "persona":
 		err = cmdPersona(args)
 	case "inspect":
