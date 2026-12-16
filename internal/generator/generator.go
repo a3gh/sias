@@ -322,9 +322,10 @@ func matches(c basis.Category, kw string) bool {
 // = start of word; entries of several words (also "3d-druck") must appear in this order; short
 // entries (under 3 letters, without digit or "*") only count if listed(v).
 func matchVocab(words, vocab []string, listed func(string) bool) bool {
+	words = arabicForms(words)
 	joined := " " + strings.Join(words, " ") + " "
 	for _, v := range vocab {
-		v = strings.ToLower(v)
+		v = arNorm.Replace(strings.ToLower(v))
 		prefix := strings.HasSuffix(v, "*")
 		v = strings.TrimSuffix(v, "*")
 		if fv := fields(v); len(fv) > 1 {
@@ -343,6 +344,36 @@ func matchVocab(words, vocab []string, listed func(string) bool) bool {
 		}
 	}
 	return false
+}
+
+// arNorm unifies spellings that are often typed differently in Arabic (hamza forms of alif, tā'
+// marbūṭa, alif maqṣūra). Other scripts are not touched.
+var arNorm = strings.NewReplacer("أ", "ا", "إ", "ا", "آ", "ا", "ة", "ه", "ى", "ي")
+
+// arPrefixes: the article, alone or with a conjunction or preposition written together with it
+// ("الإسلام", "والسياسة", "للإسلام"). Single letters are not stripped: "بدين" (fat) would become
+// "دين" (religion).
+var arPrefixes = []string{"وال", "بال", "فال", "كال", "لل", "ال"}
+
+// arabicForms normalises Arabic words and adds each one without its prefix (at least 3 letters
+// remain), so that "الإسلام" finds "إسلام". The added forms come after the words, so phrases
+// still match in the original order.
+func arabicForms(words []string) []string {
+	out := make([]string, 0, len(words))
+	var extra []string
+	for _, w := range words {
+		w = arNorm.Replace(w)
+		out = append(out, w)
+		if !unicode.Is(unicode.Arabic, []rune(w)[0]) {
+			continue
+		}
+		for _, p := range arPrefixes {
+			if r := strings.TrimPrefix(w, p); r != w && len([]rune(r)) >= 3 {
+				extra = append(extra, r)
+			}
+		}
+	}
+	return append(out, extra...)
 }
 
 func fields(s string) []string {

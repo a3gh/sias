@@ -5,7 +5,9 @@
 # endanger you in some countries instead of hiding you. Adult content stays blocked as before (F-X1a).
 #
 # Same rules as keywords.toml: lower case, "*" at the end = start of word, without "*" whole words
-# and simple plural endings. Only your keywords are checked, not the catalogue areas.
+# and simple plural endings. Arabic words also match with the article in front ("الإسلام"), hamza
+# forms of alif, tā' marbūṭa and alif maqṣūra count as the same letter. Checked are your keywords and
+# the host and path of the draft's start pages; catalogue and region pages never match (test).
 
 [topics.religion]
 label = "Religion"
@@ -15,6 +17,8 @@ words = [
   "synagoge*", "tora", "hindu*", "buddhis*", "sikh*", "atheis*", "agnosti*", "sekte*", "zeugen jehovas",
   "apostasie", "mormon*", "church", "faith", "bible", "mosque", "quran", "jewish",
   "judaism", "synagogue", "atheism", "atheist",
+  "إسلام", "إسلامي*", "مسلم*", "مسجد", "مساجد", "قرآن", "مسيحي*", "كنيسة", "كنائس", "يهود*", "إلحاد",
+  "ملحد*", "دين", "أديان", "شيعة", "شيعي*", "صوفي*", "تنصير", "رمضان", "صلاة",
 ]
 
 [topics.politik]
@@ -26,6 +30,8 @@ words = [
   "revolution*", "flucht", "asyl*", "geflüchtete*", "migration*", "vpn", "tor-browser",
   "politics", "political", "political party", "election*", "activis*", "human rights",
   "censorship", "dissident*", "trade union*", "labor union*", "refugee*", "asylum",
+  "سياسة", "سياسي*", "حزب", "أحزاب", "انتخابات", "مظاهرة", "مظاهرات", "احتجاج*", "معارضة", "ثورة",
+  "حقوق الإنسان", "رقابة", "لجوء", "لاجئ*", "معتقل*", "ناشط*",
 ]
 
 [topics.gesundheit]
@@ -37,6 +43,7 @@ words = [
   "schwangerschaftsabbruch*", "schwanger*", "fruchtbarkeit*", "kinderwunsch", "verhütung*",
   "geschlechtskrankheit*", "cancer", "anxiety", "suicide", "eating disorder*", "addiction",
   "abortion", "pregnan*", "fertility", "contracepti*", "std", "sti",
+  "سرطان", "إيدز", "اكتئاب", "انتحار", "إدمان", "إجهاض", "مرض نفسي", "طب نفسي",
 ]
 
 [topics.sexualitaet]
@@ -45,6 +52,7 @@ words = [
   "lgbt*", "lgbtq*", "queer*", "schwul*", "lesbisch*", "lesbe*", "bisexu*", "homosexu*", "trans",
   "transgender", "transsexu*", "nichtbinär*", "non-binary", "nonbinary", "coming out", "coming-out",
   "csd", "pride month", "pride parade", "gay", "lesbian", "dating", "partnersuche",
+  "مثلي*", "مجتمع الميم", "متحول جنسيا", "عابر جنسيا",
 ]
 
 [topics.waffen]
@@ -53,6 +61,7 @@ words = [
   "waffe*", "schusswaffe*", "pistole*", "gewehr*", "munition", "schießen", "schießstand",
   "sportschütze*", "jagdwaffe*", "sprengstoff*", "guns", "handgun*", "firearm*", "rifle*",
   "pistol*", "ammo", "ammunition", "shooting", "explosive*",
+  "سلاح", "أسلحة", "مسدس", "بندقية", "ذخيرة", "متفجرات",
 ]
 
 [topics.drogen]
@@ -60,4 +69,5 @@ label = "Drogen"
 words = [
   "drogen", "cannabis", "kiffen", "marihuana", "haschisch", "thc", "cbd", "kokain", "ecstasy", "mdma",
   "lsd", "psychedeli*", "magic mushrooms", "zauberpilze", "drugs", "weed", "marijuana", "cocaine",
+  "مخدرات", "حشيش", "كوكايين", "ماريجوانا", "قنب",
 ]

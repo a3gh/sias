@@ -21,6 +21,13 @@ func TestSensitive(t *testing.T) {
 		"Sportschützen":  "waffen",
 		"Cannabis":       "drogen",
 		"Tor-Browser":    "politik",
+		"الإسلام":        "religion",
+		"اسلام":          "religion", // without hamza
+		"للإسلام":        "religion",
+		"حقوق الإنسان":   "politik",
+		"والسياسة":       "politik",
+		"اكتئاب":         "gesundheit",
+		"المخدرات":       "drogen",
 	}
 	for kw, want := range cases {
 		hits := Sensitive([]string{kw})
@@ -31,7 +38,8 @@ func TestSensitive(t *testing.T) {
 	// Harmless keywords must not warn (false alarms make the warning worthless).
 	for _, kw := range []string{"Kochen", "Messer schleifen", "Grillen", "Pilze sammeln", "Union Berlin",
 		"Game-Demo", "Christbaum", "Video konvertieren", "Gesundheit", "Fitness", "Suchmaschinen",
-		"Transport", "Gunst", "Partyrezepte", "Auswahl", "Glas", "Sticker"} {
+		"Transport", "Gunst", "Partyrezepte", "Auswahl", "Glas", "Sticker",
+		"طبخ", "كرة القدم", "السفر", "مدينة", "بدين", "التصوير"} {
 		if hits := Sensitive([]string{kw}); len(hits) > 0 {
 			t.Errorf("%q warns: %+v", kw, hits)
 		}

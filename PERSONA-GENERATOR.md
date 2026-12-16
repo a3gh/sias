@@ -225,4 +225,10 @@ Suchmaschinen der Persona fällt die Ernte auf Brave Search zurück.
   Stichwort bringen. Katalog- und Länderseiten lösen nichts aus (`TestSensitiveCatalog`, 434 Seiten).
   Im JSON nennt `pages` die betroffenen Seiten.
 
-Offen: Arabische Wörter fehlen; Seiteninhalte werden nicht geprüft, nur Host und Pfad.
+- Seit 16.12.2026 auch arabische Wörter. Der Abgleich nimmt den Artikel ab („الإسلام“ findet
+  „إسلام“, auch „والسياسة“, „للإسلام“) und behandelt Hamza-Formen des Alif, Tā' marbūṭa und Alif
+  maqṣūra als gleich. Einzelne Buchstaben als Vorsilbe werden nicht abgetrennt („بدين“, dick, wäre
+  sonst „دين“, Religion). Das gilt auch für das Wörterbuch, dort fehlen arabische Wörter aber noch.
+
+Offen: Seiteninhalte werden nicht geprüft, nur Host und Pfad; die arabischen Listen sollte jemand mit
+Arabisch als Muttersprache durchsehen.
