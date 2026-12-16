@@ -290,7 +290,7 @@ func Run(ctx context.Context, p *persona.Persona, o Options) error {
 		return ErrNoBrave
 	}
 	if o.Virt && !wm.VirtReady() {
-		return fmt.Errorf("%w: Workspace %q liegt nicht auf %q", ErrNoVirt, wm.VirtWorkspace, wm.VirtOutput)
+		return fmt.Errorf("%w: Workspace %q liegt nicht auf %q", ErrNoVirt, wm.VirtWorkspace(), wm.VirtOutput())
 	}
 
 	srv, err := bridge.Listen()

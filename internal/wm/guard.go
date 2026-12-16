@@ -52,7 +52,7 @@ func barrierLine(ms []monitor) (x, height int, ok bool) {
 	right, bottom := realExtent(ms)
 	var virt *monitor
 	for i := range ms {
-		if ms[i].name == VirtOutput {
+		if ms[i].name == VirtOutput() {
 			virt = &ms[i]
 		}
 	}
@@ -171,7 +171,7 @@ func strays(root node) []stray {
 		if n.Type == "workspace" {
 			ws = n.Name
 		}
-		if ws == VirtWorkspace && n.Window != nil && n.WindowProperties.Class != NoiseClass {
+		if ws == VirtWorkspace() && n.Window != nil && n.WindowProperties.Class != NoiseClass {
 			out = append(out, stray{n.ID, n.WindowProperties.Class})
 		}
 		for _, c := range n.Nodes {
@@ -189,7 +189,7 @@ func strays(root node) []stray {
 func target(ws []workspace) string {
 	name := ""
 	for _, w := range ws {
-		if w.Output == VirtOutput || !w.Visible {
+		if w.Output == VirtOutput() || !w.Visible {
 			continue
 		}
 		if w.Focused {

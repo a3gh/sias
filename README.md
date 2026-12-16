@@ -58,7 +58,7 @@ Die Tests brauchen weder Brave noch einen X-Server und lesen keine Dateien deine
 | `sias pagetime [-days 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
 | `sias sessions [-since DATUM] [-days 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`lastChange` in `cmd/sias/sessions.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
 | `sias move [-apply] [-name <name>] [-undo]` | Auf den eigenen Namen der Installation umziehen bzw. danach aktualisieren (ohne `-apply` Probelauf; Name aus dem Erweiterungsnamen, sonst `-name`) |
-| `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
+| `sias virt setup\|remove` | Virtuellen Monitor mit eigenem Workspace anlegen/entfernen (der Daemon macht das selbst, solange er läuft). Namen folgen dem Installationsnamen (`lesezeichen-plus` → `lp-4`/`lp`); ältere Installationen: `rh-virt`/`rh` |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
 | `sias probe compare <echt.json> <test.json>` | Fingerprint deines Brave mit dem der Testinstanz vergleichen |

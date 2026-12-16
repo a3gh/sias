@@ -80,9 +80,11 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   `sias kill` erkennt Daemons jeder Installation am Pfadmuster. Die Beschreibung der Unit folgt dem
   Erweiterungsnamen. `TestMoveOwnName` zieht eine frische Installation um und sucht danach alle
   geschriebenen Dateien nach „sias“ und „reading-helper“ ab. **Noch fest:** Zustandsordner `sias` vor
-  dem Umzug, die Marke `.installiert`, der virtuelle Monitor `rh-virt`, der i3-Workspace und „sias“ in
+  dem Umzug, die Marke `.installiert` und „sias“ in
   Kommentaren, einer Fehlermeldung und einem Variablennamen von `extension/background.js` (Änderung =
-  neuer Build, abzustimmen).
+  neuer Build, abzustimmen). **Virtueller Monitor und Workspace** folgen seit 16.12.2026 dem
+  Installationsnamen (Anfangsbuchstaben, Monitor mit Ziffer aus dem Namen: `lp-4`/`lp`); ältere
+  Installationen behalten `rh-virt`/`rh`.
 - **Profilnamen:** Nicht aus dem Katalog übernehmen. Der Generator schlägt alltägliche Namen vor, der
   Nutzer bestätigt sie.
 - **Personas:** Werden **je Nutzer erzeugt**, nicht ausgeliefert. F-P6 (Generator aus Stichworten)

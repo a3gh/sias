@@ -3,6 +3,7 @@ package wm
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func TestStrays(t *testing.T) {
 
 func TestTarget(t *testing.T) {
 	ws := []workspace{
-		{Name: "rh", Output: VirtOutput, Visible: true, Focused: true},
+		{Name: "rh", Output: VirtOutput(), Visible: true, Focused: true},
 		{Name: "1", Output: "HDMI-A-0"},
 		{Name: "4", Output: "HDMI-A-0", Visible: true},
 	}
@@ -42,14 +43,14 @@ func TestTarget(t *testing.T) {
 	if got := target(ws); got != "4" {
 		t.Fatalf("Ziel %q, erwartet den fokussierten 4", got)
 	}
-	if got := target([]workspace{{Name: "rh", Output: VirtOutput, Visible: true}}); got != "" {
+	if got := target([]workspace{{Name: "rh", Output: VirtOutput(), Visible: true}}); got != "" {
 		t.Fatalf("ohne echten Monitor: %q", got)
 	}
 }
 
 func TestBarrierLine(t *testing.T) {
 	hdmi := monitor{name: "HDMI-A-0", w: 1920, h: 1080}
-	virt := monitor{name: VirtOutput, x: 1920, w: 1366, h: 768}
+	virt := monitor{name: VirtOutput(), x: 1920, w: 1366, h: 768}
 	if x, h, ok := barrierLine([]monitor{hdmi, virt}); !ok || x != 1920 || h != 1080 {
 		t.Fatalf("ein Monitor: %d %d %v", x, h, ok)
 	}
@@ -68,7 +69,37 @@ func TestBarrierLine(t *testing.T) {
 	}
 	// Taller real monitor than the virtual one: full height of the real one.
 	tall := monitor{name: "HDMI-A-0", w: 1080, h: 1920}
-	if _, h, ok := barrierLine([]monitor{tall, {name: VirtOutput, x: 1080, w: 1366, h: 768}}); !ok || h != 1920 {
+	if _, h, ok := barrierLine([]monitor{tall, {name: VirtOutput(), x: 1080, w: 1366, h: 768}}); !ok || h != 1920 {
 		t.Fatalf("Höhe %d", h)
+	}
+}
+
+// Monitor and workspace per installation (OPEN-SOURCE.md 1.2): older installations unchanged.
+func TestVirtNames(t *testing.T) {
+	for _, n := range []string{"reading-helper", "sias"} {
+		if o, w := virtNames(n); o != "rh-virt" || w != "rh" {
+			t.Errorf("%s: %s/%s", n, o, w)
+		}
+	}
+	if VirtOutput() != "rh-virt" || VirtWorkspace() != "rh" {
+		t.Error("tests run as an older installation")
+	}
+	seen := map[string]string{}
+	for n, ws := range map[string]string{"lesezeichen-plus": "lp", "page-saver": "ps", "tabnotes": "ta",
+		"read-it-later-now": "ril", "r2-helper": "rh2"} {
+		o, w := virtNames(n)
+		if n == "r2-helper" { // initials "r", "h" would be "rh": digits are no initials, so "rh"
+			if w == "rh" {
+				t.Errorf("%s: workspace rh is the older installations' one", n)
+			}
+			continue
+		}
+		if w != ws || !strings.HasPrefix(o, ws+"-") || len(o) != len(ws)+2 {
+			t.Errorf("%s: %s/%s, want workspace %s", n, o, w, ws)
+		}
+		if o2, _ := virtNames(n); o2 != o {
+			t.Errorf("%s: not stable", n)
+		}
+		seen[o] = n
 	}
 }

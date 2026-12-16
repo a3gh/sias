@@ -78,7 +78,7 @@ Wer mit deinen Rechten oder als Root auf dem Rechner sucht, findet unter anderem
 | Native-Messaging-Host | `NativeMessagingHosts/<host>.json` im Brave-Konfigurationsordner | ja (`identity.json`) |
 | Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite; der Code nennt „sias“ in Kommentaren | ID und Name ja, Code nein |
 | Rausch-Profile | `Local State` von Brave, Profilordner | Namen wählt der Nutzer |
-| Fenster der Rausch-Profile | eigener i3-Workspace bzw. Scratchpad, virtueller Monitor außerhalb des sichtbaren Bereichs (`xrandr --listmonitors`) | Monitorname heute fest |
+| Fenster der Rausch-Profile | eigener i3-Workspace bzw. Scratchpad, virtueller Monitor außerhalb des sichtbaren Bereichs (`xrandr --listmonitors`) | Namen ja (aus dem Installationsnamen) |
 | Test-Instanz (nur bei Tests) | eigener Brave-Prozess mit eigenem Profilordner im Zustandsordner | – |
 
 Die **Standardidentität** (Erweiterungs-ID, Name und Host-Name ohne eigene `identity.json`) steht im
