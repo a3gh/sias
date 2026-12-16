@@ -1054,7 +1054,7 @@ func cmdDrive(args []string) error {
 	search := fs.Bool("search", false, "Sitzung immer mit einer Suche beginnen (Test)")
 	start := fs.String("start", "", "Einstieg über diese Startseite der Persona, z. B. www.computerbase.de/forum/ (Test)")
 	omnibox := fs.String("omnibox", "", "Suchweg erzwingen: on = Adressleiste, off = getippt im Suchfeld (Test)")
-	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor (sias-virt) statt ins Scratchpad")
+	virt := fs.Bool("virt", false, "Fenster auf den virtuellen Monitor statt ins Scratchpad")
 	testInst := fs.Bool("testinstance", false, "in der Test-Instanz (eigenes Brave, sias testinstance) statt in deinem Brave")
 	seedcheck := fs.Bool("startpages", false, "jede Startseite einmal aufrufen und melden, was kommt (nur mit -testinstance)")
 	tabtest := fs.Bool("tabtest", false, "Hintergrund-Tabs, Tab-Wechsel und Neuladen viel häufiger (Test F-N4)")
@@ -1617,10 +1617,7 @@ func cmdPlan(args []string) error {
 	return nil
 }
 
-func i3Config() string {
-	cfg, _ := os.UserConfigDir()
-	return filepath.Join(cfg, "i3", "config")
-}
+func i3Config() string { return wm.ConfigPath() }
 
 // testArgs: start parameters for the test instance, nil for your Brave.
 func testArgs(dd string) []string {

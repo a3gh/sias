@@ -23,10 +23,11 @@ type node struct {
 	WindowProperties struct {
 		Class string `json:"class"`
 	} `json:"window_properties"`
-	Name          string `json:"name"`
-	Focused       bool   `json:"focused"`
-	Nodes         []node `json:"nodes"`
-	FloatingNodes []node `json:"floating_nodes"`
+	Name           string `json:"name"`
+	Focused        bool   `json:"focused"`
+	FullscreenMode int    `json:"fullscreen_mode"`
+	Nodes          []node `json:"nodes"`
+	FloatingNodes  []node `json:"floating_nodes"`
 }
 
 // Available reports whether i3 is reachable.

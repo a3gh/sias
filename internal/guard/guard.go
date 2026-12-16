@@ -5,9 +5,7 @@
 package guard
 
 import (
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sias/internal/defaults"
@@ -148,31 +146,8 @@ func readTrim(p string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// fullscreen: the focused window is fullscreen (i3).
-func fullscreen() bool {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
-	if err != nil {
-		return false
-	}
-	var root map[string]any
-	if json.Unmarshal(out, &root) != nil {
-		return false
-	}
-	var walk func(n map[string]any) bool
-	walk = func(n map[string]any) bool {
-		if f, _ := n["focused"].(bool); f {
-			m, _ := n["fullscreen_mode"].(float64)
-			return m > 0
-		}
-		for _, k := range []string{"nodes", "floating_nodes"} {
-			cs, _ := n[k].([]any)
-			for _, ch := range cs {
-				if m, ok := ch.(map[string]any); ok && walk(m) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	return walk(root)
-}
+// Fullscreen reports whether the focused window is fullscreen. The window manager adapter
+// (package wm) sets it at start; unset (tests, programs without a window manager): never.
+var Fullscreen func() bool
+
+func fullscreen() bool { return Fullscreen != nil && Fullscreen() }

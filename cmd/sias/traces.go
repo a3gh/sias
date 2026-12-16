@@ -16,6 +16,7 @@ import (
 	"sias/internal/persona"
 	"sias/internal/service"
 	"sias/internal/state"
+	"sias/internal/wm"
 )
 
 // cmdTraces (P3, adversary G3): what does a program with your rights see of sias? Read-only,
@@ -131,11 +132,8 @@ func cmdTraces(args []string) error {
 			bad("i3-Konfiguration: %d Erwähnung(en) von sias (Kommentare)", n)
 		}
 	}
-	if out, err := exec.Command("xrandr", "--listmonitors").Output(); err == nil && tell(string(out)) {
-		bad("xrandr: Monitor mit sias im Namen")
-	}
-	if out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output(); err == nil && tell(string(out)) {
-		bad("i3: Arbeitsfläche mit sias im Namen")
+	if tell(strings.Join(wm.Names(), " ")) {
+		bad("Monitor oder Arbeitsfläche mit sias im Namen")
 	}
 	if dir, err := filepath.Abs(persona.DirFromEnv()); err == nil {
 		if _, err := os.Stat(filepath.Join(filepath.Dir(dir), ".git")); err == nil {

@@ -12,8 +12,12 @@ package wm
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+
+	"sias/internal/guard"
 )
 
 // Manager talks to the window manager.
@@ -24,6 +28,8 @@ type Manager interface {
 	Workspaces() ([]workspace, error)
 	// Command runs a command; args as with i3-msg (optionally criteria, then the command).
 	Command(args ...string) error
+	// ConfigPath: the configuration file that holds the rule for noise windows.
+	ConfigPath() string
 }
 
 // Display creates and removes the virtual monitor.
@@ -41,6 +47,51 @@ var (
 	mgr  Manager = i3{}
 	disp Display = xrandr{}
 )
+
+func init() { guard.Fullscreen = Fullscreen }
+
+// Fullscreen reports whether the focused window is fullscreen (guard: no session then).
+func Fullscreen() bool {
+	root, err := mgr.Tree()
+	if err != nil {
+		return false
+	}
+	var walk func(n node) bool
+	walk = func(n node) bool {
+		if n.Focused {
+			return n.FullscreenMode > 0
+		}
+		for _, c := range n.Nodes {
+			if walk(c) {
+				return true
+			}
+		}
+		for _, c := range n.FloatingNodes {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(root)
+}
+
+// ConfigPath: the window manager's configuration file (rule for noise windows).
+func ConfigPath() string { return mgr.ConfigPath() }
+
+// Names: names of monitors, outputs and workspaces (sias traces looks for "sias" in them).
+func Names() []string {
+	var out []string
+	if ms, err := disp.Monitors(); err == nil {
+		for _, m := range ms {
+			out = append(out, m.name)
+		}
+	}
+	for _, w := range workspaces() {
+		out = append(out, w.Name, w.Output)
+	}
+	return out
+}
 
 // ManagerName: name of the window manager adapter in use.
 func ManagerName() string { return mgr.Name() }
@@ -73,6 +124,11 @@ func (i3) Workspaces() ([]workspace, error) {
 }
 
 func (i3) Command(args ...string) error { return exec.Command("i3-msg", args...).Run() }
+
+func (i3) ConfigPath() string {
+	cfg, _ := os.UserConfigDir()
+	return filepath.Join(cfg, "i3", "config")
+}
 
 // xrandr creates the virtual monitor under X11.
 type xrandr struct{}

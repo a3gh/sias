@@ -1,0 +1,8 @@
+[
+ {"want": false, "tree": {"id":1,"nodes":[{"id":2,"focused":true,"fullscreen_mode":0}]}},
+ {"want": true,  "tree": {"id":1,"nodes":[{"id":2,"nodes":[{"id":3,"window":5,"focused":true,"fullscreen_mode":1}]}]}},
+ {"want": true,  "tree": {"id":1,"nodes":[{"id":2,"floating_nodes":[{"id":3,"nodes":[{"id":4,"focused":true,"fullscreen_mode":2}]}]}]}},
+ {"want": false, "tree": {"id":1,"nodes":[{"id":2,"fullscreen_mode":1},{"id":3,"focused":true}]}},
+ {"want": false, "tree": {"id":1,"nodes":[{"id":2,"focused":true,"fullscreen_mode":0,"nodes":[{"id":3,"fullscreen_mode":1,"focused":true}]}]}},
+ {"want": false, "tree": {"id":1}}
+]

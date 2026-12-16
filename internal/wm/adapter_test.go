@@ -1,8 +1,12 @@
 package wm
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
+
+	"sias/internal/guard"
 )
 
 // fakeWM and fakeDisplay stand in for a further window manager and display: the package's
@@ -14,6 +18,7 @@ type fakeWM struct {
 
 func (*fakeWM) Name() string                       { return "fake" }
 func (*fakeWM) Available() bool                    { return true }
+func (*fakeWM) ConfigPath() string                 { return "/nonexistent" }
 func (*fakeWM) Tree() (node, error)                { return node{}, nil }
 func (f *fakeWM) Workspaces() ([]workspace, error) { return f.ws, nil }
 func (f *fakeWM) Command(args ...string) error {
@@ -67,3 +72,36 @@ func TestAdapters(t *testing.T) {
 		t.Errorf("window manager commands: %v", w.cmds)
 	}
 }
+
+// Fullscreen through the adapter decides like the guard's old i3 query (testdata/fullscreen.json
+// was checked against it before the move).
+func TestFullscreen(t *testing.T) {
+	b, _ := os.ReadFile("testdata/fullscreen.json")
+	var cases []struct {
+		Want bool `json:"want"`
+		Tree node `json:"tree"`
+	}
+	if err := json.Unmarshal(b, &cases); err != nil || len(cases) == 0 {
+		t.Fatal(err)
+	}
+	old := mgr
+	defer func() { mgr = old }()
+	for i, c := range cases {
+		mgr = &treeWM{c.Tree}
+		if got := Fullscreen(); got != c.Want {
+			t.Errorf("case %d: %v, want %v", i, got, c.Want)
+		}
+		if guard.Fullscreen == nil || guard.Fullscreen() != c.Want {
+			t.Errorf("case %d: guard not wired", i)
+		}
+	}
+}
+
+type treeWM struct{ root node }
+
+func (*treeWM) Name() string                     { return "tree" }
+func (*treeWM) Available() bool                  { return true }
+func (*treeWM) ConfigPath() string               { return "" }
+func (w *treeWM) Tree() (node, error)            { return w.root, nil }
+func (*treeWM) Workspaces() ([]workspace, error) { return nil, nil }
+func (*treeWM) Command(...string) error          { return nil }
