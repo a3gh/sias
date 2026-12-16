@@ -76,6 +76,8 @@ type draftReport struct {
 	Blocked   []blockedPage      `json:"blocked"`  // pages on block lists or in blocked UT1 categories
 	ListsOK   bool               `json:"lists_ok"` // block lists present (accept needs them)
 	Test      draftTest          `json:"test"`     // start page test in the test instance (G2)
+	// Sensitive topics of your keywords (G4): not blocked, but accept needs -confirm-sensitive.
+	Sensitive []generator.SensitiveHit `json:"sensitive"`
 }
 
 // draftTest: state of the start page test.
@@ -184,7 +186,9 @@ func newDraftReport(p *persona.Persona, file string) draftReport {
 		r.Blocked = []blockedPage{}
 	}
 	r.Test = draftTest{Untested: []string{}, Hard: []generator.PageResult{}, Soft: []generator.PageResult{}}
+	r.Sensitive = []generator.SensitiveHit{}
 	if d, err := draftsDir(); err == nil {
+		r.Sensitive = append(r.Sensitive, generator.Sensitive(draftKeywords(d, p))...)
 		c, err := d.LoadCheck(p.Persona.ID)
 		if err != nil {
 			r.Problems = append(r.Problems, "Testergebnis: "+err.Error())
@@ -213,6 +217,7 @@ func newDraftReport(p *persona.Persona, file string) draftReport {
 
 func printDraft(r draftReport) {
 	fmt.Printf("Entwurf %s (Profil %q, Sprachen %s)\n", r.ID, r.Profile, r.Accept)
+	printSensitive(r.Sensitive)
 	for _, a := range r.Areas {
 		fmt.Printf("  %-22s %-12s Gewicht %.2f  %d Seiten\n", a.Name, a.Kind, a.Weight, len(a.Pages))
 		for _, pg := range a.Pages {
@@ -267,6 +272,30 @@ func printDraft(r draftReport) {
 	if r.File != "" {
 		fmt.Println("Datei:", r.File)
 	}
+	printSensitive(r.Sensitive)
+}
+
+// printSensitive: the warning of G4, at the top and at the end of the draft so it is not missed.
+func printSensitive(hits []generator.SensitiveHit) {
+	for _, h := range hits {
+		fmt.Printf("  ⚠ ACHTUNG: %s (Stichwort %s)\n", h.Warning, strings.Join(h.Keywords, ", "))
+	}
+	if len(hits) > 0 {
+		fmt.Println("  ⚠ Übernehmen nur mit ausdrücklicher Bestätigung: -confirm-sensitive")
+	}
+}
+
+// draftKeywords: the keywords of a draft from <id>.input.json; for older drafts without it the area
+// names, which carry the keywords of harvested areas.
+func draftKeywords(d generator.Drafts, p *persona.Persona) []string {
+	if in, err := d.LoadInput(p.Persona.ID); err == nil {
+		return in.Keywords
+	}
+	var kws []string
+	for _, a := range p.Areas {
+		kws = append(kws, a.Name)
+	}
+	return kws
 }
 
 // cmdPersonaNew: sias persona new – draft from keywords (F-P6, phase G1: offline catalogue).
@@ -378,7 +407,7 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | harvest <id> | test <id> [-drop] | accept <id> [-untested] | discard <id>] [-json]")
+	usage := errors.New("Aufruf: sias persona draft [show <id> | drop <id> <seite> | harvest <id> | test <id> [-drop] | accept <id> [-untested] [-confirm-sensitive] | discard <id>] [-json]")
 	if len(args) == 0 {
 		ids, err := d.List()
 		if err != nil {
@@ -451,11 +480,29 @@ func cmdPersonaDraft(args []string, asJSON bool) error {
 		return nil
 	case args[0] == "test" && (len(args) == 2 || len(args) == 3 && args[2] == "-drop"):
 		return draftTestRun(d, args[1], len(args) == 3, asJSON)
-	case args[0] == "accept" && (len(args) == 2 || len(args) == 3 && args[2] == "-untested"):
-		untested := len(args) == 3
+	case args[0] == "accept" && len(args) >= 2:
+		var untested, confirmed bool
+		for _, a := range args[2:] {
+			switch a {
+			case "-untested":
+				untested = true
+			case "-confirm-sensitive", "-sensibel-bestaetigt":
+				confirmed = true
+			default:
+				return usage
+			}
+		}
 		dst, err := d.Accept(args[1], persona.DirFromEnv(), func(p *persona.Persona) error {
 			if err := checkDraft(p); err != nil {
 				return err
+			}
+			if hits := generator.Sensitive(draftKeywords(d, p)); len(hits) > 0 && !confirmed {
+				var ls []string
+				for _, h := range hits {
+					ls = append(ls, h.Label)
+				}
+				return fmt.Errorf("%s\nÜbernehmen nur mit ausdrücklicher Bestätigung: sias persona draft accept %s -confirm-sensitive",
+					generator.SensitiveWarning(strings.Join(ls, ", ")), p.Persona.ID)
 			}
 			if untested {
 				return nil

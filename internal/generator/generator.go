@@ -25,6 +25,9 @@ import (
 //go:embed keywords.toml
 var keywordsTOML string
 
+//go:embed sensitive.toml
+var sensitiveTOML string
+
 //go:embed regions.toml
 var regionsTOML string
 
@@ -312,18 +315,25 @@ func matches(c basis.Category, kw string) bool {
 			vocab = append(vocab, h[:i])
 		}
 	}
+	return matchVocab(words, vocab, func(v string) bool { return isSynonym(c.Name, v) })
+}
+
+// matchVocab: does one entry of vocab occur in words (the keyword split by fields)? "*" at the end
+// = start of word; entries of several words (also "3d-druck") must appear in this order; short
+// entries (under 3 letters, without digit or "*") only count if listed(v).
+func matchVocab(words, vocab []string, listed func(string) bool) bool {
 	joined := " " + strings.Join(words, " ") + " "
 	for _, v := range vocab {
 		v = strings.ToLower(v)
 		prefix := strings.HasSuffix(v, "*")
 		v = strings.TrimSuffix(v, "*")
-		if strings.Contains(v, " ") {
-			if p := " " + strings.Join(fields(v), " "); strings.Contains(joined, p+" ") || prefix && strings.Contains(joined, p) {
+		if fv := fields(v); len(fv) > 1 {
+			if p := " " + strings.Join(fv, " "); strings.Contains(joined, p+" ") || prefix && strings.Contains(joined, p) {
 				return true
 			}
 			continue
 		}
-		if len([]rune(v)) < 2 || len([]rune(v)) < 3 && !(prefix || strings.ContainsAny(v, "0123456789")) && !isSynonym(c.Name, v) {
+		if len([]rune(v)) < 2 || len([]rune(v)) < 3 && !(prefix || strings.ContainsAny(v, "0123456789")) && !listed(v) {
 			continue
 		}
 		for _, w := range words {

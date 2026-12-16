@@ -363,7 +363,9 @@ Rezepte" -profile "Mia" -languages de=0.7,en=0.3` legt einen **Entwurf** an: Sei
 eingebauten Katalog, dazu eine Suchernte in der Test-Instanz (jedes Stichwort einmal gesucht, passende
 Treffer-Domains nach der Prüfkette; `-offline` lässt sie weg). Streuung fest je Installation. `sias persona draft show|drop|test|accept|discard`
 zeigt, kürzt, testet (jede Startseite einmal in der Test-Instanz), übernimmt oder verwirft ihn; erst nach `accept` und dem Profil wie oben kommt er in die
-Mischung. Stand und Grenzen: PERSONA-GENERATOR.md, Abschnitt 9.
+Mischung. Berühren die Stichworte sensible Themen (Religion, Politik, Diagnosen, Sexualität, Waffen,
+Drogen; Wortliste `internal/generator/sensitive.toml`), zeigt der Entwurf eine deutliche Warnung und
+`accept` verlangt `-confirm-sensitive`. Stand und Grenzen: PERSONA-GENERATOR.md, Abschnitte 9–12.
 
 ## Basis-Persona (F-P5)
 

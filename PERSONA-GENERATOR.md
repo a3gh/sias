@@ -121,7 +121,7 @@ sias profile create <id>  (wie heute) → Rausch-Profil, dann Erweiterung laden 
 | G1 | Katalog mehrsprachig (alle Kategorien im Repo), `persona new -offline`, Entwurf, `draft show/drop/accept`, Überlappung aus der Kalibrierung, Tests mit `testdata/` | nein | – |
 | G2 | Startseiten-Test der Entwürfe in der Test-Instanz (vorhandene Technik) | ja, Test-Instanz | G1 |
 | G3 | Suchernte (Standard) über die Entdeckungs-Technik | ja, Test-Instanz | G2 |
-| G4 | Hinweise bei sensiblen Stichworten aus Sprachdaten, Streuung mit Startwert aus `identity.json` | nein | Schritt 5 |
+| G4 | Hinweise bei sensiblen Stichworten aus Sprachdaten, Streuung mit Startwert aus `identity.json` (gebaut, Abschnitt 12) | nein | Schritt 5 |
 | G5 | Assistent in der Oberfläche (Rust-UI) über die `-json`-Schritte | – | 7b |
 
 ## 9. Stand G1 (15.12.2026)
@@ -204,3 +204,21 @@ Offen in G1:
 Offen: verwandte Suchen liefert die HTML-Seite von DuckDuckGo nicht (Brave Search schon, ohne
 Treffer); Suchbegriffe kommen daher aus Stichworten und Katalog. Ohne `duckduckgo.com` in den
 Suchmaschinen der Persona fällt die Ernte auf Brave Search zurück.
+
+## 12. Stand G4 (16.12.2026)
+
+- Wortliste `internal/generator/sensitive.toml` (Sprachdaten, nicht im Code), deutsch und englisch,
+  sechs Themen: Religion, Politik, Gesundheit (Diagnosen), Sexualität und Geschlecht, Waffen, Drogen.
+  Gleiche Regeln wie das Wörterbuch (`*` = Wortanfang, sonst ganzes Wort mit Pluralendung).
+- Geprüft werden nur deine Stichworte, nicht die Katalog-Bereiche: die harmlose Kategorie
+  `gesundheit` (Fitness, Apotheke) löst nichts aus. Mehrdeutige Wörter fehlen bewusst (Messer, Demo,
+  Union, Party, Pilze, konvertieren); `TestSensitive` hält harmlose Gegenbeispiele fest.
+- Nichts wird gesperrt. `persona new` und `draft show` zeigen die Warnung oben und unten:
+  „Diese Persona besucht Seiten zu X. In manchen Ländern kann das dich gefährden statt dich zu
+  tarnen.“ Mit `-json` als Liste `sensitive` (Thema, Bezeichnung, Stichworte, Warntext) für die UI.
+- `draft accept` lehnt ab, solange nicht `-confirm-sensitive` (Alias `-sensibel-bestaetigt`)
+  dabeisteht. Ältere Entwürfe ohne `<id>.input.json` werden über die Bereichsnamen geprüft.
+- Die Streuung mit Startwert aus `identity.json` (zweiter Teil von G4) steht seit G1.
+
+Offen: Arabische Wörter fehlen; Treffer der Suchernte werden nicht auf sensible Themen geprüft
+(nur die Stichworte, aus denen gesucht wird).
