@@ -18,6 +18,7 @@ import (
 	"encoding/binary"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	"sias/internal/defaults"
 	"sias/internal/identity"
@@ -167,27 +168,40 @@ func Values(p *Params) []Value {
 	return out
 }
 
+// derived: the parameters and whether they are drawn, for one generation of the identity.
+type derived struct {
+	p   *Params
+	own bool
+	gen uint64
+}
+
 var (
-	once    sync.Once
-	current *Params
-	ownID   bool
+	mu      sync.Mutex
+	current atomic.Pointer[derived]
 )
 
-// Get returns the parameters of this installation, derived once per process.
-func Get() *Params {
-	once.Do(func() {
-		id, own, err := identity.Load()
-		if err != nil {
-			own = false // broken identity.json: defaults (selftest reports it)
-		}
-		ownID = own
-		current = Derive(id.Key, own)
-	})
-	return current
+// Get returns the parameters of this installation, derived once per process – again if the
+// identity was created or changed in this process (identity.Generation).
+func Get() *Params { return get().p }
+
+func get() *derived {
+	gen := identity.Generation()
+	if d := current.Load(); d != nil && d.gen == gen {
+		return d
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if d := current.Load(); d != nil && d.gen == gen {
+		return d
+	}
+	id, own, err := identity.Load()
+	if err != nil {
+		own = false // broken identity.json: defaults (selftest reports it)
+	}
+	d := &derived{p: Derive(id.Key, own), own: own, gen: gen}
+	current.Store(d)
+	return d
 }
 
 // Own: are the values drawn for this installation (own identity.json)?
-func Own() bool {
-	Get()
-	return ownID
-}
+func Own() bool { return get().own }

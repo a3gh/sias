@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"sias/internal/defaults"
+	"sias/internal/identity"
 )
 
 // Without an own identity every value must be exactly the default (older installations change
@@ -67,5 +68,24 @@ func TestDeriveLimits(t *testing.T) {
 		case p.ReactionSpanMs <= 0:
 			t.Fatalf("key %d: ReactionSpanMs %d", k, p.ReactionSpanMs) // rng.IntN panics on 0
 		}
+	}
+}
+
+// An identity created in the same process (a graphical interface) changes the values at once.
+func TestGetAfterIdentity(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if Own() {
+		t.Fatal("own values before an identity exists")
+	}
+	before := *Get()
+	id, err := identity.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := identity.Save(id); err != nil {
+		t.Fatal(err)
+	}
+	if !Own() || *Get() == before || *Get() != *Derive(id.Key, true) {
+		t.Error("values not derived again after the identity was saved")
 	}
 }

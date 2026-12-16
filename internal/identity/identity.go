@@ -25,6 +25,7 @@ import (
 	"sias/internal/state"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -270,9 +271,17 @@ func Current() Identity {
 	return current
 }
 
+// generation counts the changes of the identity in this process (Save, Rename), so that values
+// derived from it (package behavior) can be derived again.
+var generation atomic.Uint64
+
+// Generation: see generation.
+func Generation() uint64 { return generation.Load() }
+
 // forget makes Current read the file again.
 func forget() {
 	mu.Lock()
 	loaded = false
 	mu.Unlock()
+	generation.Add(1)
 }
