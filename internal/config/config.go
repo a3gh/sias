@@ -39,6 +39,7 @@ type Config struct {
 	Budget  Budget  `toml:"budget"`
 	Guard   Guard   `toml:"guard"`
 	Input   Input   `toml:"input"`
+	Display Display `toml:"display"`
 }
 
 // Browser: program and folders of your browser.
@@ -52,6 +53,22 @@ type Browser struct {
 type Budget struct {
 	DayMB   int64 `toml:"day_mb"`
 	MonthMB int64 `toml:"month_mb"`
+}
+
+// Display: the virtual monitor of the noise windows.
+type Display struct {
+	VirtualSize string `toml:"virtual_size"` // "WxH"; empty = drawn per installation
+}
+
+// ParseSize reads "WxH" (800x600 to 3840x2160).
+func ParseSize(s string) (w, h int, err error) {
+	if _, err := fmt.Sscanf(strings.ToLower(strings.TrimSpace(s)), "%dx%d", &w, &h); err != nil {
+		return 0, 0, fmt.Errorf("%q: Größe als BreitexHöhe, z. B. 1440x900", s)
+	}
+	if w < 800 || h < 600 || w > 3840 || h > 2160 {
+		return 0, 0, fmt.Errorf("%q: zwischen 800x600 und 3840x2160", s)
+	}
+	return w, h, nil
 }
 
 // Input: how the personas type.
@@ -149,6 +166,20 @@ var Keys = []Key{
 		get:   func(c *Config) any { return c.Guard.LoadPerCPU },
 		set:   func(c *Config, v string) error { return setFloat(&c.Guard.LoadPerCPU, v) },
 		check: func(c *Config) error { return between(c.Guard.LoadPerCPU, 0.05, 64) }},
+	{Name: "display.virtual_size", Kind: "string",
+		Desc: "Größe des virtuellen Monitors der Rausch-Fenster, z. B. 1440x900 (leer = je Installation gezogen); gilt beim nächsten Anlegen",
+		get:  func(c *Config) any { return c.Display.VirtualSize },
+		set: func(c *Config, v string) error {
+			c.Display.VirtualSize = strings.ToLower(strings.TrimSpace(v))
+			return nil
+		},
+		check: func(c *Config) error {
+			if c.Display.VirtualSize == "" {
+				return nil
+			}
+			_, _, err := ParseSize(c.Display.VirtualSize)
+			return err
+		}},
 	{Name: "input.keyboard", Kind: "string",
 		Desc: "Tastaturlayout für die Tippfehler der Personas: auto (vom System), qwertz, qwerty, azerty",
 		get:  func(c *Config) any { return c.Input.Keyboard },

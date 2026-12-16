@@ -1548,7 +1548,8 @@ func cmdVirt(args []string) error {
 		return err
 	}
 	if made {
-		fmt.Printf("Virtueller Monitor %q mit Workspace %q angelegt.\n", wm.VirtOutput(), wm.VirtWorkspace())
+		w, h := wm.VirtSize()
+		fmt.Printf("Virtueller Monitor %q (%dx%d) mit Workspace %q angelegt.\n", wm.VirtOutput(), w, h, wm.VirtWorkspace())
 	} else {
 		fmt.Printf("Virtueller Monitor %q mit Workspace %q ist bereits eingerichtet.\n", wm.VirtOutput(), wm.VirtWorkspace())
 	}

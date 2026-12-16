@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"sias/internal/config"
 	"sias/internal/state"
 )
 
@@ -247,8 +248,29 @@ func MoveToVirt(ids []int64) int {
 	return n
 }
 
-// Size of the virtual monitor.
-const virtW, virtH = 1366, 768
+// virtSizes: common screen sizes of laptops and small monitors; each installation draws one for
+// its virtual monitor (the noise windows' size is visible to websites, G5).
+var virtSizes = [][2]int{{1366, 768}, {1440, 900}, {1536, 864}, {1600, 900}, {1280, 800}, {1920, 1080}, {1680, 1050}, {1280, 720}}
+
+// VirtSize: size of the virtual monitor – config display.virtual_size, otherwise drawn from the
+// installation's name; older installations ("reading-helper", "sias") keep 1366x768.
+func VirtSize() (w, h int) {
+	if c, err := config.Load(); err == nil && c.Config.Display.VirtualSize != "" {
+		if w, h, err := config.ParseSize(c.Config.Display.VirtualSize); err == nil {
+			return w, h
+		}
+	}
+	return virtSizeFor(state.Name())
+}
+
+func virtSizeFor(name string) (w, h int) {
+	if name == state.NewName || name == state.OldName {
+		return 1366, 768
+	}
+	s := sha256.Sum256([]byte("size\x00" + name))
+	v := virtSizes[int(s[0])%len(virtSizes)]
+	return v[0], v[1]
+}
 
 type monitor struct {
 	name       string
@@ -374,6 +396,7 @@ func SetupVirt() (bool, error) {
 		haveVirt = haveVirt || m.name == VirtOutput()
 	}
 	if !haveVirt {
+		virtW, virtH := VirtSize()
 		fb := fmt.Sprintf("%dx%d", right+virtW, max(bottom, virtH))
 		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
 			return false, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))

@@ -206,3 +206,14 @@ func TestBrokenFileKeepsDefaultsAndEnv(t *testing.T) {
 		t.Fatalf("Reset ohne Datei: %q %v", bak, err)
 	}
 }
+
+func TestParseSize(t *testing.T) {
+	if w, h, err := ParseSize(" 1440X900 "); err != nil || w != 1440 || h != 900 {
+		t.Errorf("1440x900: %d %d %v", w, h, err)
+	}
+	for _, s := range []string{"", "1440", "640x480", "5000x3000", "axb"} {
+		if _, _, err := ParseSize(s); err == nil {
+			t.Errorf("%q accepted", s)
+		}
+	}
+}

@@ -2,6 +2,7 @@ package wm
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -101,5 +102,29 @@ func TestVirtNames(t *testing.T) {
 			t.Errorf("%s: not stable", n)
 		}
 		seen[o] = n
+	}
+}
+
+// Size of the virtual monitor per installation; older installations keep 1366x768.
+func TestVirtSize(t *testing.T) {
+	for _, n := range []string{"reading-helper", "sias"} {
+		if w, h := virtSizeFor(n); w != 1366 || h != 768 {
+			t.Errorf("%s: %dx%d", n, w, h)
+		}
+	}
+	if w, h := VirtSize(); w != 1366 || h != 768 {
+		t.Errorf("tests run as an older installation: %dx%d", w, h)
+	}
+	sizes := map[[2]int]bool{}
+	for i := 0; i < 200; i++ {
+		n := fmt.Sprintf("name-%d", i)
+		w, h := virtSizeFor(n)
+		if w2, h2 := virtSizeFor(n); w2 != w || h2 != h {
+			t.Fatal("not stable")
+		}
+		sizes[[2]int{w, h}] = true
+	}
+	if len(sizes) != len(virtSizes) {
+		t.Errorf("only %d of %d sizes drawn", len(sizes), len(virtSizes))
 	}
 }
