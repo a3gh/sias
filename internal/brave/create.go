@@ -14,7 +14,7 @@ import (
 
 // CreateOptions control the creation of a noise profile.
 type CreateOptions struct {
-	Name    string // display name, e.g. "Freizeit"
+	Name    string // display name, e.g. "Hobby"
 	Backup  string // directory for the backup of "Local State" (outside the Brave folder)
 	Display string // X display for the invisible first start (Xvfb)
 }

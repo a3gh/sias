@@ -323,7 +323,7 @@ func applyMove(p movePlan, r *moveReport, say func(...any)) error {
 	r.OldUnit, r.StartCmd = p.unitOld, service.StartCmd()
 	say("\nErledigt. Jetzt bitte selbst:")
 	say("  a) Alten Dienst entfernen:  rm " + p.unitOld + " && systemctl --user daemon-reload")
-	say("  b) In Brave, Profil „Freizeit“ (und jedes weitere Rausch-Profil): brave://extensions →")
+	say("  b) In Brave, in jedem Rausch-Profil: brave://extensions →")
 	say("     Entwicklermodus → „Entpackte Erweiterung laden“ → " + p.ext)
 	say("     Bleibt „" + bridge.ParkTitle() + "“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
 	say("  c) In " + i3Config() + " die Startzeile ändern auf:")

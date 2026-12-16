@@ -30,7 +30,7 @@ func TestCompareAndApply(t *testing.T) {
 		"extensions":{"settings":{
 			"aaa":{"location":1,"manifest":{"name":"uBlock"}},
 			"web":{"location":5,"manifest":{"name":"Web Store"}}}}}`)
-	n := parse(t, `{"brave":{"debounce":{"enabled":false}},"profile":{"cookie_controls_mode":1.0,"name":"Freizeit","content_settings":{"exceptions":{
+	n := parse(t, `{"brave":{"debounce":{"enabled":false}},"profile":{"cookie_controls_mode":1.0,"name":"Hobby","content_settings":{"exceptions":{
 			"trackers":{"*,*":{"setting":1}}}}},
 		"enable_do_not_track":true,
 		"extensions":{"settings":{"sias":{"location":4}}}}`)
@@ -53,7 +53,7 @@ func TestCompareAndApply(t *testing.T) {
 		get(n, "profile.content_settings.exceptions.braveShields") != nil {
 		t.Fatalf("Shields falsch übernommen: %v", get(n, "profile.content_settings"))
 	}
-	if get(n, "profile.name") != "Freizeit" || get(n, "extensions.settings.sias") == nil {
+	if get(n, "profile.name") != "Hobby" || get(n, "extensions.settings.sias") == nil {
 		t.Fatal("fremde Einstellungen verändert")
 	}
 	if d := compare(u, n); len(d) != 1 || !d[0].Extension {
@@ -108,8 +108,8 @@ func TestNoiseDirs(t *testing.T) {
 	write("Profile 1", `{"extensions":{"settings":{"abc":{"disable_reasons":1}}}}`)
 	write("Profile 2", `{"extensions":{"settings":{"xyz":{}}}}`)
 	write("Profile 3", `{"extensions":{"settings":{"abc":{}}}}`)
-	profs := []Profile{{Dir: "Profile 1", Name: "Freizeit"}, {Dir: "Profile 2", Name: "Lesen"}, {Dir: "Profile 3", Name: "Eigenes"}}
-	got := NoiseDirs(dd, profs, map[string]bool{"Freizeit": true, "Lesen": true}, "abc")
+	profs := []Profile{{Dir: "Profile 1", Name: "Hobby"}, {Dir: "Profile 2", Name: "Lesen"}, {Dir: "Profile 3", Name: "Eigenes"}}
+	got := NoiseDirs(dd, profs, map[string]bool{"Hobby": true, "Lesen": true}, "abc")
 	if len(got) != 1 || got[0] != "Profile 1" {
 		t.Fatalf("Rausch-Profile = %v, erwartet nur Profile 1 (Name und Erweiterung, auch deaktiviert)", got)
 	}

@@ -10,7 +10,7 @@ import (
 	"sias/internal/defaults"
 )
 
-// Link choice: the persona's interests before chance (12.12.2026: "Freizeit" clicked its way to
+// Link choice: the persona's interests before chance (otherwise a gaming persona clicked its way to
 // tractor spare parts on kleinanzeigen.de and through help pages at Amazon).
 
 // themeHit: topic t occurs in lower (lower case). Short topics only as a whole word – "git"

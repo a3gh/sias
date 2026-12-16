@@ -1,6 +1,6 @@
 [persona]
 id = "test"
-profile = "Freizeit"
+profile = "Hobby"
 avatar = "gamepad"
 description = "Test-Persona: fester Stand von personas/jonas.toml (13.12.2026), unabhängig von Änderungen dort"
 languages = { de = 0.6, en = 0.4 }

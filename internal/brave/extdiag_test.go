@@ -26,7 +26,7 @@ func TestDiagnoseExtension(t *testing.T) {
 	write("Default", `{"extensions":{"settings":{"new":{"location":4,"path":"`+live+`"}}}}`)
 	// Profile 3: the new extension, switched off.
 	write("Profile 3", `{"extensions":{"settings":{"new":{"location":4,"disable_reasons":[1]}}}}`)
-	profs := []Profile{{"Default", "Privat"}, {"Profile 1", "Freizeit"}, {"Profile 3", ""}}
+	profs := []Profile{{"Default", "Privat"}, {"Profile 1", "Hobby"}, {"Profile 3", ""}}
 
 	d := DiagnoseExtension(dd, "Profile 1", "new", profs)
 	if d.Registered || d.Disabled {
