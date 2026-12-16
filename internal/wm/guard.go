@@ -16,11 +16,9 @@ package wm
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"sync"
 	"time"
@@ -205,12 +203,8 @@ func target(ws []workspace) string {
 // RescueStrays moves windows of other programs from the virtual workspace onto your visible
 // workspace and focuses them. Returns their classes.
 func RescueStrays() []string {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	root, err := mgr.Tree()
 	if err != nil {
-		return nil
-	}
-	var root node
-	if json.Unmarshal(out, &root) != nil {
 		return nil
 	}
 	ss := strays(root)
@@ -224,13 +218,13 @@ func RescueStrays() []string {
 	var moved []string
 	for _, s := range ss {
 		sel := "[con_id=" + strconv.FormatInt(s.con, 10) + "]"
-		if exec.Command("i3-msg", sel, "move container to workspace "+strconv.Quote(dest)).Run() == nil {
+		if mgr.Command(sel, "move container to workspace "+strconv.Quote(dest)) == nil {
 			moved = append(moved, s.class)
 		}
 	}
 	if len(moved) > 0 {
-		_ = exec.Command("i3-msg", "workspace "+strconv.Quote(dest)).Run()
-		_ = exec.Command("i3-msg", "[con_id="+strconv.FormatInt(ss[len(ss)-1].con, 10)+"]", "focus").Run()
+		_ = mgr.Command("workspace " + strconv.Quote(dest))
+		_ = mgr.Command("[con_id="+strconv.FormatInt(ss[len(ss)-1].con, 10)+"]", "focus")
 	}
 	return moved
 }

@@ -334,6 +334,7 @@ func cmdSelfTest(args []string) error {
 
 	head("Umgebung")
 	ok("Tastaturlayout für Tippfehler: %s (input.keyboard)", typing.Layout())
+	ok("Fenstermanager-Adapter: %s, virtueller Monitor über xrandr (X11)", wm.ManagerName())
 	if wm.RuleInstalled(i3Config(), bridge.ParkTitle()) {
 		ok("i3-Regel für Rausch-Fenster vorhanden")
 	} else {

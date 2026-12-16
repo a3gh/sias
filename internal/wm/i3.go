@@ -1,13 +1,12 @@
-// Package wm hides noise windows under i3 (scratchpad) without stealing the focus.
+// Package wm hides noise windows under i3 (scratchpad) without stealing the focus; the window
+// manager and the display are adapters (wm.go).
 package wm
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,18 +30,12 @@ type node struct {
 }
 
 // Available reports whether i3 is reachable.
-func Available() bool {
-	return exec.Command("i3-msg", "-t", "get_version").Run() == nil
-}
+func Available() bool { return mgr.Available() }
 
 // Windows returns all X window IDs with their class.
 func Windows() (map[int64]string, error) {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	root, err := mgr.Tree()
 	if err != nil {
-		return nil, err
-	}
-	var root node
-	if err := json.Unmarshal(out, &root); err != nil {
 		return nil, err
 	}
 	res := map[int64]string{}
@@ -106,7 +99,7 @@ func Show(ids []int64) int {
 			continue
 		}
 		sel := "[id=" + strconv.FormatInt(id, 10) + "]"
-		if exec.Command("i3-msg", sel, "scratchpad show, floating disable").Run() == nil {
+		if mgr.Command(sel, "scratchpad show, floating disable") == nil {
 			n++
 		}
 	}
@@ -116,12 +109,8 @@ func Show(ids []int64) int {
 // KillNewParks closes windows that are new since before and still carry the park title
 // (start windows left behind by an aborted session).
 func KillNewParks(before map[int64]string, class, title string) int {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	root, err := mgr.Tree()
 	if err != nil {
-		return 0
-	}
-	var root node
-	if json.Unmarshal(out, &root) != nil {
 		return 0
 	}
 	n := 0
@@ -129,7 +118,7 @@ func KillNewParks(before map[int64]string, class, title string) int {
 	walk = func(x node) {
 		if x.Window != nil && x.WindowProperties.Class == class && strings.HasPrefix(x.Name, title) {
 			if _, old := before[*x.Window]; !old {
-				if exec.Command("i3-msg", "[id="+strconv.FormatInt(*x.Window, 10)+"]", "kill").Run() == nil {
+				if mgr.Command("[id="+strconv.FormatInt(*x.Window, 10)+"]", "kill") == nil {
 					n++
 				}
 			}
@@ -150,17 +139,13 @@ func FocusBack(id int64) {
 	if id == 0 {
 		return
 	}
-	_ = exec.Command("i3-msg", "[id="+strconv.FormatInt(id, 10)+"]", "focus").Run()
+	_ = mgr.Command("[id="+strconv.FormatInt(id, 10)+"]", "focus")
 }
 
 // Focused returns the currently focused window.
 func Focused() int64 {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	root, err := mgr.Tree()
 	if err != nil {
-		return 0
-	}
-	var root node
-	if json.Unmarshal(out, &root) != nil {
 		return 0
 	}
 	var found int64
@@ -217,12 +202,8 @@ func virtNames(name string) (output, ws string) {
 // (otherwise the windows on it would be covered and throttled). Only then may noise windows
 // go there – otherwise i3 would create the workspace on your screen.
 func VirtReady() bool {
-	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
+	ws, err := mgr.Workspaces()
 	if err != nil {
-		return false
-	}
-	var ws []workspace
-	if json.Unmarshal(out, &ws) != nil {
 		return false
 	}
 	for _, w := range ws {
@@ -241,7 +222,7 @@ func MoveToVirt(ids []int64) int {
 	n := 0
 	for _, id := range ids {
 		sel := "[id=" + strconv.FormatInt(id, 10) + "]"
-		if exec.Command("i3-msg", sel, "move container to workspace "+VirtWorkspace()+", floating disable").Run() == nil {
+		if mgr.Command(sel, "move container to workspace "+VirtWorkspace()+", floating disable") == nil {
 			n++
 		}
 	}
@@ -277,29 +258,6 @@ type monitor struct {
 	x, y, w, h int
 }
 
-// monitors reads `xrandr --listmonitors`.
-func monitors() ([]monitor, error) {
-	out, err := exec.Command("xrandr", "--listmonitors").Output()
-	if err != nil {
-		return nil, fmt.Errorf("xrandr: %w", err)
-	}
-	var ms []monitor
-	for _, line := range strings.Split(string(out), "\n")[1:] {
-		f := strings.Fields(line)
-		if len(f) < 3 {
-			continue
-		}
-		var m monitor
-		var wmm, hmm int
-		if _, err := fmt.Sscanf(f[2], "%d/%dx%d/%d+%d+%d", &m.w, &wmm, &m.h, &hmm, &m.x, &m.y); err != nil {
-			continue
-		}
-		m.name = strings.TrimLeft(f[1], "+*")
-		ms = append(ms, m)
-	}
-	return ms, nil
-}
-
 // realExtent: right and bottom edge of all real monitors.
 func realExtent(ms []monitor) (right, bottom int) {
 	for _, m := range ms {
@@ -320,12 +278,8 @@ type workspace struct {
 
 // wsEmpty reports whether workspace name has no windows.
 func wsEmpty(name string) bool {
-	out, err := exec.Command("i3-msg", "-t", "get_tree").Output()
+	t, err := mgr.Tree()
 	if err != nil {
-		return false
-	}
-	var t node
-	if json.Unmarshal(out, &t) != nil {
 		return false
 	}
 	empty, found := true, false
@@ -363,12 +317,7 @@ func freeNumber(ws []workspace) string {
 }
 
 func workspaces() []workspace {
-	out, err := exec.Command("i3-msg", "-t", "get_workspaces").Output()
-	if err != nil {
-		return nil
-	}
-	var ws []workspace
-	_ = json.Unmarshal(out, &ws)
+	ws, _ := mgr.Workspaces()
 	return ws
 }
 
@@ -397,13 +346,11 @@ func SetupVirt() (bool, error) {
 	}
 	if !haveVirt {
 		virtW, virtH := VirtSize()
-		fb := fmt.Sprintf("%dx%d", right+virtW, max(bottom, virtH))
-		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
-			return false, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))
+		if err := disp.Framebuffer(right+virtW, max(bottom, virtH)); err != nil {
+			return false, err
 		}
-		geo := fmt.Sprintf("%d/1x%d/1+%d+0", virtW, virtH, right)
-		if out, err := exec.Command("xrandr", "--setmonitor", VirtOutput(), geo, "none").CombinedOutput(); err != nil {
-			return false, fmt.Errorf("xrandr --setmonitor: %v: %s", err, strings.TrimSpace(string(out)))
+		if err := disp.AddMonitor(VirtOutput(), virtW, virtH, right); err != nil {
+			return false, err
 		}
 	}
 	for i := 0; i < 30 && !VirtReady(); i++ {
@@ -422,14 +369,14 @@ func SetupVirt() (bool, error) {
 			// "rh" is empty and visible on a real monitor (after a teardown, 11.12.2026): there it never
 			// disappears by itself. It gets a free number like any new workspace; afterwards the one on
 			// the virtual monitor can be called "rh".
-			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(VirtWorkspace())+" to "+strconv.Quote(freeNumber(workspaces()))).Run()
+			_ = mgr.Command("rename workspace " + strconv.Quote(VirtWorkspace()) + " to " + strconv.Quote(freeNumber(workspaces())))
 		case exists:
 			// The workspace already exists (e.g. with leftover windows), but not visible on the virtual
 			// monitor: move the windows to the workspace visible there; the empty old one disappears,
 			// then rename.
-			_ = exec.Command("i3-msg", `[workspace="^`+VirtWorkspace()+`$"]`, "move container to workspace "+strconv.Quote(onVirt)).Run()
+			_ = mgr.Command(`[workspace="^`+VirtWorkspace()+`$"]`, "move container to workspace "+strconv.Quote(onVirt))
 		default:
-			_ = exec.Command("i3-msg", "rename workspace "+strconv.Quote(onVirt)+" to "+VirtWorkspace()).Run()
+			_ = mgr.Command("rename workspace " + strconv.Quote(onVirt) + " to " + VirtWorkspace())
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -478,19 +425,18 @@ func TeardownVirt() (bool, error) {
 			return
 		}
 		for _, n := range shown {
-			_ = exec.Command("i3-msg", "workspace "+strconv.Quote(n)).Run()
+			_ = mgr.Command("workspace " + strconv.Quote(n))
 		}
 		if focus != "" {
-			_ = exec.Command("i3-msg", "workspace "+strconv.Quote(focus)).Run()
+			_ = mgr.Command("workspace " + strconv.Quote(focus))
 		}
 	}()
-	if out, err := exec.Command("xrandr", "--delmonitor", VirtOutput()).CombinedOutput(); err != nil {
-		return false, fmt.Errorf("xrandr --delmonitor: %v: %s", err, strings.TrimSpace(string(out)))
+	if err := disp.RemoveMonitor(VirtOutput()); err != nil {
+		return false, err
 	}
 	if right, bottom := realExtent(ms); right > 0 {
-		fb := fmt.Sprintf("%dx%d", right, bottom)
-		if out, err := exec.Command("xrandr", "--fb", fb).CombinedOutput(); err != nil {
-			return true, fmt.Errorf("xrandr --fb %s: %v: %s", fb, err, strings.TrimSpace(string(out)))
+		if err := disp.Framebuffer(right, bottom); err != nil {
+			return true, err
 		}
 	}
 	return true, nil
