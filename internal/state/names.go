@@ -1,6 +1,8 @@
 package state
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -20,9 +22,21 @@ const (
 	// NewName: the name of installations moved before names were free (and of the default
 	// identity "Reading Helper"). New installations may not take it – it is in the public code.
 	NewName = "reading-helper"
-	// Marker lies in the state folder of the installation as soon as the move is finished.
+	// Marker: the marker of installations named NewName (fixed, from before 16.12.2026). Other
+	// installations use MarkerFor.
 	Marker = ".installiert"
 )
+
+// MarkerFor: the marker file in the state folder of installation n, written by `sias move` when
+// the move is finished. Derived from the name instead of fixed, so that no file name is shared by
+// all installations; NewName keeps Marker.
+func MarkerFor(n string) string {
+	if n == NewName {
+		return Marker
+	}
+	h := sha256.Sum256([]byte("marker\x00" + n))
+	return "." + hex.EncodeToString(h[:5])
+}
 
 // errTestHome: tests must never read or write the real state or data of the computer they run on
 // (basis.toml is derived from your topics). A test that needs them sets XDG_STATE_HOME or
@@ -90,7 +104,7 @@ func selfName() string {
 }
 
 func hasMarker(base, n string) bool {
-	_, err := os.Stat(filepath.Join(base, n, Marker))
+	_, err := os.Stat(filepath.Join(base, n, MarkerFor(n)))
 	return err == nil
 }
 
@@ -112,8 +126,8 @@ func nameIn(base string) (string, error) {
 	case 1:
 		return found[0], nil
 	}
-	return "", fmt.Errorf("mehrere Installationen in %s (%s) – nicht eindeutig; die überzählige Marke %s entfernen",
-		base, strings.Join(found, ", "), Marker)
+	return "", fmt.Errorf("mehrere Installationen in %s (%s) – nicht eindeutig; die Marke der überzähligen entfernen (sias move -undo)",
+		base, strings.Join(found, ", "))
 }
 
 // Moved reports whether the move is complete.

@@ -743,7 +743,7 @@ nicht, sie stehen im Quelltext) oder bekommen ihn aus dem Erweiterungsnamen („
 `reading-helper`, das Beispiel unten. Programm nach
 `~/.local/lib/reading-helper/reading-helper`, Erweiterung (ins Programm eingebettet) und Personas
 nach `~/.local/share/reading-helper/`, Zustand nach `~/.local/state/reading-helper` (verschoben,
-mit Markierung `.installiert`), Laufzeitordner `/run/user/<uid>/reading-helper`, Native-Messaging-Host
+mit Markierung `.installiert`; neue Installationen: versteckte Marke mit Namen aus dem Installationsnamen), Laufzeitordner `/run/user/<uid>/reading-helper`, Native-Messaging-Host
 auf das neue Programm, Dienst `reading-helper.service` ohne Persona in der Kommandozeile und ohne
 `SIAS_PERSONAS` in der Umgebung (die Persona kommt aus dem Zustand, `sias persona …`). Der Befehl
 verweigert, solange der Dienst, ein Daemon, ein Native-Messaging-Host oder die Test-Instanz läuft,

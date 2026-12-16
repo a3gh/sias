@@ -267,7 +267,7 @@ func applyMove(p movePlan, r *moveReport, say func(...any)) error {
 			return fmt.Errorf("Zustand verschieben: %w", err)
 		}
 		b, _ := json.MarshalIndent(info, "", "  ")
-		if err := os.WriteFile(filepath.Join(p.newState, state.Marker), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(p.newState, state.MarkerFor(p.name)), b, 0o600); err != nil {
 			return fmt.Errorf("Marker: %w", err)
 		}
 	}
@@ -316,7 +316,7 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 		return errors.New("kein Umzug erfolgt")
 	}
 	var info moveInfo
-	if b, err := os.ReadFile(filepath.Join(p.newState, state.Marker)); err == nil {
+	if b, err := os.ReadFile(filepath.Join(p.newState, state.MarkerFor(p.name))); err == nil {
 		_ = compat.UnmarshalJSON(b, &info)
 	}
 	r.Steps = map[string]string{"state_from": p.newState, "state": p.oldState, "program": info.OldProgram,
@@ -342,7 +342,7 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 		say("\nProbelauf – nichts geändert. Ausführen: sias move -undo -apply")
 		return nil
 	}
-	if err := os.Remove(filepath.Join(p.newState, state.Marker)); err != nil {
+	if err := os.Remove(filepath.Join(p.newState, state.MarkerFor(p.name))); err != nil {
 		return err
 	}
 	if err := os.Rename(p.newState, p.oldState); err != nil {

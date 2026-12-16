@@ -73,7 +73,7 @@ Wer mit deinen Rechten oder als Root auf dem Rechner sucht, findet unter anderem
 |------|----|--------------------------|
 | Programm und laufender Prozess | `~/.local/lib/<name>/<name>`, Prozessliste | ja (`sias move -name`; vor dem Umzug „sias“) |
 | systemd-User-Dienst | `~/.config/systemd/user/<name>.service`, `systemctl --user` | ja, Beschreibung = Erweiterungsname |
-| Zustand, Daten, Personas | `~/.local/state/<name>/` (mit der festen Marke `.installiert`), `~/.local/share/<name>/` | Name ja, Marke nein |
+| Zustand, Daten, Personas | `~/.local/state/<name>/` (mit einer versteckten Marke, deren Name aus dem Installationsnamen folgt), `~/.local/share/<name>/` | ja |
 | Unix-Socket zwischen Dienst und Erweiterung | Laufzeitordner, `bridge.sock` | Ordnername wie oben |
 | Native-Messaging-Host | `NativeMessagingHosts/<host>.json` im Brave-Konfigurationsordner | ja (`identity.json`) |
 | Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite; der Code nennt „sias“ in Kommentaren | ID und Name ja, Code nein |

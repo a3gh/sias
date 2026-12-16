@@ -66,6 +66,9 @@ func TestMoveOwnName(t *testing.T) {
 			return nil
 		}
 		rel, _ := filepath.Rel(home, path)
+		if fi.Name() == state.Marker {
+			t.Errorf("fixed marker %s", rel)
+		}
 		for _, bad := range []string{"sias", "reading-helper", "reading helper"} {
 			if strings.Contains(strings.ToLower(rel), bad) {
 				t.Errorf("path %s contains %q", rel, bad)
@@ -73,7 +76,7 @@ func TestMoveOwnName(t *testing.T) {
 			// Open: the extension's code mentions sias in comments, one error text and one
 			// variable name (extension/*.js, *.html); changing it means a new build
 			// (OPEN-SOURCE.md 1.2). Its file names are checked above.
-			if !fi.IsDir() && fi.Name() != state.Marker && filepath.Base(filepath.Dir(path)) != "extension" {
+			if !fi.IsDir() && fi.Name() != state.MarkerFor(name) && filepath.Base(filepath.Dir(path)) != "extension" {
 				b, _ := os.ReadFile(path)
 				if bytes.Contains(bytes.ToLower(b), []byte(bad)) {
 					t.Errorf("file %s contains %q", rel, bad)

@@ -60,7 +60,7 @@ func TestNameFree(t *testing.T) {
 	mk := func(n string, marker bool) {
 		_ = os.MkdirAll(filepath.Join(b, n), 0o700)
 		if marker {
-			_ = os.WriteFile(filepath.Join(b, n, Marker), []byte(`{"old_program":"x"}`), 0o600)
+			_ = os.WriteFile(filepath.Join(b, n, MarkerFor(n)), []byte(`{"old_program":"x"}`), 0o600)
 		}
 	}
 	mk(OldName, false)
@@ -82,7 +82,7 @@ func TestNameFree(t *testing.T) {
 		t.Fatal("unclear name must not count as moved")
 	}
 	// The developer's layout: reading-helper with the marker (JSON content) and an old sias folder.
-	_ = os.Remove(filepath.Join(b, "page-saver", Marker))
+	_ = os.Remove(filepath.Join(b, "page-saver", MarkerFor("page-saver")))
 	if n, err := Resolve(); err != nil || n != NewName || !Moved() {
 		t.Fatalf("developer layout: %q %v", n, err)
 	}
@@ -107,5 +107,22 @@ func TestCheckNameSlug(t *testing.T) {
 		if got := Slug(in); got != want {
 			t.Errorf("Slug(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestMarkerFor(t *testing.T) {
+	if MarkerFor(NewName) != ".installiert" {
+		t.Error("older installations must keep their marker")
+	}
+	a, b := MarkerFor("page-saver"), MarkerFor("tab-notes")
+	if a == b || a == Marker || len(a) != 11 || a[0] != '.' || MarkerFor("page-saver") != a {
+		t.Errorf("markers %q %q", a, b)
+	}
+	// The fixed marker in a folder with another name does not count.
+	base := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(base, "page-saver"), 0o700)
+	_ = os.WriteFile(filepath.Join(base, "page-saver", Marker), nil, 0o600)
+	if n, _ := nameIn(base); n != OldName {
+		t.Errorf("fixed marker under own name counted: %s", n)
 	}
 }
