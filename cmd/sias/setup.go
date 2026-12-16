@@ -103,6 +103,32 @@ func setupSteps() []setupStep {
 		add(setupStep{ID: "browser", Title: "Brave", Done: true, Detail: bin + " · " + dd})
 	}
 
+	// 2b. Name of the installation (roadmap step 2): program, service and folders get their own
+	// name instead of "sias" – before host and extension, which the move sets up under that name.
+	inst := setupStep{ID: "install", Title: "Name der Installation (Programm, Dienst, Ordner)"}
+	switch n, nerr := state.Resolve(); {
+	case nerr != nil:
+		inst.Detail = nerr.Error()
+	case n != state.OldName:
+		inst.Done, inst.Detail = true, "„"+n+"“"
+	case !exists:
+		inst.Detail = "erst die Identität erzeugen"
+	case derr != nil:
+		inst.Detail = "erst Brave einrichten"
+	default:
+		slug := state.Slug(id.Name)
+		inst.Command, inst.Howto = "sias move -apply", "Eigenen Namen wählen: sias move -apply -name <name> (3–31 Zeichen, a–z, 0–9, -)"
+		if err := state.CheckName(slug); err != nil {
+			inst.Detail = "aus dem Erweiterungsnamen folgt kein brauchbarer Name (" + err.Error() + ")"
+			inst.Command = "sias move -apply -name <name>"
+		} else {
+			inst.Auto, inst.Optional = true, false
+			inst.Detail = "heißt noch „" + state.OldName + "“; wird „" + slug + "“ (aus dem Erweiterungsnamen)"
+			inst.run = func() error { return cmdMove([]string{"-apply"}) }
+		}
+	}
+	add(inst)
+
 	// 3. Native messaging host.
 	nm := setupStep{ID: "bridge", Title: "Verbindung Erweiterung ↔ sias (Native Messaging)", Auto: true,
 		Command: "sias bridge install", run: func() error { return cmdBridge([]string{"install"}) }}

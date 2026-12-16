@@ -72,6 +72,17 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
 - **Namen und Pfade:** Binary, systemd-Unit, Zustandsverzeichnis, virtueller Monitor und Workspace
   frei wählbar. Der Projektname darf im laufenden System nirgends vorkommen. Anleitung: Binary unter
   beliebigem Namen bauen (`go build -o ~/.local/bin/<name>`), alles andere aus der Konfiguration.
+  **Erledigt 16.12.2026 für Programm, Dienst, Zustand, Daten und Laufzeitordner:**
+  `sias move -name <name>` (Standard: aus dem Erweiterungsnamen, Setup-Schritt „install“). Den Namen
+  findet das installierte Programm an seinem Pfad (`~/.local/lib/<n>/<n>`), andere Aufrufe an der
+  einen Zustands-Marke; zwei Marken sind ein Fehler, dann legt sias keine Ordner an. „sias“ und
+  „reading-helper“ sind für neue Installationen gesperrt; umbenennen nach dem Umzug geht nicht.
+  `sias kill` erkennt Daemons jeder Installation am Pfadmuster. Die Beschreibung der Unit folgt dem
+  Erweiterungsnamen. `TestMoveOwnName` zieht eine frische Installation um und sucht danach alle
+  geschriebenen Dateien nach „sias“ und „reading-helper“ ab. **Noch fest:** Zustandsordner `sias` vor
+  dem Umzug, die Marke `.installiert`, der virtuelle Monitor `rh-virt`, der i3-Workspace und „sias“ in
+  Kommentaren, einer Fehlermeldung und einem Variablennamen von `extension/background.js` (Änderung =
+  neuer Build, abzustimmen).
 - **Profilnamen:** Nicht aus dem Katalog übernehmen. Der Generator schlägt alltägliche Namen vor, der
   Nutzer bestätigt sie.
 - **Personas:** Werden **je Nutzer erzeugt**, nicht ausgeliefert. F-P6 (Generator aus Stichworten)
@@ -379,7 +390,7 @@ Nötig:
 |---------|--------|--------------|
 | 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei (**Datei, echtes Profil, Budgets, Wächter, Brave-Pfade erledigt 14.12.2026**; Namen → 2, Anzeige/Layout → 3) | – |
-| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; Erweiterungsname selbst wählbar; offen: Installationsname frei, bestehende Installation umstellen) | 1 |
+| 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; Erweiterungsname selbst wählbar; Installationsname frei **erledigt 16.12.2026**, 1.2; offen: bestehende Installation umstellen) | 1 |
 | 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in (**Entwurf zur Abstimmung: PERSONA-GENERATOR.md, 14.12.2026**) | 1 |
 | 5 | Verhaltensparameter je Installation ziehen (**erledigt 16.12.2026**, 1.2) | 1 |

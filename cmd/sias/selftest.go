@@ -187,6 +187,13 @@ func cmdSelfTest(args []string) error {
 	} else {
 		ok("Dienst-Programm %s auf Stand %s", exe, rev[:7])
 	}
+	// Name of the installation: only an unclear one or an own name gets a line (older
+	// installations keep their output).
+	if n, err := state.Resolve(); err != nil {
+		bad("Name der Installation unklar: %v", err)
+	} else if n != state.OldName && n != state.NewName {
+		ok("Installation „%s“", n)
+	}
 	switch l, err := config.Load(); {
 	case err != nil:
 		bad("Konfiguration fehlerhaft, der Dienst startet keine Sitzungen: %v", err)

@@ -57,7 +57,7 @@ Die Tests brauchen weder Brave noch einen X-Server und lesen keine Dateien deine
 | `sias corpus [-samples 40]` | Abnahme 10.6: gesperrte Kategorien gegen den Filter aller Personas (offline) |
 | `sias pagetime [-days 7]` | Je echter Sitzung: geplante gegen tatsächliche Lesezeit, Laden, Einlesen, Cookie-Banner, Video, Spiele, Pausen; Seiten, auf denen eine Sitzung abbrach (nur Zahlen) |
 | `sias sessions [-since DATUM] [-days 90] [-test]` | Jede Rausch-Sitzung seit der letzten Verhaltensänderung (`lastChange` in `cmd/sias/sessions.go`) neben deinen Werten: Seiten, Abstände, Pausen, Lesezeit, neue Tabs, Suchen, Maps (nur lesend, nur Zahlen) |
-| `sias move [-apply] [-undo]` | Auf neutrale Namen umziehen bzw. danach aktualisieren (ohne `-apply` Probelauf) |
+| `sias move [-apply] [-name <name>] [-undo]` | Auf den eigenen Namen der Installation umziehen bzw. danach aktualisieren (ohne `-apply` Probelauf; Name aus dem Erweiterungsnamen, sonst `-name`) |
 | `sias virt setup\|remove` | Virtuellen Monitor `rh-virt` mit Workspace `rh` anlegen/entfernen (der Daemon macht das selbst, solange er läuft) |
 | `sias run [-persona jonas] [-v] [-debug]` | Der Daemon selbst (startet der Dienst) |
 | `sias probe fingerprint [-display xvfb\|current]` | S1-Testinstanz von Brave, Netzwerk-Fingerprint abrufen |
@@ -103,7 +103,7 @@ ID und Host-Name bleiben. Das geht nur, solange Brave die Erweiterung noch nicht
 ## Konfiguration
 
 Einstellungen, die du wählst, stehen in `~/.config/<name>/config.toml` (`<name>` ist `sias`, nach
-`sias move` `reading-helper`; `sias config path` zeigt den Ort, `$SIAS_CONFIG` ersetzt ihn). Die
+`sias move` der Name der Installation, bei älteren Installationen `reading-helper`; `sias config path` zeigt den Ort, `$SIAS_CONFIG` ersetzt ihn). Die
 Datei ist optional: Fehlt sie oder eine Zeile, gilt der Standardwert. Ein Editor ist nicht nötig:
 
 ```
@@ -735,7 +735,12 @@ neutralen Argument `stdio` neu (gleiche PID, gleiche Pipes); sonst stünde die I
 der Brave ihn aufruft, die ganze Sitzung in seiner Kommandozeile. Immer bleiben: der Quelltext
 selbst und deine Shell-Historie.
 
-**Umzug auf neutrale Namen** (`sias move`, ohne `-apply` nur Probelauf): Programm nach
+**Umzug auf den Namen der Installation** (`sias move`, ohne `-apply` nur Probelauf). Neue
+Installationen wählen ihn mit `-name` (3–31 Zeichen, a–z, 0–9, -; „sias“ und „reading-helper“ gehen
+nicht, sie stehen im Quelltext) oder bekommen ihn aus dem Erweiterungsnamen („Lesezeichen Plus“ →
+`lesezeichen-plus`); `sias setup` bietet das als Schritt „install“ an. Nach dem Umzug bleibt der Name
+(Brave kennt die Erweiterung über ihren Ordner). Installationen von vor dem 16.12.2026 heißen
+`reading-helper`, das Beispiel unten. Programm nach
 `~/.local/lib/reading-helper/reading-helper`, Erweiterung (ins Programm eingebettet) und Personas
 nach `~/.local/share/reading-helper/`, Zustand nach `~/.local/state/reading-helper` (verschoben,
 mit Markierung `.installiert`), Laufzeitordner `/run/user/<uid>/reading-helper`, Native-Messaging-Host

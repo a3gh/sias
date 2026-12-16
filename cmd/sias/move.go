@@ -16,14 +16,16 @@ import (
 	"sias/extension"
 	"sias/internal/brave"
 	"sias/internal/bridge"
+	"sias/internal/identity"
 	"sias/internal/persona"
 	"sias/internal/service"
 	"sias/internal/state"
 )
 
-// Move to neutral names (P3): program, extension, personas, state, native messaging host and
-// service are then called "reading-helper" instead of "sias". Without -apply only a dry
-// run. The command never calls systemctl – the user does the steps on the service and in
+// Move to the installation's own name (P3, roadmap step 2): program, extension, personas, state,
+// native messaging host and service are then called <name> instead of "sias" (-name, otherwise
+// derived from the extension name; installations from before 16.12.2026: "reading-helper").
+// Without -apply only a dry run. The command never calls systemctl – the user does the steps on the service and in
 // Brave. After the move, running it again updates program, extension and personas.
 
 type moveInfo struct {
@@ -32,6 +34,7 @@ type moveInfo struct {
 }
 
 type movePlan struct {
+	name                       string // target name of the installation
 	exe, prog, data, ext, pers string
 	oldState, newState         string
 	braveDD, testDD            string
@@ -40,28 +43,54 @@ type movePlan struct {
 	personaSrc                 string
 }
 
-func planMove() (movePlan, error) {
-	var p movePlan
+// moveName: the target name. After the move the installation keeps its name (Brave knows the
+// extension by its folder); before, -name or the name derived from the extension name.
+func moveName(want string) (string, error) {
+	cur, err := state.Resolve()
+	if err != nil {
+		return "", err
+	}
+	if cur != state.OldName {
+		if want != "" && want != cur {
+			return "", fmt.Errorf("die Installation heißt schon %q; umbenennen geht nicht (Brave kennt die Erweiterung über ihren Ordner)", cur)
+		}
+		return cur, nil
+	}
+	if want == "" {
+		id, own, err := identity.Load()
+		if err != nil || !own {
+			return "", errors.New("zuerst die eigene Identität erzeugen: sias setup run identity")
+		}
+		want = state.Slug(id.Name)
+		if err := state.CheckName(want); err != nil {
+			return "", fmt.Errorf("aus dem Erweiterungsnamen „%s“ folgt kein brauchbarer Name (%v) – selbst wählen: sias move -name <name>", id.Name, err)
+		}
+	}
+	return want, state.CheckName(want)
+}
+
+func planMove(name string) (movePlan, error) {
+	p := movePlan{name: name}
 	exe, err := os.Executable()
 	if err != nil {
 		return p, err
 	}
 	p.exe, _ = filepath.EvalSymlinks(exe)
-	if p.prog, err = state.ProgramPath(); err != nil {
+	if p.prog, err = state.ProgramPathFor(name); err != nil {
 		return p, err
 	}
 	db, err := state.DataBase()
 	if err != nil {
 		return p, err
 	}
-	p.data = filepath.Join(db, state.NewName)
+	p.data = filepath.Join(db, name)
 	p.ext = filepath.Join(p.data, "extension")
 	p.pers = filepath.Join(p.data, "personas")
 	sb, err := state.StateBase()
 	if err != nil {
 		return p, err
 	}
-	p.oldState, p.newState = filepath.Join(sb, state.OldName), filepath.Join(sb, state.NewName)
+	p.oldState, p.newState = filepath.Join(sb, state.OldName), filepath.Join(sb, name)
 	p.moved = state.Moved()
 	if p.braveDD, err = brave.UserDataDir(); err != nil {
 		return p, err
@@ -71,7 +100,7 @@ func planMove() (movePlan, error) {
 		return p, err
 	}
 	p.unitOld = filepath.Join(cfg, "systemd", "user", state.OldName+".service")
-	p.unitNew = filepath.Join(cfg, "systemd", "user", state.NewName+".service")
+	p.unitNew = filepath.Join(cfg, "systemd", "user", name+".service")
 	p.testDD = filepath.Join(p.newState, "test-brave")
 	src, err := filepath.Abs(persona.DirFromEnv())
 	if err != nil {
@@ -93,7 +122,12 @@ func moveObstacles(p movePlan, update bool) []string {
 		}
 		return out
 	}
-	for _, u := range []string{state.OldName + ".service", state.NewName + ".service"} {
+	units := []string{state.OldName, state.NewName}
+	if p.name != state.OldName && p.name != state.NewName {
+		units = append(units, p.name)
+	}
+	for _, u := range units {
+		u += ".service"
 		b, _ := exec.Command("systemctl", "--user", "is-active", u).Output()
 		if s := strings.TrimSpace(string(b)); s == "active" || s == "activating" || s == "deactivating" {
 			out = append(out, "Dienst "+u+" läuft – erst: systemctl --user stop "+u)
@@ -112,7 +146,7 @@ func moveObstacles(p movePlan, update bool) []string {
 		}
 		parts := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 		base := filepath.Base(parts[0])
-		if base != state.OldName && base != state.NewName {
+		if !state.IsOwnProgram(parts[0]) && base != p.name {
 			continue
 		}
 		switch {
@@ -141,22 +175,28 @@ func moveObstacles(p movePlan, update bool) []string {
 func cmdMove(args []string) error {
 	fs := flag.NewFlagSet("umzug", flag.ExitOnError)
 	run := fs.Bool("apply", false, "wirklich umziehen bzw. aktualisieren (sonst nur Probelauf)")
+	name := fs.String("name", "", "Name der Installation (Programm, Dienst, Ordner); Standard: aus dem Erweiterungsnamen")
 	back := fs.Bool("undo", false, "Umzug rückgängig machen")
 	alias(fs, "ausfuehren", "apply", "zurueck", "undo")
 	asJSON, args := jsonFlag(args)
 	_ = fs.Parse(args)
-	p, err := planMove()
-	if err != nil {
-		return err
-	}
 	r := &moveReport{Action: "move", DryRun: !*run, Obstacles: []string{}, Todo: []string{}}
 	say, sayf := moveOut(asJSON)
+	target, err := moveName(*name)
+	if err != nil {
+		return r.finish(asJSON, err)
+	}
+	r.Name = target
+	p, err := planMove(target)
+	if err != nil {
+		return r.finish(asJSON, err)
+	}
 	if *back {
 		r.Action = "undo"
 		err := moveBack(p, *run, r, say, sayf)
 		return r.finish(asJSON, err)
 	}
-	what := "Umzug auf neutrale Namen"
+	what := "Umzug auf den Namen „" + p.name + "“"
 	if p.moved {
 		what = "Aktualisierung (Umzug ist schon erfolgt)"
 		r.Action = "update"
@@ -266,7 +306,7 @@ func applyMove(p movePlan, r *moveReport, say func(...any)) error {
 	say("     Bleibt „" + bridge.ParkTitle() + "“ doppelt oder mit altem Pfad stehen: alte entfernen, neue laden.")
 	say("  c) In " + i3Config() + " die Startzeile ändern auf:")
 	say("     exec --no-startup-id " + service.StartCmd())
-	say("  d) Danach wie gewohnt: sias enable (startet " + state.NewName + ".service)")
+	say("  d) Danach wie gewohnt: sias enable (startet " + p.name + ".service)")
 	say("Rückgängig: sias move -undo -apply")
 	return nil
 }
@@ -400,7 +440,8 @@ func copyPersonas(src, dst string) error {
 // moveReport: sias move -json. Steps are the paths involved (keys in English); Todo lists what
 // the user still has to do by hand, in order (the text form explains each step).
 type moveReport struct {
-	Action         string            `json:"action"` // move | update | undo
+	Action         string            `json:"action"`         // move | update | undo
+	Name           string            `json:"name,omitempty"` // name of the installation
 	DryRun         bool              `json:"dry_run"`
 	Applied        bool              `json:"applied"`
 	Steps          map[string]string `json:"steps"`

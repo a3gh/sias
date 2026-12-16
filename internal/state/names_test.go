@@ -29,7 +29,7 @@ func TestNameIn(t *testing.T) {
 		if c.marker {
 			_ = os.WriteFile(filepath.Join(b, NewName, Marker), nil, 0o600)
 		}
-		if got := nameIn(b); got != c.want {
+		if got, err := nameIn(b); err != nil || got != c.want {
 			t.Errorf("%s: %s statt %s", c.name, got, c.want)
 		}
 	}
@@ -44,9 +44,68 @@ func TestIsDaemonBothNames(t *testing.T) {
 		"/home/u/.local/lib/reading-helper/reading-helper\x00status\x00":                false,
 		"/home/u/.local/lib/reading-helper/reading-helper\x00chrome-extension://x/\x00": false,
 		"/usr/bin/other\x00run\x00":                                                     false,
+		"/home/u/.local/lib/page-saver/page-saver\x00run\x00":                           true, // own name
+		"/home/u/.local/lib/page-saver/other\x00run\x00":                                false,
+		"/opt/lib/page-saver/page-saver\x00run\x00":                                     false,
 	} {
 		if got := isDaemon([]byte(cl)); got != want {
 			t.Errorf("isDaemon(%q) = %v, erwartet %v", cl, got, want)
+		}
+	}
+}
+
+// Free installation names (roadmap step 2): own name, the developer's layout, two markers.
+func TestNameFree(t *testing.T) {
+	b := t.TempDir()
+	mk := func(n string, marker bool) {
+		_ = os.MkdirAll(filepath.Join(b, n), 0o700)
+		if marker {
+			_ = os.WriteFile(filepath.Join(b, n, Marker), []byte(`{"old_program":"x"}`), 0o600)
+		}
+	}
+	mk(OldName, false)
+	mk("other-app", false)
+	mk("page-saver", true)
+	if n, err := nameIn(b); err != nil || n != "page-saver" {
+		t.Fatalf("own name: %q %v", n, err)
+	}
+	mk(NewName, true)
+	if _, err := nameIn(b); err == nil {
+		t.Fatal("two markers must be an error")
+	}
+	// Dir must refuse instead of creating a folder.
+	t.Setenv("XDG_STATE_HOME", b)
+	if _, err := Dir(); err == nil {
+		t.Fatal("Dir with two markers")
+	}
+	if Name() != OldName || Moved() {
+		t.Fatal("unclear name must not count as moved")
+	}
+	// The developer's layout: reading-helper with the marker (JSON content) and an old sias folder.
+	_ = os.Remove(filepath.Join(b, "page-saver", Marker))
+	if n, err := Resolve(); err != nil || n != NewName || !Moved() {
+		t.Fatalf("developer layout: %q %v", n, err)
+	}
+	if d, err := Dir(); err != nil || d != filepath.Join(b, NewName) {
+		t.Fatalf("Dir: %q %v", d, err)
+	}
+}
+
+func TestCheckNameSlug(t *testing.T) {
+	for _, n := range []string{"page-saver", "tab-notes2", "abc"} {
+		if err := CheckName(n); err != nil {
+			t.Errorf("%s: %v", n, err)
+		}
+	}
+	for _, n := range []string{"sias", "reading-helper", "my-sias", "ab", "-abc", "Page", "a b", "äbc", ""} {
+		if CheckName(n) == nil {
+			t.Errorf("%q accepted", n)
+		}
+	}
+	for in, want := range map[string]string{"Reading Helper": "reading-helper", "Page Saver!": "page-saver",
+		"  Tab  Notes ": "tab-notes", "Lesezeichen Plus": "lesezeichen-plus", "Übersetzer": "uebersetzer"} {
+		if got := Slug(in); got != want {
+			t.Errorf("Slug(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

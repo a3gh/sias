@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"sias/internal/identity"
 	"sias/internal/state"
 )
 
@@ -42,7 +43,7 @@ func Unit(exe, personaDir, personaID string) string {
 		env = fmt.Sprintf("Environment=\"SIAS_PERSONAS=%s\"\n", personaDir)
 	}
 	return fmt.Sprintf(`[Unit]
-Description=Reading helper
+Description=%s
 After=graphical-session.target
 
 [Service]
@@ -52,7 +53,17 @@ ExecStart=%s
 KillMode=control-group
 TimeoutStopSec=10
 Nice=10
-`, start, env)
+`, description(), start, env)
+}
+
+// description: the extension's name, so that the unit fits the installation. With the default
+// identity the text of older installations (unchanged unit file).
+func description() string {
+	id := identity.Current()
+	if id.Key == identity.Default.Key {
+		return "Reading helper"
+	}
+	return id.Name
 }
 
 // Install writes the unit and reloads systemd. Returns the path of the unit.

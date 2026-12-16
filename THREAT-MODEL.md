@@ -71,12 +71,12 @@ Wer mit deinen Rechten oder als Root auf dem Rechner sucht, findet unter anderem
 
 | Spur | Wo | Variiert je Installation |
 |------|----|--------------------------|
-| Programm und laufender Prozess | `~/.local/lib/<name>/<name>`, Prozessliste | Name wählbar (heute fest, Fahrplan Schritt 2) |
-| systemd-User-Dienst | `~/.config/systemd/user/<name>.service`, `systemctl --user` | wie oben |
-| Zustand, Daten, Personas | `~/.local/state/<name>/`, `~/.local/share/<name>/` | wie oben |
+| Programm und laufender Prozess | `~/.local/lib/<name>/<name>`, Prozessliste | ja (`sias move -name`; vor dem Umzug „sias“) |
+| systemd-User-Dienst | `~/.config/systemd/user/<name>.service`, `systemctl --user` | ja, Beschreibung = Erweiterungsname |
+| Zustand, Daten, Personas | `~/.local/state/<name>/` (mit der festen Marke `.installiert`), `~/.local/share/<name>/` | Name ja, Marke nein |
 | Unix-Socket zwischen Dienst und Erweiterung | Laufzeitordner, `bridge.sock` | Ordnername wie oben |
 | Native-Messaging-Host | `NativeMessagingHosts/<host>.json` im Brave-Konfigurationsordner | ja (`identity.json`) |
-| Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite | ID und Name ja |
+| Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite; der Code nennt „sias“ in Kommentaren | ID und Name ja, Code nein |
 | Rausch-Profile | `Local State` von Brave, Profilordner | Namen wählt der Nutzer |
 | Fenster der Rausch-Profile | eigener i3-Workspace bzw. Scratchpad, virtueller Monitor außerhalb des sichtbaren Bereichs (`xrandr --listmonitors`) | Monitorname heute fest |
 | Test-Instanz (nur bei Tests) | eigener Brave-Prozess mit eigenem Profilordner im Zustandsordner | – |

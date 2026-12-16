@@ -35,9 +35,14 @@ func Kill() (int, error) {
 	}
 
 	// Stop the daemon (if installed). systemd ends the whole cgroup.
-	// Both names: Kill must hit everything even in the middle of the move.
-	_ = exec.Command("systemctl", "--user", "stop", OldName+".service").Run()
-	_ = exec.Command("systemctl", "--user", "stop", NewName+".service").Run()
+	// All names: Kill must hit everything even in the middle of the move or with an unclear name.
+	units := []string{OldName, NewName}
+	if n, err := Resolve(); err == nil && n != OldName && n != NewName {
+		units = append(units, n)
+	}
+	for _, u := range units {
+		_ = exec.Command("systemctl", "--user", "stop", u+".service").Run()
+	}
 
 	// End all processes whose command line points to one of sias's own browser directories
 	// (S1 test instances), as well as running sias daemons.
@@ -88,6 +93,17 @@ func isDaemon(cmdline []byte) bool {
 		return false
 	}
 	cmd := string(parts[1])
-	base := filepath.Base(string(parts[0]))
-	return (base == OldName || base == NewName) && (cmd == "run" || cmd == "drive")
+	return IsOwnProgram(string(parts[0])) && (cmd == "run" || cmd == "drive")
+}
+
+// IsOwnProgram: is path a sias program – named sias or reading-helper, the name of this
+// installation, or installed as …/.local/lib/<n>/<n> (any installation name)?
+func IsOwnProgram(path string) bool {
+	base := filepath.Base(path)
+	if base == OldName || base == NewName || base == Name() {
+		return true
+	}
+	dir := filepath.Dir(path)
+	return filepath.Base(dir) == base && filepath.Base(filepath.Dir(dir)) == "lib" &&
+		filepath.Base(filepath.Dir(filepath.Dir(dir))) == ".local"
 }

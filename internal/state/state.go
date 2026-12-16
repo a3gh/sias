@@ -40,7 +40,11 @@ func Dir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	d := filepath.Join(base, Name())
+	n, err := Resolve()
+	if err != nil {
+		return "", err
+	}
+	d := filepath.Join(base, n)
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", err
 	}
@@ -129,7 +133,11 @@ func RuntimeDir() (string, error) {
 	if rt == "" {
 		return "", errors.New("XDG_RUNTIME_DIR nicht gesetzt")
 	}
-	d := filepath.Join(rt, Name())
+	n, err := Resolve()
+	if err != nil {
+		return "", err
+	}
+	d := filepath.Join(rt, n)
 	return d, os.MkdirAll(d, 0o700)
 }
 
