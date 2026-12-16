@@ -1,1 +1,8 @@
 bin/
+# Data of an installation – never into the repo (OPEN-SOURCE.md 8).
+identity.json
+calibration.json
+state.json
+basis.toml
+*.jsonl
+drafts/

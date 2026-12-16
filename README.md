@@ -3,6 +3,9 @@
 Erzeugt Web-Traffic mit echtem Brave, der von menschlichem Browsen nicht zu unterscheiden sein soll.
 Anforderungen und Design: [PFLICHTENHEFT.md](PFLICHTENHEFT.md) · Personas: [personas/](personas/README.md) · Weg zum Open-Source-Projekt: [OPEN-SOURCE.md](OPEN-SOURCE.md)
 
+**Was sias schützt und was nicht:** [THREAT-MODEL.md](THREAT-MODEL.md) – bitte vor dem Einsatz lesen.
+Schwachstellen vertraulich melden: [SECURITY.md](SECURITY.md).
+
 **Messwerte:** Zahlen mit „beim Entwickler“ und Datum stammen vom Rechner und Verlauf des Entwicklers.
 Sie begründen Vorgaben und zeigen, wie gut sias trifft, gelten aber nicht allgemein. sias rechnet
 mit den Werten der eigenen Installation: `sias calibrate` misst deinen Verlauf, `sias sessions`
@@ -20,6 +23,9 @@ Jonas im Rausch-Profil „Freizeit“. Einen 24-h-Dauertest gibt es nicht: Der R
 go build -o bin/sias ./cmd/sias
 go test ./...
 ```
+
+Die Tests brauchen weder Brave noch einen X-Server und lesen keine Dateien deines Rechners. Die CI
+(`.github/workflows/ci.yml`) prüft `gofmt`, `go vet` und `go test` und baut für amd64 und arm64.
 
 ## Befehle
 
