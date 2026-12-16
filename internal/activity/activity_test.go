@@ -3,6 +3,7 @@ package activity
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,5 +47,45 @@ func TestPresent(t *testing.T) {
 	}
 	if AfterIdle <= IdleLimit {
 		t.Fatal("Nachfrist kürzer als die Startgrenze")
+	}
+}
+
+type fakeIdle struct {
+	d      time.Duration
+	err    error
+	closed bool
+}
+
+func (f *fakeIdle) Idle() (time.Duration, error) { return f.d, f.err }
+func (f *fakeIdle) Close()                       { f.closed = true }
+
+// The decision goes only through the IdleSource (and logind); a nil Monitor counts as away.
+func TestIdleSource(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no loginctl: not locked
+	f := &fakeIdle{d: time.Minute}
+	m := With(f)
+	if !m.UserActive() || !m.StillThere() {
+		t.Error("present after one minute")
+	}
+	f.d = IdleLimit + time.Second
+	if m.UserActive() || !m.StillThere() {
+		t.Error("after IdleLimit: no new session, running one continues")
+	}
+	f.err = errors.New("x")
+	if m.StillThere() {
+		t.Error("error counts as away")
+	}
+	m.Close()
+	if !f.closed {
+		t.Error("source not closed")
+	}
+	var none *Monitor
+	if none.UserActive() || none.StillThere() {
+		t.Error("nil monitor present")
+	}
+	none.Close()
+	t.Setenv("DISPLAY", "")
+	if _, err := Open(); err == nil || !strings.Contains(err.Error(), "DISPLAY nicht gesetzt") {
+		t.Errorf("Open without DISPLAY: %v", err)
 	}
 }

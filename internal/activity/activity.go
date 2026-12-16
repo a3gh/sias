@@ -1,5 +1,6 @@
-// Package activity detects whether you are at the computer (spec F-K5): idle time via the
-// X11 extension MIT-SCREEN-SAVER, screen lock via logind (LockedHint).
+// Package activity detects whether you are at the computer (spec F-K5): idle time from an
+// IdleSource (X11: extension MIT-SCREEN-SAVER; Wayland would need ext-idle-notify), screen lock
+// via logind (LockedHint, the same on every desktop).
 package activity
 
 import (
@@ -20,15 +21,37 @@ import (
 // IdleLimit: whoever has made no input for longer counts as away.
 const IdleLimit = defaults.IdleLimit
 
-// Monitor queries the X server; the connection stays open.
+// IdleSource tells the time since the last keyboard or mouse input.
+type IdleSource interface {
+	Idle() (time.Duration, error)
+	Close()
+}
+
+// Monitor asks an IdleSource and logind.
 type Monitor struct {
+	src IdleSource
+}
+
+// Open connects to the display ($DISPLAY, X11).
+func Open() (*Monitor, error) {
+	src, err := openX11()
+	if err != nil {
+		return nil, err
+	}
+	return &Monitor{src: src}, nil
+}
+
+// With uses another IdleSource (further displays, tests).
+func With(src IdleSource) *Monitor { return &Monitor{src: src} }
+
+// x11 queries the X server; the connection stays open.
+type x11 struct {
 	mu   sync.Mutex
 	conn *xgb.Conn
 	root xproto.Window
 }
 
-// Open connects to $DISPLAY.
-func Open() (*Monitor, error) {
+func openX11() (*x11, error) {
 	if os.Getenv("DISPLAY") == "" {
 		return nil, errors.New("DISPLAY nicht gesetzt (Dienst: systemctl --user import-environment DISPLAY XAUTHORITY)")
 	}
@@ -40,26 +63,34 @@ func Open() (*Monitor, error) {
 		c.Close()
 		return nil, err
 	}
-	return &Monitor{conn: c, root: xproto.Setup(c).DefaultScreen(c).Root}, nil
+	return &x11{conn: c, root: xproto.Setup(c).DefaultScreen(c).Root}, nil
 }
 
-// Close closes the connection.
-func (m *Monitor) Close() {
-	if m != nil && m.conn != nil {
-		m.conn.Close()
+func (x *x11) Close() {
+	if x != nil && x.conn != nil {
+		x.conn.Close()
 	}
 }
 
-// Idle returns the time since the last keyboard or mouse input.
-func (m *Monitor) Idle() (time.Duration, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	r, err := screensaver.QueryInfo(m.conn, xproto.Drawable(m.root)).Reply()
+func (x *x11) Idle() (time.Duration, error) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	r, err := screensaver.QueryInfo(x.conn, xproto.Drawable(x.root)).Reply()
 	if err != nil {
 		return 0, err
 	}
 	return time.Duration(r.MsSinceUserInput) * time.Millisecond, nil
 }
+
+// Close closes the connection.
+func (m *Monitor) Close() {
+	if m != nil && m.src != nil {
+		m.src.Close()
+	}
+}
+
+// Idle returns the time since the last keyboard or mouse input.
+func (m *Monitor) Idle() (time.Duration, error) { return m.src.Idle() }
 
 // Locked reports whether the session is locked (logind). Unknown counts as not locked.
 func Locked() bool {
