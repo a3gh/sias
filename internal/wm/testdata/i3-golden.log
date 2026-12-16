@@ -1,0 +1,56 @@
+i3-msg -t get_version
+= Available true
+i3-msg -t get_tree
+= Windows 101:Brave-browser 102:Brave-browser 201:Gimp 202:Brave-browser <nil>
+= NewIDs [102 202]
+i3-msg -t get_tree
+i3-msg [id=101] scratchpad show, floating disable
+= Show 1
+i3-msg -t get_tree
+i3-msg [id=101] kill
+i3-msg [id=202] kill
+= KillNewParks 2
+i3-msg -t get_tree
+= Focused 102
+i3-msg [id=102] focus
+i3-msg -t get_workspaces
+= VirtReady false
+i3-msg -t get_workspaces
+= MoveToVirt 0
+i3-msg -t get_workspaces
+xrandr --listmonitors
+xrandr --fb 3286x1080
+xrandr --setmonitor rh-virt 1366/1x768/1+1920+0 none
+i3-msg -t get_workspaces
+i3-msg -t get_workspaces
+i3-msg rename workspace "3" to rh
+i3-msg -t get_workspaces
+i3-msg -t get_workspaces
+= SetupVirt true <nil>
+i3-msg -t get_workspaces
+= VirtReady true
+i3-msg -t get_workspaces
+i3-msg [id=101] move container to workspace rh, floating disable
+i3-msg [id=102] move container to workspace rh, floating disable
+= MoveToVirt 2
+i3-msg -t get_tree
+i3-msg -t get_workspaces
+i3-msg [con_id=21] move container to workspace "1"
+i3-msg workspace "1"
+i3-msg [con_id=21] focus
+= RescueStrays [Gimp]
+xrandr --listmonitors
+= barrierLine 1920 1080 true <nil>
+= BlockVirt true DISPLAY nicht gesetzt
+= Refresh/PointerInside nil false
+xrandr --listmonitors
+i3-msg -t get_workspaces
+xrandr --delmonitor rh-virt
+xrandr --fb 1920x1080
+i3-msg -t get_workspaces
+i3-msg workspace "1"
+i3-msg workspace "1"
+= TeardownVirt true <nil>
+= RuleInstalled true false
+= RuleSnippet for_window [class="Brave-browser" title="^Page\.Saver"] move scratchpad
+no_focus [class="Brave-browser" title="^Page\.Saver"]
