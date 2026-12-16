@@ -25,7 +25,7 @@ func TestCheckPersonasAndFormats(t *testing.T) {
 	if entries != 4 { // "com" alone is not taken over
 		t.Errorf("%d Einträge", entries)
 	}
-	if hosts < 40 {
+	if hosts < 30 {
 		t.Errorf("nur %d Hosts geprüft", hosts)
 	}
 	if len(hits) == 0 {

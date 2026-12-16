@@ -74,14 +74,19 @@ func TestSeedFavorites(t *testing.T) {
 	k := len(p.Areas[0].Pages)
 	changed := 0
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	first, share := top(t0)
-	if share < 1.4/float64(k) {
-		t.Errorf("Lieblingsseite nur %.0f %% bei %d Seiten", share*100, k)
-	}
+	// Mean over the months: at a single date the result depends on the hash of the page names.
+	first, sum := top(t0)
+	n := 1
 	for m := 3; m <= 24; m += 3 {
-		if x, _ := top(t0.AddDate(0, m, 0)); x != first {
+		x, share := top(t0.AddDate(0, m, 0))
+		if x != first {
 			changed++
 		}
+		sum += share
+		n++
+	}
+	if mean := sum / float64(n); mean < 1.4/float64(k) {
+		t.Errorf("Lieblingsseite im Mittel nur %.0f %% bei %d Seiten", mean*100, k)
 	}
 	if changed == 0 {
 		t.Error("Lieblingsseite wechselt nie")

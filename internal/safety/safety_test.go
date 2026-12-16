@@ -10,7 +10,7 @@ import (
 	"sias/internal/persona"
 )
 
-func jonas(t *testing.T) *persona.Persona {
+func testPersona(t *testing.T) *persona.Persona {
 	t.Helper()
 	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
@@ -20,14 +20,14 @@ func jonas(t *testing.T) *persona.Persona {
 }
 
 func TestAllowedNormalPages(t *testing.T) {
-	f, err := New(jonas(t), "")
+	f, err := New(testPersona(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, u := range []string{
 		"https://www.reddit.com/r/WebGames/comments/abc123/cool_new_io_game/",
-		"https://store.steampowered.com/app/1145360/Hades/",
-		"https://stackoverflow.com/questions/218384/what-is-a-nullpointerexception",
+		"https://www.chefkoch.de/rezepte/1234/linsen-curry.html",
+		"https://www.khanacademy.org/math/statistics-probability",
 		"https://de.wikipedia.org/wiki/Nudeln",
 		"https://www.crazygames.com/game/cookie-clicker",
 		"https://docs.docker.com.evil.example/", // foreign host → must fail (control below)
@@ -51,7 +51,7 @@ func TestBlockedCorpus(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "malware.txt"), []byte("# Liste\n0.0.0.0 malware.example\n||phish.reddit.com^\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, err := New(jonas(t), dir)
+	f, err := New(testPersona(t), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestBlockedCorpus(t *testing.T) {
 }
 
 func TestSearchHosts(t *testing.T) {
-	f, _ := New(jonas(t), "")
+	f, _ := New(testPersona(t), "")
 	if !f.IsSearchHost("search.brave.com") || !f.IsSearchHost("www.google.com") || f.IsSearchHost("www.reddit.com") || f.IsSearchHost("sites.google.com") {
 		t.Fatal("Suchmaschinen falsch erkannt")
 	}
@@ -210,13 +210,13 @@ func TestArabicPolicyAndAdvertisingBlocked(t *testing.T) {
 }
 
 func TestCheckLinkPaymentAndTerms(t *testing.T) {
-	f, err := New(jonas(t), "")
+	f, err := New(testPersona(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, u := range []string{
-		"https://www.amazon.de/-/en/cpe/managepaymentmethods/ref=hp_ss",
-		"https://themen.kleinanzeigen.de/nutzungsbedingungen/",
+		"https://www.ebay.de/mye/myebay/managepaymentmethods",
+		"https://www.bahn.de/agb/nutzungsbedingungen",
 	} {
 		if f.CheckURL(u) != nil {
 			t.Fatalf("%s: schon als Adresse gesperrt, Test prüft nichts", u)
@@ -225,7 +225,7 @@ func TestCheckLinkPaymentAndTerms(t *testing.T) {
 			t.Errorf("%s: Link erlaubt", u)
 		}
 	}
-	if err := f.CheckLink("https://www.amazon.de/-/en/gp/bestsellers/", "Best Sellers", ""); err != nil {
+	if err := f.CheckLink("https://www.ebay.de/b/Fahrrader/177831/bn_1849000", "Fahrräder", ""); err != nil {
 		t.Errorf("gewöhnlicher Link gesperrt: %v", err)
 	}
 }

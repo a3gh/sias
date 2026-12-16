@@ -70,7 +70,7 @@ func TestOnCaptcha(t *testing.T) {
 // Hosts avoided across sessions (captcha/block page): never as entry, never visited.
 func TestAvoidAcrossSessions(t *testing.T) {
 	p, f, _ := setup(t)
-	i := areaOf(p, "www.reddit.com/r/incremental_games")
+	i := areaOf(p, "www.reddit.com/r/puzzles")
 	av := map[string]time.Time{"www.reddit.com": time.Now().Add(time.Hour)}
 	hosts := map[string]bool{}
 	s := newSession(Options{Rand: rand.New(rand.NewPCG(2, 2)), Avoid: av, Log: func(string, ...any) {}, Trace: func(string, ...any) {}}, p, f, nil)

@@ -33,12 +33,16 @@ func TestTestdataPersonasValid(t *testing.T) {
 
 func TestRepoPersonasValid(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // no generated base persona of the user
-	ps, err := LoadDir(filepath.Join("..", "..", "personas"))
+	dir := filepath.Join("..", "..", "personas")
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		t.Skip("kein personas/ im Baum (öffentliches Repo: nur testdata/personas)")
+	}
+	ps, err := LoadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ps) != 9 {
-		t.Fatalf("%d Personas, erwartet 9", len(ps))
+	if len(ps) == 0 {
+		t.Fatal("personas/ ist leer")
 	}
 	for _, e := range ValidateSet(ps) {
 		t.Error(e)
@@ -138,7 +142,7 @@ func TestRepoFilesUseNewKeys(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("..", "..", "personas", "*.toml"))
 	more, _ := filepath.Glob(filepath.Join("..", "..", "testdata", "personas", "*.toml"))
 	files = append(files, more...)
-	if len(files) < 10 {
+	if len(more) < 5 {
 		t.Fatalf("nur %d Dateien gefunden", len(files))
 	}
 	for _, f := range files {

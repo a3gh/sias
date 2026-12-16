@@ -22,7 +22,7 @@ func TestPickPersona(t *testing.T) {
 		}
 	}
 	write("Local State", `{"profile":{"info_cache":{"Default":{"name":"Personal"},
-		"Profile 1":{"name":"Hobby"},"Profile 2":{"name":"Projekte"},"Profile 3":{"name":"Privat"}}}}`)
+		"Profile 1":{"name":"Hobby"},"Profile 2":{"name":"Werkstatt"},"Profile 3":{"name":"Abends"}}}}`)
 	ext := `{"extensions":{"settings":{"` + bridge.ExtensionID() + `":{"location":4}}}}`
 	write("Profile 1/Preferences", ext)
 	write("Profile 2/Preferences", `{}`) // extension missing

@@ -30,12 +30,12 @@ func TestThemeHit(t *testing.T) {
 func TestChooseLinkInterests(t *testing.T) {
 	p, f, _ := setup(t)
 	pg := pageInfo{}
-	pg.URL = "https://www.amazon.de/"
+	pg.URL = "https://www.ebay.de/"
 	for _, x := range []string{"a", "b", "c", "d", "e", "g", "h", "i"} {
-		pg.Links = append(pg.Links, link{Href: "https://www.amazon.de/garten/" + x, Text: "Gartenschere, 20 cm, Modell " + x})
+		pg.Links = append(pg.Links, link{Href: "https://www.ebay.de/garten/" + x, Text: "Gartenschere, 20 cm, Modell " + x})
 	}
-	topic := "https://www.amazon.de/multiplayer"
-	footer, help := "https://www.amazon.de/partnernet", "https://www.amazon.de/gp/help/zahlung"
+	topic := "https://www.ebay.de/multiplayer"
+	footer, help := "https://www.ebay.de/partnernet", "https://www.ebay.de/gp/help/zahlung"
 	pg.Links = append(pg.Links, link{Href: topic, Text: "Multiplayer"},
 		link{Href: footer, Text: "Geld verdienen mit uns", Place: "fuss"}, link{Href: help, Text: "Hilfe zu deiner Lieferzeit"})
 	n := map[string]int{}
@@ -55,7 +55,7 @@ func TestChooseLinkInterests(t *testing.T) {
 func TestPlaceWeightSection(t *testing.T) {
 	for href, want := range map[string]float64{
 		"https://www.heise.de/security/meldung/x": 1, "https://x.example/user/status/1": 1,
-		"https://www.amazon.de/gp/help/zahlung": 0.005, "https://t3n.de/jobs/": 0.005,
+		"https://www.ebay.de/gp/help/zahlung": 0.005, "https://t3n.de/jobs/": 0.005,
 	} {
 		if got := placeWeight(link{Href: href}); got != want {
 			t.Errorf("placeWeight(%s) = %v, erwartet %v", href, got, want)

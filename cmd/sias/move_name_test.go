@@ -20,7 +20,7 @@ func TestMoveOwnName(t *testing.T) {
 		t.Setenv(k, filepath.Join(home, v))
 	}
 	t.Setenv("SIAS_CONFIG", filepath.Join(home, ".config", "none.toml"))
-	pers, _ := filepath.Abs("../../personas")
+	pers, _ := filepath.Abs("../../testdata/personas")
 	t.Setenv("SIAS_PERSONAS", pers)
 	_ = os.MkdirAll(filepath.Join(home, "brave"), 0o700)
 	_ = os.WriteFile(filepath.Join(home, "brave", "Local State"), []byte("{}"), 0o600)

@@ -1,13 +1,13 @@
 [persona]
 id = "erwachsen"
-profile = "Privat"
+profile = "Abends"
 avatar = "gamepad"
-description = "Test-Persona: wie test, aber hoher Erwachsenen-Anteil"
-languages = { de = 0.6, en = 0.4 }
+description = "Test-Persona: wie test, Erwachsenen-Anteil 0,45"
+languages = { de = 0.55, en = 0.45 }
 accept_language = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7"
-search_engines = { "search.brave.com" = 0.6, "www.google.com" = 0.35, "duckduckgo.com" = 0.05 }
+search_engines = { "search.brave.com" = 0.5, "www.google.com" = 0.4, "duckduckgo.com" = 0.1 }
 adult = 0.45
-places = ["Döner in der Nähe", "Bouldern in der Nähe", "Kino in der Nähe", "Elektronikmarkt in der Nähe", "Burger in der Nähe", "Pizza in der Nähe", "Escape Room in der Nähe", "Fitnessstudio in der Nähe", "Gaming Bar", "Späti in der Nähe"]
+places = ["Café in der Nähe", "Fahrradladen in der Nähe", "Bibliothek in der Nähe", "Wochenmarkt", "Asia-Markt in der Nähe", "Schwimmbad in der Nähe", "Copyshop in der Nähe", "Waschsalon in der Nähe"]
 
 [discovery]
 core_sites = 0.6
@@ -19,59 +19,56 @@ pdf = false
 [[area]]
 name = "browsergames"
 kind = "fokus"
-weight = 0.35
+weight = 0.3
 pages = [
-  "www.crazygames.com", "poki.com", "krunker.io", "itch.io", "www.coolmathgames.com",
-  "diep.io", "www.geoguessr.com", "lichess.org", "www.kongregate.com",
-  "www.reddit.com/r/WebGames", "www.reddit.com/r/incremental_games",
+  "www.crazygames.com", "poki.com", "www.mathplayground.com", "sudoku.com", "www.solitaired.com",
+  "www.kongregate.com", "www.jigsawplanet.com", "www.chess.com", "www.fandom.com",
+  "www.reddit.com/r/WebGames", "www.reddit.com/r/puzzles",
 ]
-searches.de = ["beste browsergames ohne download", "multiplayer browserspiel kostenlos", "idle game browser"]
-searches.en = ["best io games 2026", "browser strategy games", "incremental games reddit", "krunker settings"]
-topics = ["browsergame", "io game", "multiplayer", "idle", "incremental", "html5 game", "browserspiel"]
+searches.de = ["kostenlose browserspiele zu zweit", "rätselspiel online ohne anmeldung", "schach lernen anfänger"]
+searches.en = ["best io games", "relaxing browser games", "daily puzzle game", "chess openings for beginners"]
+topics = ["browsergame", "multiplayer", "puzzle", "rätsel", "sudoku", "schach", "browserspiel", "game", "spiel"]
 
 [[area]]
-name = "pc-gaming"
+name = "kochen"
 kind = "fokus"
 weight = 0.25
 pages = [
-  "store.steampowered.com", "steamdb.info", "www.protondb.com", "www.gamestar.de",
-  "www.pcgameshardware.de", "mein-mmo.de", "www.ign.com", "www.pcgamer.com",
-  "www.fandom.com", "www.reddit.com/r/pcgaming", "www.mydealz.de/gruppe/gaming",
-  "www.youtube.com", "isthereanydeal.com",
-  "www.computerbase.de/forum/", "extreme.pcgameshardware.de",
+  "www.chefkoch.de", "www.lecker.de", "www.seriouseats.com", "www.budgetbytes.com",
+  "www.reddit.com/r/Cooking", "www.youtube.com", "www.utopia.de", "www.bbcgoodfood.com",
 ]
-searches.de = ["steam sale angebote", "patch notes", "beste koop spiele pc", "grafikkarte 1440p empfehlung"]
-searches.en = ["patch notes", "tier list", "best builds", "proton compatibility", "steam deck verified"]
-topics = ["gaming", "steam", "patch", "build", "dlc", "release", "spiel", "game", "fps"]
+searches.de = ["schnelle gerichte für die woche", "linsen curry rezept", "brot backen ohne hefe"]
+searches.en = ["one pot pasta", "meal prep ideas cheap", "how to sharpen a knife"]
+topics = ["rezept", "kochen", "backen", "recipe", "cooking", "vegetarisch", "meal prep"]
 
 [[area]]
-name = "it-arbeit"
+name = "studium"
 kind = "arbeit"
 weight = 0.2
 pages = [
-  "stackoverflow.com", "github.com", "www.heise.de", "developer.mozilla.org",
-  "learn.microsoft.com", "docs.python.org", "www.baeldung.com", "t3n.de", "www.it-treff.de",
+  "www.heise.de", "de.wikipedia.org", "scholar.google.com", "www.duden.de",
+  "www.deepl.com", "www.khanacademy.org", "www.studis-online.de",
 ]
-searches.de = ["java spring boot fehler", "sql join erklärung", "fachinformatiker gehalt 2026"]
-searches.en = ["nullpointerexception spring", "docker compose networking", "git rebase vs merge"]
-topics = ["java", "spring", "sql", "docker", "git", "api", "programmierung", "entwickler"]
+searches.de = ["hausarbeit zitieren regeln", "statistik signifikanz einfach erklärt", "bafög antrag frist"]
+searches.en = ["literature review structure", "regression explained simply", "pomodoro technique"]
+topics = ["studium", "hausarbeit", "statistik", "seminar", "prüfung", "study", "research"]
 
 [[area]]
 name = "alltag"
 kind = "alltag"
-weight = 0.12
+weight = 0.17
 pages = [
-  "www.kicker.de", "www.tagesschau.de", "www.wetter.com",
-  "www.amazon.de", "www.ebay.de", "www.kleinanzeigen.de", "www.dkb.de", "www.netflix.com",
+  "www.tagesschau.de", "www.wetteronline.de", "www.bahn.de",
+  "www.ebay.de", "www.idealo.de", "www.radsport-news.com",
 ]
-searches.de = ["bundesliga ergebnisse", "pizza lieferservice in der nähe", "wetter morgen"]
-topics = ["bundesliga", "wetter", "lieferung", "nachrichten"]
+searches.de = ["fahrrad schlauch wechseln", "wetter wochenende", "zugverbindung morgen früh"]
+topics = ["fahrrad", "wetter", "bahn", "nachrichten"]
 
 [[area]]
 name = "abschweifung"
 kind = "abschweifung"
 weight = 0.08
 pages = ["de.wikipedia.org/wiki/Spezial:Zufällige_Seite", "en.wikipedia.org/wiki/Special:Random", "www.reddit.com/r/todayilearned"]
-searches.de = ["warum ist der himmel blau", "geschichte des internets"]
-searches.en = ["how do airplanes fly", "history of video games"]
+searches.de = ["warum gähnen wir", "wie funktioniert ein kühlschrank"]
+searches.en = ["how do bicycles stay upright", "history of board games"]
 topics = []

@@ -1,6 +1,7 @@
 package safety
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -11,6 +12,9 @@ import (
 // of its allowed hosts; the start pages themselves stay reachable (otherwise a filter that
 // blocks everything would pass).
 func TestCorpusAllPersonas(t *testing.T) {
+	if _, err := os.Stat("../../personas"); os.IsNotExist(err) {
+		t.Skip("kein personas/ im Baum (öffentliches Repo: nur testdata/personas)")
+	}
 	ps, err := persona.LoadDir("../../personas")
 	if err != nil {
 		t.Fatal(err)

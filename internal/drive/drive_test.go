@@ -45,12 +45,12 @@ func TestChooseLinkRespectsFilter(t *testing.T) {
 
 func TestChooseLinkSearchResults(t *testing.T) {
 	p, f, rng := setup(t)
-	pg := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=krunker"}, Links: []link{
-		{"https://search.brave.com/images?q=krunker", "Bilder", "", ""},
-		{"https://krunker.io/", "Krunker.io – Play now", "", ""},
+	pg := pageInfo{Page: safety.Page{URL: "https://search.brave.com/search?q=poki"}, Links: []link{
+		{"https://search.brave.com/images?q=poki", "Bilder", "", ""},
+		{"https://poki.com/", "Poki – Free Online Games", "", ""},
 	}}
 	for i := 0; i < 50; i++ {
-		if got := chooseLink(rng, p, -1, f, pg, true); got != "https://krunker.io/" {
+		if got := chooseLink(rng, p, -1, f, pg, true); got != "https://poki.com/" {
 			t.Fatalf("auf Ergebnisseite gewählt: %q", got)
 		}
 	}
@@ -147,16 +147,16 @@ func TestAreaOfPage(t *testing.T) {
 		}
 		return p.Areas[i].Name
 	}
-	games := areaOf(p, "www.reddit.com/r/incremental_games")
-	pcg := areaOf(p, "www.reddit.com/r/pcgaming")
+	games := areaOf(p, "www.reddit.com/r/puzzles")
+	pcg := areaOf(p, "www.reddit.com/r/Cooking")
 	if games < 0 || pcg < 0 || games == pcg {
 		t.Fatal("Fixture passt nicht")
 	}
 	for raw, want := range map[string]int{
-		"https://www.reddit.com/r/incremental_games/":                    games,
-		"https://www.reddit.com/r/incremental_games/comments/abc/titel/": games,
-		"https://www.reddit.com/r/pcgaming/search/?q=x":                  pcg,
-		"https://unbekannt.example/":                                     -1,
+		"https://www.reddit.com/r/puzzles/":                    games,
+		"https://www.reddit.com/r/puzzles/comments/abc/titel/": games,
+		"https://www.reddit.com/r/Cooking/search/?q=x":         pcg,
+		"https://unbekannt.example/":                           -1,
 	} {
 		if got := s.areaOfPage(raw); got != want {
 			t.Errorf("areaOfPage(%s) = %s, erwartet %s", raw, name(got), name(want))

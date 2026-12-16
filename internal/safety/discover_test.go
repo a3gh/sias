@@ -61,7 +61,7 @@ func TestCategoryHitsMissingCategory(t *testing.T) {
 	}
 }
 
-func jonas(t *testing.T, dir string) *safety.Filter {
+func testPersona(t *testing.T, dir string) *safety.Filter {
 	t.Helper()
 	p, err := persona.Load("../../testdata/personas/test.toml")
 	if err != nil {
@@ -75,7 +75,7 @@ func jonas(t *testing.T, dir string) *safety.Filter {
 }
 
 func TestCandidate(t *testing.T) {
-	f := jonas(t, lists(t))
+	f := testPersona(t, lists(t))
 	cases := []struct{ href, text, want string }{
 		{"https://www.neues-forum.example/thread/42", "Spannender Thread", "neues-forum.example"},
 		{"https://poki.com/de/g/x", "Spiel", ""},         // already allowed
@@ -99,7 +99,7 @@ func TestCandidate(t *testing.T) {
 }
 
 func TestAddDiscovered(t *testing.T) {
-	f := jonas(t, lists(t))
+	f := testPersona(t, lists(t))
 	f.AddDiscovered([]string{"neu.example", "mal.example"})
 	if err := f.CheckURL("https://blog.neu.example/artikel"); err != nil {
 		t.Errorf("zugelassene Domain: %v", err)
@@ -135,7 +135,7 @@ func TestAddDiscovered(t *testing.T) {
 }
 
 func TestContentBlock(t *testing.T) {
-	f := jonas(t, "")
+	f := testPersona(t, "")
 	err := f.CheckPage(safety.Page{URL: "https://poki.com/x", Title: "Hot porn videos"})
 	if !errors.Is(err, safety.ErrContent) || !errors.Is(err, safety.ErrBlocked) {
 		t.Errorf("Inhaltssperre: %v", err)

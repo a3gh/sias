@@ -64,7 +64,7 @@ func TestChooseLinkPrefersTopic(t *testing.T) {
 		switch b.Name {
 		case "browsergames":
 			gaming = i
-		case "it-arbeit":
+		case "studium":
 			work = i
 		}
 	}

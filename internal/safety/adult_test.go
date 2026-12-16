@@ -1,6 +1,7 @@
 package safety
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -10,6 +11,9 @@ import (
 // On 07.12.2026 a start page check loaded these pages despite the v1 block: the word list
 // alone is not enough.
 func TestAdultHostsBlocked(t *testing.T) {
+	if _, err := os.Stat("../../personas"); os.IsNotExist(err) {
+		t.Skip("kein personas/ im Baum (öffentliches Repo: nur testdata/personas)")
+	}
 	ps, err := persona.LoadDir("../../personas")
 	if err != nil {
 		t.Fatal(err)
