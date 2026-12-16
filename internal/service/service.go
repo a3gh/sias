@@ -59,7 +59,7 @@ Nice=10
 // description: the extension's name, so that the unit fits the installation. With the default
 // identity the text of older installations (unchanged unit file).
 func description() string {
-	id := identity.Current()
+	id, _, _ := identity.Load() // fresh: the move may run in the process that created the identity
 	if id.Key == identity.Default.Key {
 		return "Reading helper"
 	}

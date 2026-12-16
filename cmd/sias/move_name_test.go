@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"sias/internal/identity"
 	"sias/internal/state"
 )
 
@@ -26,13 +25,30 @@ func TestMoveOwnName(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(home, "brave"), 0o700)
 	_ = os.WriteFile(filepath.Join(home, "brave", "Local State"), []byte("{}"), 0o600)
 
-	id, err := identity.Generate()
-	if err != nil {
+	noSias := func(step string) {
+		t.Helper()
+		if _, err := os.Stat(filepath.Join(home, ".local", "state", state.OldName)); err == nil {
+			t.Fatalf("after %s: state folder %q exists", step, state.OldName)
+		}
+	}
+	// The steps as a new user takes them: list, identity, own extension name, install.
+	steps := setupSteps() // reading commands create the state folder ("sias")
+	for _, s := range steps {
+		if s.ID == "identity" {
+			if err := s.run(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	noSias("identity")
+	_ = setupSteps()
+	noSias("listing")
+	if err := setupName([]string{"Page Saver"}, true); err != nil {
 		t.Fatal(err)
 	}
-	id.Name = "Page Saver"
-	if err := identity.Save(id); err != nil { // lands in .local/state/sias (before the move)
-		t.Fatal(err)
+	noSias("name")
+	if n, moved, _ := state.Status(); n != "page-saver" || moved {
+		t.Fatalf("pending: %q %v", n, moved)
 	}
 	name, err := moveName("")
 	if err != nil || name != "page-saver" {
@@ -49,14 +65,15 @@ func TestMoveOwnName(t *testing.T) {
 	if err := applyMove(p, r, func(...any) {}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := state.Resolve(); err != nil || n != "page-saver" {
-		t.Fatalf("after the move: %q %v", n, err)
+	if n, moved, err := state.Status(); err != nil || n != "page-saver" || !moved {
+		t.Fatalf("after the move: %q %v %v", n, moved, err)
+	}
+	noSias("move")
+	if _, err := os.Stat(filepath.Join(home, ".local", "state", name, state.PendingFor(name))); err == nil {
+		t.Error("pending file left after the move")
 	}
 	if _, err := moveName("other-name"); err == nil {
 		t.Fatal("renaming an installation accepted")
-	}
-	if _, err := os.Stat(filepath.Join(home, ".local", "state", state.OldName)); err == nil {
-		t.Error("old state folder still there")
 	}
 	// No file name and no text file may carry the public names (the program itself and the
 	// marker, which records the old program path, excepted).
@@ -69,7 +86,7 @@ func TestMoveOwnName(t *testing.T) {
 		if fi.Name() == state.Marker {
 			t.Errorf("fixed marker %s", rel)
 		}
-		for _, bad := range []string{"sias", "reading-helper", "reading helper"} {
+		for _, bad := range []string{"sias", "reading-helper", "reading helper", "reading.helper"} {
 			if strings.Contains(strings.ToLower(rel), bad) {
 				t.Errorf("path %s contains %q", rel, bad)
 			}

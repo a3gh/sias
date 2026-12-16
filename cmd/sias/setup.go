@@ -59,6 +59,13 @@ func setupSteps() []setupStep {
 				if err != nil {
 					return err
 				}
+				// Choose the installation's name right away, so that the state never lies in
+				// a folder called "sias" (sias setup name renames it along until the move).
+				if slug := state.Slug(nid.Name); state.CheckName(slug) == nil {
+					if err := state.Pend(slug); err != nil {
+						return err
+					}
+				}
 				return identity.Save(nid)
 			}})
 	}
@@ -106,11 +113,16 @@ func setupSteps() []setupStep {
 	// 2b. Name of the installation (roadmap step 2): program, service and folders get their own
 	// name instead of "sias" – before host and extension, which the move sets up under that name.
 	inst := setupStep{ID: "install", Title: "Name der Installation (Programm, Dienst, Ordner)"}
-	switch n, nerr := state.Resolve(); {
+	switch n, moved, nerr := state.Status(); {
 	case nerr != nil:
 		inst.Detail = nerr.Error()
-	case n != state.OldName:
+	case moved:
 		inst.Done, inst.Detail = true, "„"+n+"“"
+	case n != state.OldName && derr == nil:
+		inst.Auto, inst.Command = true, "sias move -apply"
+		inst.Howto = "Anderen Namen wählen: sias move -apply -name <name> (3–31 Zeichen, a–z, 0–9, -)"
+		inst.Detail = "„" + n + "“ (vorgemerkt); Programm, Dienst und Daten folgen mit dem Umzug"
+		inst.run = func() error { return cmdMove([]string{"-apply"}) }
 	case !exists:
 		inst.Detail = "erst die Identität erzeugen"
 	case derr != nil:
@@ -376,10 +388,25 @@ func setupName(args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
+	// Before the move the installation's name follows the extension's name.
+	note := ""
+	if n, moved, err := state.Status(); err == nil && !moved && n != state.OldName {
+		slug := state.Slug(id.Name)
+		switch err := state.Pend(slug); {
+		case slug == n:
+		case err != nil:
+			note = "Name der Installation bleibt „" + n + "“: " + err.Error()
+		default:
+			note = "Name der Installation jetzt „" + slug + "“"
+		}
+	}
 	if asJSON {
 		return printJSON(id)
 	}
 	fmt.Printf("Erweiterung heißt jetzt „%s“ (%s).\n", id.Name, id.Description)
+	if note != "" {
+		fmt.Println(note + ".")
+	}
 	fmt.Println("Weiter mit sias setup: Erweiterung bereitlegen und die i3-Regel mit dem neuen Titel eintragen.")
 	return nil
 }

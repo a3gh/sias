@@ -86,8 +86,15 @@ ihr.** Das Pflichtenheft nennt das Problem schon (5.8: „alle sias-Installation
   Installationsnamen (Anfangsbuchstaben, Monitor mit Ziffer aus dem Namen: `lp-4`/`lp`); ältere
   Installationen behalten `rh-virt`/`rh`. **Die Umzugsmarke** heißt seit 16.12.2026 je Installation
   anders (versteckte Datei, Name aus dem Installationsnamen abgeleitet, z. B. `.3f9a0c21d4`);
-  `reading-helper` behält `.installiert`. Kurz bleibt „sias“: Zwischen den Setup-Schritten
-  „Identität“ und „install“ liegt der Zustand noch in `~/.local/state/sias`.
+  `reading-helper` behält `.installiert`. **Kein `sias`-Ordner mehr** (16.12.2026): Der Setup-Schritt
+  „Identität“ merkt den Namen gleich vor (eigene, abgeleitete Vormerk-Marke) und benennt den von
+  lesenden Befehlen angelegten `sias`-Ordner um; `sias setup name` benennt den vorgemerkten Ordner
+  mit, solange darunter noch keine Daten liegen; der Umzug schreibt dann nur noch die Marke,
+  `-undo` kehrt zur Vormerkung zurück. Eine Umzugsmarke geht jeder Vormerkung vor.
+  `TestMoveOwnName` läuft die Setup-Schritte einzeln ab und prüft nach jedem, dass kein
+  `sias`-Ordner existiert. Nebenbei behoben: Lagen Identitätserzeugung und Umzug im selben Prozess
+  (etwa in einer Oberfläche), registrierte der Umzug den Host der Standardidentität;
+  `identity.Save`/`Rename` lesen die Identität jetzt neu ein.
 - **Profilnamen:** Nicht aus dem Katalog übernehmen. Der Generator schlägt alltägliche Namen vor, der
   Nutzer bestätigt sie.
 - **Personas:** Werden **je Nutzer erzeugt**, nicht ausgeliefert. F-P6 (Generator aus Stichworten)

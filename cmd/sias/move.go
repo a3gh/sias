@@ -31,10 +31,13 @@ import (
 type moveInfo struct {
 	OldProgram string `json:"old_program" alias:"altes_programm"`
 	OldExt     string `json:"old_extension" alias:"alte_erweiterung"`
+	// Pending: the name was chosen before the move (no "sias" folder); undo goes back to that.
+	Pending string `json:"pending,omitempty"`
 }
 
 type movePlan struct {
 	name                       string // target name of the installation
+	oldName                    string // OldName or the pending name before the move
 	exe, prog, data, ext, pers string
 	oldState, newState         string
 	braveDD, testDD            string
@@ -46,11 +49,17 @@ type movePlan struct {
 // moveName: the target name. After the move the installation keeps its name (Brave knows the
 // extension by its folder); before, -name or the name derived from the extension name.
 func moveName(want string) (string, error) {
-	cur, err := state.Resolve()
+	cur, moved, err := state.Status()
 	if err != nil {
 		return "", err
 	}
-	if cur != state.OldName {
+	if !moved && cur != state.OldName { // pending: -name may still change it
+		if want == "" {
+			return cur, nil
+		}
+		return want, state.CheckName(want)
+	}
+	if moved {
 		if want != "" && want != cur {
 			return "", fmt.Errorf("die Installation heißt schon %q; umbenennen geht nicht (Brave kennt die Erweiterung über ihren Ordner)", cur)
 		}
@@ -90,8 +99,15 @@ func planMove(name string) (movePlan, error) {
 	if err != nil {
 		return p, err
 	}
-	p.oldState, p.newState = filepath.Join(sb, state.OldName), filepath.Join(sb, name)
-	p.moved = state.Moved()
+	cur, moved, err := state.Status()
+	if err != nil {
+		return p, err
+	}
+	p.oldName, p.moved = state.OldName, moved
+	if !moved {
+		p.oldName = cur
+	}
+	p.oldState, p.newState = filepath.Join(sb, p.oldName), filepath.Join(sb, name)
 	if p.braveDD, err = brave.UserDataDir(); err != nil {
 		return p, err
 	}
@@ -165,7 +181,7 @@ func moveObstacles(p movePlan, update bool) []string {
 		if _, err := os.Stat(p.oldState); err != nil {
 			out = append(out, "kein Zustand unter "+p.oldState)
 		}
-		if es, err := os.ReadDir(p.newState); err == nil && len(es) > 0 {
+		if es, err := os.ReadDir(p.newState); err == nil && len(es) > 0 && p.newState != p.oldState {
 			out = append(out, p.newState+" gibt es schon (nicht leer) – bitte ansehen")
 		}
 	}
@@ -262,10 +278,16 @@ func applyMove(p movePlan, r *moveReport, say func(...any)) error {
 			info.OldProgram = m.Path
 		}
 		info.OldExt = filepath.Join(filepath.Dir(filepath.Dir(p.exe)), "extension")
-		_ = os.Remove(p.newState) // created empty (e.g. by a call of Dir) – otherwise rename fails
-		if err := os.Rename(p.oldState, p.newState); err != nil {
-			return fmt.Errorf("Zustand verschieben: %w", err)
+		if p.oldName != state.OldName {
+			info.Pending = p.name
 		}
+		if p.oldState != p.newState {
+			_ = os.Remove(p.newState) // created empty (e.g. by a call of Dir) – otherwise rename fails
+			if err := os.Rename(p.oldState, p.newState); err != nil {
+				return fmt.Errorf("Zustand verschieben: %w", err)
+			}
+		}
+		_ = os.Remove(filepath.Join(p.newState, state.PendingFor(p.oldName)))
 		b, _ := json.MarshalIndent(info, "", "  ")
 		if err := os.WriteFile(filepath.Join(p.newState, state.MarkerFor(p.name)), b, 0o600); err != nil {
 			return fmt.Errorf("Marker: %w", err)
@@ -319,6 +341,10 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 	if b, err := os.ReadFile(filepath.Join(p.newState, state.MarkerFor(p.name))); err == nil {
 		_ = compat.UnmarshalJSON(b, &info)
 	}
+	// Name chosen before the move: the state stays where it is and becomes pending again.
+	if info.Pending != "" {
+		p.oldState = p.newState
+	}
 	r.Steps = map[string]string{"state_from": p.newState, "state": p.oldState, "program": info.OldProgram,
 		"unit_removed": p.unitNew, "unit": p.unitOld}
 	say("Umzug rückgängig machen:")
@@ -332,7 +358,7 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 		}
 		return errors.New("Vorbedingungen nicht erfüllt")
 	}
-	if _, err := os.Stat(p.oldState); err == nil {
+	if _, err := os.Stat(p.oldState); err == nil && p.oldState != p.newState {
 		return fmt.Errorf("%s gibt es schon – bitte ansehen", p.oldState)
 	}
 	if info.OldProgram == "" {
@@ -345,7 +371,11 @@ func moveBack(p movePlan, run bool, r *moveReport, say func(...any), sayf func(s
 	if err := os.Remove(filepath.Join(p.newState, state.MarkerFor(p.name))); err != nil {
 		return err
 	}
-	if err := os.Rename(p.newState, p.oldState); err != nil {
+	if info.Pending != "" {
+		if err := os.WriteFile(filepath.Join(p.newState, state.PendingFor(p.name)), nil, 0o600); err != nil {
+			return err
+		}
+	} else if err := os.Rename(p.newState, p.oldState); err != nil {
 		return err
 	}
 	if _, err := bridge.Install(p.braveDD, info.OldProgram); err != nil {

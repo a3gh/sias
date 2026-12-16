@@ -126,3 +126,56 @@ func TestMarkerFor(t *testing.T) {
 		t.Errorf("fixed marker under own name counted: %s", n)
 	}
 }
+
+// Names chosen before the move (setup step identity): no "sias" folder, a marker always wins.
+func TestPending(t *testing.T) {
+	b := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", b)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	_ = os.MkdirAll(filepath.Join(b, OldName), 0o700) // created by reading commands
+	_ = os.WriteFile(filepath.Join(b, OldName, "x.json"), []byte("{}"), 0o600)
+	if err := Pend("page-saver"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(b, OldName)); err == nil {
+		t.Fatal("sias folder still there")
+	}
+	if _, err := os.Stat(filepath.Join(b, "page-saver", "x.json")); err != nil {
+		t.Fatal("content not taken along")
+	}
+	if n, moved, err := Status(); n != "page-saver" || moved || err != nil || Moved() {
+		t.Fatalf("pending: %q %v %v", n, moved, err)
+	}
+	if _, err := DataDir(); err == nil {
+		t.Fatal("DataDir before the move")
+	}
+	if err := Pend("tab-notes"); err != nil { // sias setup name before the move
+		t.Fatal(err)
+	}
+	if n, _, _ := Status(); n != "tab-notes" {
+		t.Fatalf("renamed pending: %q", n)
+	}
+	if _, err := os.Stat(filepath.Join(b, "tab-notes", PendingFor("page-saver"))); err == nil {
+		t.Fatal("old pending file left")
+	}
+	// Data under the pending name: renaming refused.
+	_ = os.MkdirAll(filepath.Join(os.Getenv("XDG_DATA_HOME"), "tab-notes"), 0o700)
+	if err := Pend("other-name"); err == nil {
+		t.Fatal("rename with data accepted")
+	}
+	if Pend("sias") == nil || Pend("reading-helper") == nil {
+		t.Fatal("public names accepted")
+	}
+	// A second pending folder: unclear.
+	_ = os.MkdirAll(filepath.Join(b, "foo-bar"), 0o700)
+	_ = os.WriteFile(filepath.Join(b, "foo-bar", PendingFor("foo-bar")), nil, 0o600)
+	if _, _, err := Status(); err == nil {
+		t.Fatal("two pending folders")
+	}
+	// The developer's layout plus a stray pending folder: the marker wins, no error.
+	_ = os.MkdirAll(filepath.Join(b, NewName), 0o700)
+	_ = os.WriteFile(filepath.Join(b, NewName, Marker), []byte(`{}`), 0o600)
+	if n, moved, err := Status(); n != NewName || !moved || err != nil {
+		t.Fatalf("marker must win: %q %v %v", n, moved, err)
+	}
+}

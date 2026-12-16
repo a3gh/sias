@@ -212,6 +212,7 @@ func Save(id Identity) error {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return err
 	}
+	defer forget()
 	return os.Rename(tmp, f)
 }
 
@@ -247,17 +248,31 @@ func Rename(name, desc string) (Identity, error) {
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return id, err
 	}
+	defer forget()
 	return id, os.Rename(tmp, f)
 }
 
 var (
-	once    sync.Once
+	mu      sync.Mutex
+	loaded  bool
 	current Identity
 )
 
-// Current returns the identity of this installation, read once per process. A broken file
-// falls back to Default; sias selftest reports it.
+// Current returns the identity of this installation, read once per process (again after Save or
+// Rename in the same process). A broken file falls back to Default; sias selftest reports it.
 func Current() Identity {
-	once.Do(func() { current, _, _ = Load() })
+	mu.Lock()
+	defer mu.Unlock()
+	if !loaded {
+		current, _, _ = Load()
+		loaded = true
+	}
 	return current
+}
+
+// forget makes Current read the file again.
+func forget() {
+	mu.Lock()
+	loaded = false
+	mu.Unlock()
 }

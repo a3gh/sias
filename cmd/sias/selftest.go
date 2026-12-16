@@ -189,8 +189,10 @@ func cmdSelfTest(args []string) error {
 	}
 	// Name of the installation: only an unclear one or an own name gets a line (older
 	// installations keep their output).
-	if n, err := state.Resolve(); err != nil {
+	if n, moved, err := state.Status(); err != nil {
 		bad("Name der Installation unklar: %v", err)
+	} else if !moved && n != state.OldName {
+		hint("Installation „%s“ vorgemerkt, Umzug fehlt – sias move -apply", n)
 	} else if n != state.OldName && n != state.NewName {
 		ok("Installation „%s“", n)
 	}
