@@ -30,9 +30,12 @@ func (f *fakeWM) Command(args ...string) error {
 }
 
 type fakeDisplay struct {
-	ms    []monitor
-	calls []string
+	ms     []monitor
+	calls  []string
+	sw, sh int
 }
+
+func (d *fakeDisplay) Screen() (int, int, error) { return d.sw, d.sh, nil }
 
 func (d *fakeDisplay) Monitors() ([]monitor, error) { return d.ms, nil }
 func (d *fakeDisplay) Framebuffer(w, h int) error {
@@ -105,3 +108,38 @@ func (*treeWM) ConfigPath() string               { return "" }
 func (w *treeWM) Tree() (node, error)            { return w.root, nil }
 func (*treeWM) Workspaces() ([]workspace, error) { return nil, nil }
 func (*treeWM) Command(...string) error          { return nil }
+
+// After a monitor change the screen shrank to the real monitors (16.12.2026): the virtual
+// monitor must come back onto it; a moved real edge moves it along.
+func TestRepairVirt(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	virt := monitor{name: "rh-virt", x: 1920, w: 1366, h: 768}
+	hdmi := monitor{name: "HDMI-A-0", w: 1920, h: 1080}
+	for _, c := range []struct {
+		ms         []monitor
+		sw, sh     int
+		move, grow bool
+	}{
+		{[]monitor{hdmi, virt}, 3286, 1080, false, false},
+		{[]monitor{hdmi, virt}, 1920, 1080, false, true},
+		{[]monitor{hdmi, {name: "eDP", x: 1920, w: 1920, h: 1200}, virt}, 3840, 1200, true, true},
+		{[]monitor{hdmi}, 1920, 1080, false, false},
+	} {
+		move, grow, _, _ := virtRepair(c.ms, c.sw, c.sh)
+		if move != c.move || grow != c.grow {
+			t.Errorf("%v %dx%d: move %v grow %v", c.ms, c.sw, c.sh, move, grow)
+		}
+	}
+	d := &fakeDisplay{ms: []monitor{hdmi, virt}, sw: 1920, sh: 1080}
+	old := disp
+	disp = d
+	defer func() { disp = old }()
+	what, err := RepairVirt()
+	if err != nil || what == "" || strings.Join(d.calls, ";") != "fb" {
+		t.Errorf("repair: %q %v %v", what, err, d.calls)
+	}
+	d.sw, d.calls = 3286, nil
+	if what, _ := RepairVirt(); what != "" || len(d.calls) != 0 {
+		t.Errorf("nothing to repair: %q %v", what, d.calls)
+	}
+}

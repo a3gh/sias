@@ -11,6 +11,7 @@ package wm
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -35,6 +36,8 @@ type Manager interface {
 // Display creates and removes the virtual monitor.
 type Display interface {
 	Monitors() ([]monitor, error)
+	// Screen: current size of the whole screen.
+	Screen() (w, h int, err error)
 	// Framebuffer sets the size of the whole screen (all monitors).
 	Framebuffer(w, h int) error
 	AddMonitor(name string, w, h, x int) error
@@ -154,6 +157,23 @@ func (xrandr) Monitors() ([]monitor, error) {
 		ms = append(ms, m)
 	}
 	return ms, nil
+}
+
+// Screen reads "current W x H" from xrandr --current (no new probing of the outputs).
+func (xrandr) Screen() (w, h int, err error) {
+	out, err := exec.Command("xrandr", "--current").Output()
+	if err != nil {
+		return 0, 0, fmt.Errorf("xrandr: %w", err)
+	}
+	first, _, _ := strings.Cut(string(out), "\n")
+	_, cur, ok := strings.Cut(first, "current ")
+	if !ok {
+		return 0, 0, errors.New("xrandr: Bildschirmgröße nicht gefunden")
+	}
+	if _, err := fmt.Sscanf(cur, "%d x %d", &w, &h); err != nil {
+		return 0, 0, fmt.Errorf("xrandr: Bildschirmgröße: %w", err)
+	}
+	return w, h, nil
 }
 
 func (xrandr) Framebuffer(w, h int) error {

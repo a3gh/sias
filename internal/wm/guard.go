@@ -236,11 +236,31 @@ func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf fun
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	inside := false
+	offScreen := 0 // ticks in a row with the virtual monitor off the screen
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		// Repair only when the layout has been stable for two ticks, so as not to work against a
+		// tool that is just setting up the monitors.
+		if ms, err := monitors(); err == nil {
+			if sw, sh, err := disp.Screen(); err == nil {
+				if move, grow, _, _ := virtRepair(ms, sw, sh); move || grow {
+					offScreen++
+				} else {
+					offScreen = 0
+				}
+			}
+		}
+		if offScreen >= 2 {
+			offScreen = 0
+			if what, err := RepairVirt(); err != nil {
+				logf("Virtueller Monitor: %v", err)
+			} else if what != "" {
+				logf("%s", what)
+			}
 		}
 		if !VirtReady() {
 			continue
@@ -260,4 +280,60 @@ func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf fun
 			logf("%d fremde(s) Fenster vom unsichtbaren Monitor zurückgeholt (%v)", len(moved), moved)
 		}
 	}
+}
+
+// virtRepair: what has to happen so that the virtual monitor lies on the screen again, to the right
+// of the real monitors (16.12.2026: a monitor change shrank the X screen to the real monitors;
+// the virtual monitor lay outside, its windows counted as hidden and were throttled). move: the
+// real monitors now reach into or end before its place; grow: the screen is too small.
+func virtRepair(ms []monitor, sw, sh int) (move, grow bool, fbW, fbH int) {
+	right, bottom := realExtent(ms)
+	for _, m := range ms {
+		if m.name != VirtOutput() || right == 0 {
+			continue
+		}
+		move = m.x != right
+		fbW, fbH = right+m.w, max(bottom, m.h)
+		grow = sw < fbW || sh < fbH
+		return
+	}
+	return false, false, 0, 0
+}
+
+// RepairVirt puts the virtual monitor back onto the screen after a monitor change. Returns what
+// it did ("" = nothing needed).
+func RepairVirt() (string, error) {
+	ms, err := monitors()
+	if err != nil {
+		return "", err
+	}
+	sw, sh, err := disp.Screen()
+	if err != nil {
+		return "", err
+	}
+	move, grow, fbW, fbH := virtRepair(ms, sw, sh)
+	if !move && !grow {
+		return "", nil
+	}
+	right, _ := realExtent(ms)
+	var w, h int
+	for _, m := range ms {
+		if m.name == VirtOutput() {
+			w, h = m.w, m.h
+		}
+	}
+	if grow {
+		if err := disp.Framebuffer(fbW, fbH); err != nil {
+			return "", err
+		}
+	}
+	if move {
+		if err := disp.RemoveMonitor(VirtOutput()); err != nil {
+			return "", err
+		}
+		if err := disp.AddMonitor(VirtOutput(), w, h, right); err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("Virtueller Monitor wieder auf dem Bildschirm (Fläche %dx%d, Monitor bei x=%d)", fbW, fbH, right), nil
 }
