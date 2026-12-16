@@ -146,8 +146,8 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if t := u["formular"] + u["suche_adressleiste"]; t > 0 {
 		m.Omnibox = clamp(u["suche_adressleiste"]/t, defaults.OmniboxMin, defaults.OmniboxMax)
 	}
-	// New tabs (12.12.2026, your history): links to the same site 43 % in a new tab, to another
-	// site 64 %.
+	// New tabs from the calibration: shares for links to the same site, to another site and for
+	// entries without origin.
 	if st.LinksSame >= defaults.MinLinksTab {
 		m.NewTabSame = clamp(st.NewTabSame, defaults.NewTabSameMin, defaults.NewTabMax)
 	}
@@ -157,14 +157,14 @@ func MixFromStats(st calibrate.Stats) Mix {
 	if st.LinksNoOrigin >= defaults.MinLinksTab {
 		m.NewTabEntry = clamp(st.NewTabEntry, defaults.NewTabMin, defaults.NewTabMax)
 	}
-	// Reading time from the foreground time. Start pages often simply stay open for you (90 %:
-	// 396 s) – median and spread are therefore limited.
+	// Reading time from the foreground time. Start pages often simply stay open for minutes –
+	// median and spread are therefore limited.
 	for kind, q := range map[int]calibrate.Quantile{calibrate.TypePage: st.ReadTimePage, calibrate.TypeSearch: st.ReadTimeSearch, calibrate.TypeStart: st.ReadTimeStart} {
 		if st.ReadTimeN[kind] >= defaults.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 			m.ReadTime[kind] = ReadTime{Median: clamp(q.P50, defaults.ReadTimeMedianMin, defaults.ReadTimeMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, defaults.ReadTimeSigmaMin, defaults.ReadTimeSigmaMax)}
 		}
 	}
-	// views within a page (13.12.2026, your history: median 4 s, 90 % below 2 min).
+	// views within a page (web apps): usually a few seconds each.
 	if q := st.View; st.ViewN >= defaults.MinLinksTab && q.P10 > 0 && q.P90 > q.P10 {
 		m.View = ReadTime{Median: clamp(q.P50, defaults.ViewMedianMin, defaults.ViewMedianMax), Sigma: clamp(math.Log(q.P90/q.P10)/2.563, defaults.ViewSigmaMin, defaults.ViewSigmaMax)}
 	}
@@ -172,14 +172,14 @@ func MixFromStats(st calibrate.Stats) Mix {
 		m.Pause = clamp(defaults.PauseShare*st.PausesShare, 0, defaults.PauseMax)
 		m.PauseSec = clamp(st.PausesSec.P50, calibrate.PauseFrom.Seconds(), defaults.PauseMedianMax)
 	}
-	// Searches (12.12.2026, your history): Search applies to pages that are not results pages;
+	// Searches from the calibration: Search applies to pages that are not results pages;
 	// follow-up searches come in via Again and are taken out here.
 	if st.SearchN >= defaults.MinLinksTab && st.SearchShare < 1 {
 		m.Hits, m.Again = clamp(st.SearchHit, defaults.HitsMin, defaults.HitsMax), clamp(st.SearchAgain, 0, defaults.AgainMax)
 		streak := (1 - m.Hits) * m.Again
 		m.Search = clamp(st.SearchShare*(1-streak)/(1-st.SearchShare), defaults.SearchMin, defaults.SearchMax)
 	}
-	// Maps (11.12.2026, your history): 26 % of sessions, median 21 views per trip.
+	// Maps from the calibration: share of sessions with a trip, median views per trip.
 	if st.Sessions >= defaults.MinSessionsMaps {
 		m.MapsShare = clamp(st.MapSessions, 0, defaults.MapsShareMax)
 		if st.MapViews.P50 > 0 {
@@ -897,8 +897,8 @@ func (s *session) navigate(target string) bool {
 // yours (an extension cannot produce typed visits).
 func (s *session) navigateNew(target string) bool {
 	// Not from a results page: in a new tab it would appear as origin in the history, as if a
-	// result had been opened (test 12.12.2026). For you, a search without a result is followed by
-	// a typed visit, and that has no origin.
+	// result had been opened (test 12.12.2026). In real histories a search without a result is
+	// followed by a typed visit, and that has no origin.
 	newTab := s.started && !s.onResults && s.rng.Float64() < s.o.Mix.NewTabEntry
 	if s.avoided(target) || s.f.CheckURL(target) != nil {
 		return s.navigate(target) // reports the reason
@@ -1229,7 +1229,7 @@ func sleep(ctx context.Context, d time.Duration, check func(context.Context) err
 
 // readTime: time on a page including scrolling, from the calibration; without it dwellTime.
 // Articles, threads and book pages a little longer than other pages: the measured median
-// covers both, for you deep pages are in front 1.2 times as long as shallow ones (12.12.2026).
+// covers both, and deep pages are usually in front somewhat longer than shallow ones.
 //
 // View: the page only switched its view (same document). Brave attributes their time to the
 // first visit; a full reading time per view turned that into 30–60 s (13.12.2026: sias 58 s,

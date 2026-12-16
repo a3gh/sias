@@ -11,11 +11,11 @@ import (
 	"sias/internal/defaults"
 )
 
-// Maps trips (P4, 11.12.2026): in your history most fast visit chains (1–2 s apart, an opener
-// per visit, duration about 1 s) come from Google Maps – every new map view appears as a visit
-// of its own in the history. The noise had nothing comparable.
+// Maps trips (P4): in real histories most fast visit chains (1–2 s apart, an opener per visit,
+// duration about 1 s) come from Google Maps – every new map view appears as a visit of its own
+// in the history. The noise had nothing comparable.
 
-// wantMaps: make a Maps trip now? At most one per session (usually one for you), with
+// wantMaps: make a Maps trip now? At most one per session (usually there is one), with
 // probability Mix.MapsShare, at a random point in time. MapsTest: right away and more often.
 func (s *session) wantMaps() bool {
 	if len(s.p.Persona.Places) == 0 {
@@ -34,8 +34,8 @@ func (s *session) wantMaps() bool {
 }
 
 // mapsMoves: number of map moves. Maps writes about 1.2 views per move into the history (tests
-// 11.12.2026: 37 views from 31 moves); spread log-normal as for you (median 18, 10 % at 2,
-// 90 % at 79), capped at the top.
+// 11.12.2026: 37 views from 31 moves); spread log-normal and wide (a few to many dozen views),
+// capped at the top.
 func (s *session) mapsMoves() int {
 	med := max(s.o.Mix.MapsViews, defaults.MapsViewsMin) / 1.2 // views per move (Maps)
 	n := int(math.Round(med * math.Exp(defaults.MapsSigma*s.rng.NormFloat64())))
@@ -91,7 +91,7 @@ func (s *session) mapsTrip(ctx context.Context) bool {
 			moved++
 		}
 		s.trace("    Karte: %s auf %v, Adresse geändert: %v", kind, r["tag"], r["moved"])
-		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view for you), sometimes the
+		// Mostly straight on (mapPan itself waits 1.5 s; 1–2 s per view is typical), sometimes the
 		// persona takes a closer look.
 		look := defaults.MapsGlanceMs + s.rng.IntN(defaults.MapsGlanceSpanMs)
 		if s.rng.Float64() < behavior.Get().MapsClose {

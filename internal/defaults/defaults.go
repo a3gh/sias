@@ -18,8 +18,8 @@
 //     submitting, polling loops). Random waits meant to look human, on the other hand, are
 //     here.
 //
-// Measurements in comments come from the developer's computer (with date); they justify the
-// default but do not hold in general.
+// The values are starting points; with a calibration the installation follows its own user, and
+// every installation draws its own variation (package behavior).
 package defaults
 
 import "time"
@@ -102,7 +102,7 @@ const (
 	// PauseFrom: from this gap on the time before a new page counts as a pause.
 	PauseFrom = 2 * time.Minute
 	// ViewFrom: shorter gaps between views are address changes by script, not a view someone
-	// reads (developer: 62 % below 3 s, half below 1 s; 13.12.2026).
+	// reads (most such gaps are below 3 s, many below 1 s).
 	ViewFrom = time.Second
 	// Check pages (sias captchas): entries of the same host closer together than CheckGroup are
 	// one event; let through if the host follows within CheckPass without a check mark.
@@ -117,7 +117,7 @@ const (
 	DwellHome    = 0.6  // median ≈ 15 s
 	DwellArticle = 1.4  // median ≈ 35 s
 	// ReadMin, ReadMax: limits of a reading time in seconds. Nobody reads longer than 5 min in one
-	// go; the pause covers that (start page 10 min for the developer, 12.12.2026).
+	// go; the pause covers that (start pages often stay open much longer).
 	ReadMin = 1.5
 	ReadMax = 300.0
 	// Views in web apps: limits for median (s) and spread from the calibration.
@@ -132,7 +132,7 @@ const (
 	DwellMin    = 4.0
 	DwellMax    = 600.0
 	// With calibration: articles, threads and book pages a little longer than other pages (the
-	// measured median covers both; developer: deep pages in front 1.2 times as long, 12.12.2026).
+	// measured median covers both, deep pages are usually in front somewhat longer).
 	ReadFactorPage    = 0.9
 	ReadFactorArticle = 1.1
 	// Pauses: length log-normal around the calibration's median, at most PauseLenMax (s).
