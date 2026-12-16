@@ -1,7 +1,7 @@
 # Region data of the persona generator (F-P6): extra start pages per catalogue category and place
 # searches for Maps trips, per country. Maps relates "nearby" to the location of the IP address,
-# so place searches name no place. Language of the place searches: the persona's main language
-# (Arabic personas get the English ones).
+# so place searches name no place. Language of the place searches: the persona's main language,
+# English if the country has none in it.
 #
 # Search engines do not vary by country: the extension supports Brave Search, Google and
 # DuckDuckGo, and Brave's default is Brave Search everywhere.
@@ -11,10 +11,12 @@
 [region.default]
 places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Bäckerei in der Nähe", "Tankstelle in der Nähe", "Café in der Nähe"]
 places.en = ["supermarket near me", "pharmacy near me", "bakery near me", "gas station near me", "coffee near me"]
+places.ar = ["سوبر ماركت قريب مني", "صيدلية قريبة مني", "مخبز قريب مني", "محطة بنزين قريبة مني", "مقهى قريب مني"]
 
 [region.DE]
 places.de = ["Bäckerei in der Nähe", "Supermarkt in der Nähe", "Apotheke in der Nähe", "Döner in der Nähe", "Tankstelle in der Nähe", "Baumarkt in der Nähe", "Drogerie in der Nähe", "Biergarten in der Nähe"]
 places.en = ["bakery near me", "supermarket near me", "pharmacy near me", "kebab near me", "hardware store near me"]
+places.ar = ["سوبر ماركت عربي قريب مني", "مخبز عربي قريب مني", "صيدلية قريبة مني", "مطعم شاورما قريب مني", "محل حلويات عربية قريب مني", "محطة بنزين قريبة مني"]
 
 [region.AT]
 places.de = ["Bäckerei in der Nähe", "Billa in der Nähe", "Trafik in der Nähe", "Würstelstand in der Nähe", "Apotheke in der Nähe", "Heuriger in der Nähe", "Tankstelle in der Nähe"]
@@ -49,3 +51,76 @@ pages.nachrichten = ["apnews.com", "www.npr.org", "www.usatoday.com"]
 pages.sport = ["www.espn.com", "www.cbssports.com"]
 pages.einkaufen = ["www.target.com", "www.bestbuy.com"]
 pages.reisen = ["www.amtrak.com"]
+
+[region.FR]
+places.de = ["Bäckerei in der Nähe", "Supermarkt in der Nähe", "Apotheke in der Nähe", "Café in der Nähe"]
+places.en = ["boulangerie near me", "supermarket near me", "pharmacy near me", "café near me", "tabac near me"]
+pages.nachrichten = ["www.lemonde.fr", "www.lefigaro.fr", "www.francetvinfo.fr", "www.liberation.fr"]
+pages.sport = ["www.lequipe.fr"]
+pages.einkaufen = ["www.leboncoin.fr", "www.fnac.com", "www.cdiscount.com"]
+pages.reisen = ["www.sncf-connect.com"]
+
+[region.NL]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Fahrradladen in der Nähe", "Bäckerei in der Nähe"]
+places.en = ["supermarket near me", "Albert Heijn near me", "pharmacy near me", "bike repair near me", "snackbar near me"]
+pages.nachrichten = ["nos.nl", "www.nu.nl", "www.volkskrant.nl", "www.ad.nl"]
+pages.sport = ["nos.nl/sport", "www.voetbalinternational.nl"]
+pages.einkaufen = ["www.bol.com", "www.marktplaats.nl", "www.coolblue.nl"]
+pages.reisen = ["www.ns.nl"]
+pages.auto-mobilitaet = ["www.anwb.nl"]
+
+[region.BE]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Frittenbude in der Nähe", "Bäckerei in der Nähe"]
+places.en = ["supermarket near me", "Delhaize near me", "pharmacy near me", "frituur near me", "bakery near me"]
+pages.nachrichten = ["www.vrt.be/vrtnws", "www.standaard.be", "www.rtbf.be", "www.lesoir.be"]
+pages.sport = ["sporza.be"]
+pages.einkaufen = ["www.2dehands.be"]
+pages.reisen = ["www.belgiantrain.be"]
+
+[region.IT]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Eisdiele in der Nähe", "Pizzeria in der Nähe"]
+places.en = ["supermarket near me", "pharmacy near me", "gelateria near me", "pizzeria near me", "bar near me"]
+pages.nachrichten = ["www.corriere.it", "www.repubblica.it", "www.ansa.it"]
+pages.sport = ["www.gazzetta.it"]
+pages.einkaufen = ["www.subito.it"]
+pages.reisen = ["www.trenitalia.com"]
+
+[region.ES]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Tapas-Bar in der Nähe", "Bäckerei in der Nähe"]
+places.en = ["supermarket near me", "Mercadona near me", "pharmacy near me", "tapas bar near me", "bakery near me"]
+pages.nachrichten = ["elpais.com", "www.elmundo.es", "www.rtve.es"]
+pages.sport = ["www.marca.com", "as.com"]
+pages.einkaufen = ["es.wallapop.com", "www.elcorteingles.es"]
+pages.reisen = ["www.renfe.com"]
+
+[region.PL]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Bäckerei in der Nähe", "Wechselstube in der Nähe"]
+places.en = ["Biedronka near me", "Żabka near me", "pharmacy near me", "bakery near me", "kantor near me"]
+pages.nachrichten = ["wiadomosci.onet.pl", "tvn24.pl", "wyborcza.pl"]
+pages.sport = ["sportowefakty.wp.pl", "www.sport.pl"]
+pages.einkaufen = ["allegro.pl", "www.olx.pl"]
+pages.reisen = ["www.intercity.pl"]
+
+[region.AE]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Einkaufszentrum in der Nähe"]
+places.en = ["supermarket near me", "pharmacy near me", "shawarma near me", "mall near me", "petrol station near me"]
+places.ar = ["سوبر ماركت قريب مني", "صيدلية قريبة مني", "مطعم شاورما قريب مني", "مول قريب مني", "محطة بنزين قريبة مني", "مقهى قريب مني"]
+pages.nachrichten = ["gulfnews.com", "www.khaleejtimes.com", "www.albayan.ae", "www.emaratalyoum.com"]
+pages.sport = ["www.kooora.com"]
+pages.einkaufen = ["www.noon.com", "dubai.dubizzle.com"]
+
+[region.EG]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Bäckerei in der Nähe"]
+places.en = ["supermarket near me", "pharmacy near me", "bakery near me", "koshary near me", "gas station near me"]
+places.ar = ["سوبر ماركت قريب مني", "صيدلية قريبة مني", "مخبز قريب مني", "كشري قريب مني", "محطة بنزين قريبة مني", "مقهى قريب مني"]
+pages.nachrichten = ["www.youm7.com", "www.masrawy.com", "gate.ahram.org.eg"]
+pages.sport = ["www.filgoal.com", "www.yallakora.com"]
+pages.einkaufen = ["www.jumia.com.eg"]
+
+[region.SA]
+places.de = ["Supermarkt in der Nähe", "Apotheke in der Nähe", "Einkaufszentrum in der Nähe"]
+places.en = ["supermarket near me", "pharmacy near me", "mandi restaurant near me", "mall near me", "gas station near me"]
+places.ar = ["سوبر ماركت قريب مني", "صيدلية قريبة مني", "مطعم مندي قريب مني", "مول قريب مني", "محطة بنزين قريبة مني", "مقهى قريب مني"]
+pages.nachrichten = ["sabq.org", "www.okaz.com.sa", "www.alriyadh.com"]
+pages.sport = ["www.kooora.com"]
+pages.einkaufen = ["haraj.com.sa"]

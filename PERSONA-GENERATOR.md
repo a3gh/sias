@@ -159,8 +159,10 @@ Offen in G1:
   Stichworte wie „Fotografie“, „Angeln“, „Hund“ oder „Kinder“ finden noch nichts. Neue Kategorien
   gehören in den Katalog und klassifizieren dann auch die Basis-Persona (F-P5) – das verschiebt dort
   die Anteile und braucht Abstimmung. Arabische Wörter im Wörterbuch: seit 16.12.2026 (Abschnitt 12).
-- **Weitere Länder** in `regions.toml` (heute DE, AT, CH, GB, US) und Länderseiten für mehr
-  Kategorien. Die Länderseiten sind gegen die Sperrlisten geprüft; aufgerufen werden sie
+- **Weitere Länder** in `regions.toml` (DE, AT, CH, GB, US; seit 16.12.2026 auch FR, NL, BE, IT, ES,
+  PL sowie AE, EG, SA mit arabischen Ortssuchen; arabische auch für DE und unbekannte Länder) und
+  Länderseiten für mehr Kategorien. Ortssuchen gibt es nur auf Deutsch, Englisch und Arabisch, den
+  Sprachen der Personas. Die Länderseiten sind gegen die Sperrlisten geprüft; aufgerufen werden sie
   mit `draft test` (G2) bei jedem Entwurf, der sie enthält.
 
 ## 10. Stand G2 (15.12.2026)

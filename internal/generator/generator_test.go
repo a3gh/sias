@@ -247,8 +247,27 @@ func TestRegions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Region != "" || len(r.Persona.Persona.Places) == 0 || !strings.Contains(r.Persona.Persona.Places[0], "near me") {
+	// Unknown country, Arabic persona: general place searches in Arabic.
+	if r.Region != "" || len(r.Persona.Persona.Places) == 0 || !strings.Contains(r.Persona.Persona.Places[0], "قريب") {
 		t.Errorf("unbekannte Region: %q %v", r.Region, r.Persona.Persona.Places)
+	}
+	// Country without Arabic place searches: English.
+	in.Region = "FR"
+	if r, err = Generate(k, in, Seed("a", in), nil); err != nil || r.Region != "FR" || !strings.Contains(r.Persona.Persona.Places[0], "near me") {
+		t.Errorf("FR, arabisch: %v %+v", err, r.Persona.Persona.Places)
+	}
+	in.Region = "eg"
+	if r, err = Generate(k, in, Seed("a", in), nil); err != nil || r.Region != "EG" {
+		t.Fatalf("EG: %v", err)
+	}
+	found = false
+	for _, a := range r.Persona.Areas {
+		for _, pg := range a.Pages {
+			found = found || pg == "www.filgoal.com"
+		}
+	}
+	if !found {
+		t.Error("ägyptische Sportseite fehlt")
 	}
 }
 
