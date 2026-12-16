@@ -23,7 +23,7 @@ func TestExtHintsFor(t *testing.T) {
 		{brave.ExtDiag{}, []string{"nicht lesbar"}},
 	}
 	for i, c := range cases {
-		got := extHintsFor(c.d, "Freizeit", "Night Reader", "abc", "/x/extension", since)
+		got := extHintsFor(c.d, "Freizeit", "Example Helper", "abc", "/x/extension", since)
 		n := len(c.want)
 		if strings.Contains(c.want[n-1], "/x/") { // both substrings in one hint
 			n = 1
