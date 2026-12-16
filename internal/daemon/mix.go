@@ -23,6 +23,14 @@ import (
 // untypical remainder of them would be left.
 const AdultMax = defaults.AdultMax
 
+// NoExtensionError: the extension is not registered (or disabled) in the persona's profile.
+// Dir is the profile folder, so callers (self test) can explain why.
+type NoExtensionError struct{ Profile, Dir string }
+
+func (e *NoExtensionError) Error() string {
+	return fmt.Sprintf("Erweiterung fehlt im Profil %q (README: Erweiterung)", e.Profile)
+}
+
 // Eligible checks whether p can browse in the daemon and returns the profile folder.
 func Eligible(p *persona.Persona) (string, error) {
 	if errs := p.Validate(); len(errs) > 0 {
@@ -40,7 +48,7 @@ func Eligible(p *persona.Persona) (string, error) {
 		return "", err
 	}
 	if !brave.HasExtension(dd, dir, bridge.ExtensionID()) {
-		return "", fmt.Errorf("Erweiterung fehlt im Profil %q (README: Erweiterung)", p.Persona.Profile)
+		return "", &NoExtensionError{Profile: p.Persona.Profile, Dir: dir}
 	}
 	return dir, nil
 }

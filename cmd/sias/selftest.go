@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -325,6 +326,12 @@ func cmdSelfTest(args []string) error {
 			default:
 				if _, err := daemon.Eligible(p); err != nil {
 					bad("aktive Persona %s: %v", id, err)
+					var ne *daemon.NoExtensionError
+					if errors.As(err, &ne) {
+						for _, h := range extensionHints(ne) {
+							hint("%s", h)
+						}
+					}
 				} else {
 					ok("aktive Persona %s bereit", id)
 				}
