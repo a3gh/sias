@@ -403,7 +403,7 @@ Nötig:
 | 0 | Entscheidung aus 1.4 (**2, 14.12.2026**) und Lizenz (**`LICENSE`, 14.12.2026**) | Testphase abgeschlossen |
 | 1 | Konfigurationsdatei, konfigurierbares echtes Profil, Namen und Pfade frei (**Datei, echtes Profil, Budgets, Wächter, Brave-Pfade erledigt 14.12.2026**; Namen → 2, Anzeige/Layout → 3) | – |
 | 2 | Erweiterungsschlüssel und Host-Name je Installation, `sias setup`/`doctor` (**Identität, `setup` in Schritten, `doctor -json` erledigt 14.12.2026**; Erweiterungsname selbst wählbar; Installationsname frei **erledigt 16.12.2026**, 1.2; offen: bestehende Installation umstellen) | 1 |
-| 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung | 1 |
+| 3 | Adapter für Fenstermanager (i3 + Sway), Tastaturlayout, Auflösung (**Tastaturlayout erledigt 16.12.2026**: QWERTZ/QWERTY/AZERTY vom System oder `input.keyboard`, QWERTZ unverändert) | 1 |
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in (**Entwurf zur Abstimmung: PERSONA-GENERATOR.md, 14.12.2026**) | 1 |
 | 5 | Verhaltensparameter je Installation ziehen (**erledigt 16.12.2026**, 1.2) | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |

@@ -23,6 +23,7 @@ import (
 	"sias/internal/defaults"
 	"sias/internal/guard"
 	"sias/internal/state"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,6 +38,7 @@ type Config struct {
 	Browser Browser `toml:"browser"`
 	Budget  Budget  `toml:"budget"`
 	Guard   Guard   `toml:"guard"`
+	Input   Input   `toml:"input"`
 }
 
 // Browser: program and folders of your browser.
@@ -50,6 +52,11 @@ type Browser struct {
 type Budget struct {
 	DayMB   int64 `toml:"day_mb"`
 	MonthMB int64 `toml:"month_mb"`
+}
+
+// Input: how the personas type.
+type Input struct {
+	Keyboard string `toml:"keyboard"` // auto (empty) | qwertz | qwerty | azerty
 }
 
 // Guard: when sias leaves the computer alone.
@@ -142,7 +149,20 @@ var Keys = []Key{
 		get:   func(c *Config) any { return c.Guard.LoadPerCPU },
 		set:   func(c *Config, v string) error { return setFloat(&c.Guard.LoadPerCPU, v) },
 		check: func(c *Config) error { return between(c.Guard.LoadPerCPU, 0.05, 64) }},
+	{Name: "input.keyboard", Kind: "string",
+		Desc: "Tastaturlayout für die Tippfehler der Personas: auto (vom System), qwertz, qwerty, azerty",
+		get:  func(c *Config) any { return c.Input.Keyboard },
+		set:  func(c *Config, v string) error { c.Input.Keyboard = strings.ToLower(strings.TrimSpace(v)); return nil },
+		check: func(c *Config) error {
+			if c.Input.Keyboard == "" || slices.Contains(keyboards, c.Input.Keyboard) {
+				return nil
+			}
+			return fmt.Errorf("unbekannt: %q (%s)", c.Input.Keyboard, strings.Join(keyboards, ", "))
+		}},
 }
+
+// keyboards: the values of input.keyboard.
+var keyboards = []string{"auto", "qwertz", "qwerty", "azerty"}
 
 // Lookup finds a key by its dotted name.
 func Lookup(name string) (Key, bool) {

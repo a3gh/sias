@@ -1,6 +1,6 @@
 // Package typing generates human key sequences for search queries (spec F-N5): intervals from
 // a log-normal distribution, longer pauses at word boundaries and occasional thinking pauses,
-// typos with neighbouring keys (QWERTZ) that are noticed after a few characters and corrected
+// typos with neighbouring keys (keyboard layout of the computer) that are noticed after a few characters and corrected
 // with backspace. The extension plays the plan back in the search field; every character
 // triggers an input event, so that the search engine makes real suggestion requests.
 package typing
@@ -8,10 +8,14 @@ package typing
 import (
 	"math"
 	"math/rand/v2"
+	"os/exec"
 	"strings"
+	"sync"
+	"testing"
 	"unicode"
 
 	"sias/internal/behavior"
+	"sias/internal/config"
 	"sias/internal/defaults"
 )
 
@@ -94,10 +98,67 @@ func Apply(keys []Key) string {
 	return string(b)
 }
 
-var rows = []string{"1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm,.-"}
+// layouts: the unshifted rows of the supported keyboards. qwertz stays exactly as before
+// (16.12.2026), so that installations with a German keyboard type as before.
+var layouts = map[string][]string{
+	"qwertz": {"1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm,.-"},
+	"qwerty": {"1234567890-", "qwertyuiop[", "asdfghjkl;'", "zxcvbnm,./"},
+	"azerty": {"1234567890)", "azertyuiop^", "qsdfghjklmù", "wxcvbn,;:!"},
+}
 
-// neighbor returns a neighbouring key on QWERTZ (only Latin letters and digits).
+var (
+	layoutOnce sync.Once
+	layoutName string
+)
+
+// Layout: the keyboard the typos follow, determined once per process: config input.keyboard,
+// otherwise (auto) the first layout of setxkbmap -query. Tests, no X server, no setxkbmap or an
+// unknown answer: qwertz, as before.
+func Layout() string {
+	layoutOnce.Do(func() {
+		layoutName = "qwertz"
+		if testing.Testing() {
+			return
+		}
+		if c, err := config.Load(); err == nil && c.Config.Input.Keyboard != "" && c.Config.Input.Keyboard != "auto" {
+			layoutName = c.Config.Input.Keyboard
+			return
+		}
+		if out, err := exec.Command("setxkbmap", "-query").Output(); err == nil {
+			layoutName = layoutFor(string(out))
+		}
+	})
+	return layoutName
+}
+
+// layoutFor maps the output of setxkbmap -query to a layout: the first of several ("de,us").
+func layoutFor(query string) string {
+	for _, l := range strings.Split(query, "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		if !ok || strings.TrimSpace(k) != "layout" {
+			continue
+		}
+		first, _, _ := strings.Cut(strings.TrimSpace(v), ",")
+		switch first {
+		case "de", "at", "ch", "cz", "sk", "hu", "si", "hr":
+			return "qwertz"
+		case "fr", "be":
+			return "azerty"
+		case "":
+			return "qwertz"
+		}
+		return "qwerty"
+	}
+	return "qwertz"
+}
+
+// neighbor returns a neighbouring key on the layout (only Latin letters, digits and the
+// punctuation of the rows; Arabic letters get no typo).
 func neighbor(rng *rand.Rand, r rune) (rune, bool) {
+	return neighborOn(layouts[Layout()], rng, r)
+}
+
+func neighborOn(rows []string, rng *rand.Rand, r rune) (rune, bool) {
 	lower := unicode.ToLower(r)
 	for y, row := range rows {
 		x := strings.IndexRune(row, lower)

@@ -125,6 +125,7 @@ sias config -json [set …]                dasselbe maschinenlesbar, für Progra
 | `guard.min_battery` | 30 | Akkustand in Prozent, unter dem im Akkubetrieb keine Sitzungen laufen |
 | `guard.battery_factor` | 0.5 | Anteil der Sitzungen im Akkubetrieb |
 | `guard.load_per_cpu` | 0.85 | 5-Minuten-Last je Kern, ab der sias pausiert |
+| `input.keyboard` | auto | Tastaturlayout für die Tippfehler der Personas (Nachbartasten): `auto` liest `setxkbmap -query` (erstes Layout; ohne X oder Ergebnis QWERTZ), sonst `qwertz`, `qwerty`, `azerty` |
 
 `set` ändert nur die eine Zeile, Kommentare bleiben. Unbekannte Schlüssel und Werte außerhalb des
 erlaubten Bereichs sind Fehler; solange die Datei fehlerhaft ist, startet der Dienst keine Sitzungen

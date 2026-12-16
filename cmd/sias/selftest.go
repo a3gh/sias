@@ -24,6 +24,7 @@ import (
 	"sias/internal/safety"
 	"sias/internal/service"
 	"sias/internal/state"
+	"sias/internal/typing"
 	"sias/internal/wm"
 )
 
@@ -332,6 +333,7 @@ func cmdSelfTest(args []string) error {
 	}
 
 	head("Umgebung")
+	ok("Tastaturlayout für Tippfehler: %s (input.keyboard)", typing.Layout())
 	if wm.RuleInstalled(i3Config(), bridge.ParkTitle()) {
 		ok("i3-Regel für Rausch-Fenster vorhanden")
 	} else {
