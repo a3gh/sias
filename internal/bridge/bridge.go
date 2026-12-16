@@ -29,7 +29,7 @@ func HostName() string { return identity.Current().HostName }
 
 // ExtensionBuild must match BUILD in extension/background.js. If an older extension
 // connects, sias reloads it.
-const ExtensionBuild = 40
+const ExtensionBuild = 41
 
 // ParkTitle is the window title of the extension's start page (park.html), the extension's
 // name; the i3 rule moves windows with this title to the scratchpad at once.

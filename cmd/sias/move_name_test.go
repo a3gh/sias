@@ -90,10 +90,8 @@ func TestMoveOwnName(t *testing.T) {
 			if strings.Contains(strings.ToLower(rel), bad) {
 				t.Errorf("path %s contains %q", rel, bad)
 			}
-			// Open: the extension's code mentions sias in comments, one error text and one
-			// variable name (extension/*.js, *.html); changing it means a new build
-			// (OPEN-SOURCE.md 1.2). Its file names are checked above.
-			if !fi.IsDir() && fi.Name() != state.MarkerFor(name) && filepath.Base(filepath.Dir(path)) != "extension" {
+			// Since build 41 this includes the extension's code (16.12.2026).
+			if !fi.IsDir() && fi.Name() != state.MarkerFor(name) {
 				b, _ := os.ReadFile(path)
 				if bytes.Contains(bytes.ToLower(b), []byte(bad)) {
 					t.Errorf("file %s contains %q", rel, bad)

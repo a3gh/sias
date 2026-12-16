@@ -76,7 +76,7 @@ Wer mit deinen Rechten oder als Root auf dem Rechner sucht, findet unter anderem
 | Zustand, Daten, Personas | `~/.local/state/<name>/` (mit einer versteckten Marke, deren Name aus dem Installationsnamen folgt), `~/.local/share/<name>/` | ja |
 | Unix-Socket zwischen Dienst und Erweiterung | Laufzeitordner, `bridge.sock` | Ordnername wie oben |
 | Native-Messaging-Host | `NativeMessagingHosts/<host>.json` im Brave-Konfigurationsordner | ja (`identity.json`) |
-| Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite; der Code nennt „sias“ in Kommentaren | ID und Name ja, Code nein |
+| Erweiterung in den Rausch-Profilen | `Extensions/<id>/` im Profilordner, Erweiterungsseite | ID, Name und Host ja; der Code nennt „sias“ nicht mehr (Build 41), ist aber für alle Installationen gleich |
 | Rausch-Profile | `Local State` von Brave, Profilordner | Namen wählt der Nutzer |
 | Fenster der Rausch-Profile | eigener i3-Workspace bzw. Scratchpad, virtueller Monitor außerhalb des sichtbaren Bereichs (`xrandr --listmonitors`) | Namen ja (aus dem Installationsnamen) |
 | Test-Instanz (nur bei Tests) | eigener Brave-Prozess mit eigenem Profilordner im Zustandsordner | – |

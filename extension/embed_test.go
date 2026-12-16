@@ -18,8 +18,8 @@ import (
 // extension, and sias only does that when the BUILD number changed. On 11.12.2026 it got stuck:
 // new tabs and Maps trips were installed but had no effect in the real Brave.
 const (
-	wantBuild = "40"
-	wantHash  = "059cb0756ac0ab87"
+	wantBuild = "41"
+	wantHash  = "446c36c42e57593b"
 )
 
 func TestBuildRaised(t *testing.T) {

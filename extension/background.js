@@ -1,11 +1,11 @@
-// Extension in the noise profile (stage S2). It exclusively runs commands of the sias daemon,
+// Extension in the noise profile (stage S2). It exclusively runs commands of the helper daemon,
 // which it reaches via native messaging. Without a daemon it does nothing.
 //
 // Safety rule (kill switch): if the connection to the daemon breaks, the extension closes
 // all windows it opened at once and makes no further request.
 
 const HOST = "local.reading.helper";
-const BUILD = 40; // increase on every change; sias reloads the extension on a mismatch
+const BUILD = 41; // increase on every change; the daemon reloads the extension on a mismatch
 
 const PARK = chrome.runtime.getURL("park.html");
 
@@ -68,7 +68,7 @@ async function purgeParks() {
   for (const url of seen) await chrome.history.deleteUrl({ url });
   return seen.size;
 }
-// sias starts the profile with park.html?t=<timestamp>. Older park pages come from a
+// The daemon starts the profile with park.html?t=<timestamp>. Older park pages come from a
 // restored session and belong to the user.
 function launchTime(u) {
   try {
@@ -98,7 +98,7 @@ function connect() {
   sendHello();
 }
 
-// Sign-on with the daemon. Several noise profiles have the same extension: sias only accepts
+// Sign-on with the daemon. Several noise profiles have the same extension: the daemon only accepts
 // the one in whose profile its session's park page is open (parks), and recognises it after a
 // reload by the profile token (token, random, stays stored in the profile).
 async function sendHello() {
@@ -179,7 +179,7 @@ async function closeRemembered() {
 }
 
 // --- Allow list (safety filter, F-X5) ---
-// For the tab sias controls, Brave blocks every main frame request to hosts outside the
+// For the tab the daemon controls, Brave blocks every main frame request to hosts outside the
 // allow list – redirects included – before it is sent. The rules only apply to
 // this tab (session rules with tabIds); the user's tabs are never affected.
 // The extension recognises a tab's rules by their condition (tabIds), not by the ID: tab IDs
@@ -264,7 +264,7 @@ function pageClickNew(href, create) {
 async function clickNew(tabId, href, create) {
   const src = await chrome.tabs.get(tabId);
   const wid = src.windowId;
-  if (!owned.has(wid) || !isOwnTab(wid, tabId)) throw new Error("Tab gehört nicht sias");
+  if (!owned.has(wid) || !isOwnTab(wid, tabId)) throw new Error("Tab gehört nicht zur Sitzung");
   const allow = allowOf.get(wid);
   if (!allow) throw new Error("keine Positivliste für dieses Fenster");
   if (!chrome.contentSettings) throw new Error("contentSettings fehlt");
@@ -311,17 +311,17 @@ async function clickNew(tabId, href, create) {
 
 // Guard 1: old park windows (hidden by the i3 rule, e.g. restored by Brave).
 // If the user opens the profile, they are replaced by a normal, visible window.
-// If sias is just starting (there is a fresh park page), they are only closed silently –
+// If the daemon is just starting (there is a fresh park page), they are only closed silently –
 // a visible window would take the focus from the user in the middle of their work.
 async function fixStrayParks() {
   const ws = await chrome.windows.getAll({ populate: true });
   const urlsOf = (w) => (w.tabs || []).map((t) => t.pendingUrl || t.url || "");
-  const siasStarting = ws.some((w) => urlsOf(w).some((u) => isPark(u) && freshLaunch(u)));
+  const daemonStarting = ws.some((w) => urlsOf(w).some((u) => isPark(u) && freshLaunch(u)));
   for (const w of ws) {
     const urls = urlsOf(w);
     if (owned.has(w.id) || urls.length === 0) continue;
     if (urls.every(isPark) && !urls.some(freshLaunch)) {
-      if (!siasStarting) await chrome.windows.create({ url: "chrome://newtab/", focused: true });
+      if (!daemonStarting) await chrome.windows.create({ url: "chrome://newtab/", focused: true });
       try { await chrome.windows.remove(w.id); } catch (_) {}
     }
   }
@@ -329,9 +329,9 @@ async function fixStrayParks() {
 
 // Guard 2: if a tab the extension did not create opens in a noise window
 // (e.g. an external link), the window belongs to the user from now on: close our own tab,
-// release the window and report to sias so that it makes the window visible.
+// release the window and report to the daemon so that it makes the window visible.
 chrome.tabs.onCreated.addListener(async (tab) => {
-  // sias is starting (also as a tab in an open window): connect or sign on again, so that sias
+  // The daemon is starting (also as a tab in an open window): connect or sign on again, so that it
   // can assign the park page to this profile.
   if (isPark(tab.pendingUrl || tab.url)) { if (port) sendHello(); else connect(); }
   const wid = tab.windowId;
@@ -358,7 +358,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   send({ event: "foreign", windowId: wid });
 });
 
-// sias's start windows (created with a fresh park page) – remembered across restarts of the
+// The daemon's start windows (created with a fresh park page) – remembered across restarts of the
 // service worker, because Brave may later replace the park page with another page.
 async function launchWindows() {
   const r = await chrome.storage.session.get("launch");
@@ -370,7 +370,7 @@ async function markLaunch(id, on) {
   await chrome.storage.session.set({ launch: [...set] });
 }
 
-// Waking up: when the profile starts and when a window is opened (sias opens the profile).
+// Waking up: when the profile starts and when a window is opened (the daemon opens the profile).
 chrome.runtime.onStartup.addListener(() => { connect(); setTimeout(fixStrayParks, 800); });
 chrome.runtime.onInstalled.addListener(connect);
 chrome.windows.onCreated.addListener((w) => {
@@ -505,7 +505,7 @@ function pageLinks() {
 
 // Types a search query into the search field according to plan (Go: internal/typing). Every
 // character triggers keydown/input/keyup so that the search engine fetches suggestions. Submit
-// only via a GET form of the same host (search form); otherwise sias takes over navigation.
+// only via a GET form of the same host (search form); otherwise the daemon takes over navigation.
 // site: search field of an ordinary site (YouTube, Wikipedia, forums, libraries). Then only
 // a plain search form: GET, same host, at most 5 fields, no password, e-mail or
 // file field – anything else is not touched (F-N9).
@@ -760,7 +760,7 @@ async function onCommand(msg) {
       }
       case "click": {
         // navigated: has the address changed? Some pages (routers, overlays) swallow the
-        // click – then sias visits the target directly.
+        // click – then the daemon visits the target directly.
         const before = (await chrome.tabs.get(msg.tabId)).url || "";
         const clicked = await inPage(msg.tabId, pageClick, [msg.href]);
         if (!clicked) return reply({ clicked: false, navigated: false, loaded: false });
@@ -781,7 +781,7 @@ async function onCommand(msg) {
         // so no request slips past the rule.
         const src = await chrome.tabs.get(msg.tabId);
         const wid = src.windowId;
-        if (!owned.has(wid) || !isOwnTab(wid, msg.tabId)) return fail("Tab gehört nicht sias");
+        if (!owned.has(wid) || !isOwnTab(wid, msg.tabId)) return fail("Tab gehört nicht zur Sitzung");
         const allow = allowOf.get(wid);
         if (!allow) return fail("keine Positivliste für dieses Fenster");
         const before = new Set(ownedTabs.get(wid) || []);
@@ -815,13 +815,13 @@ async function onCommand(msg) {
       }
       case "switchTab": {
         const t = await chrome.tabs.get(msg.tabId);
-        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht sias");
+        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht zur Sitzung");
         await chrome.tabs.update(t.id, { active: true });
         return reply({ loaded: await waitComplete(t.id, msg.timeout || 15000), url: t.url || "" });
       }
       case "closeTab": {
         const t = await chrome.tabs.get(msg.tabId);
-        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht sias");
+        if (!isOwnTab(t.windowId, t.id)) return fail("Tab gehört nicht zur Sitzung");
         if ((ownedTabs.get(t.windowId) || new Set()).size <= 1) return fail("letzter Tab");
         await clearGuard(t.id);
         await chrome.tabs.remove(t.id);
@@ -861,11 +861,11 @@ async function onCommand(msg) {
         return reply({ moved, loaded: await waitComplete(msg.tabId, msg.timeout || 30000) });
       }
       case "closeOthers": {
-        // Closes only what sias opened itself: park pages started from msg.since
+        // Closes only what the daemon opened itself: park pages started from msg.since
         // (start time of the session), and remembered start windows. If a window consists only of
         // those, it is closed entirely, otherwise only the park tabs. The user's windows and tabs
         // stay untouched. msg.orphans: additionally windows that only contain empty new tabs
-        // or park pages – leftovers of earlier sessions (the profile belongs to sias alone).
+        // or park pages – leftovers of earlier sessions (the profile belongs to the daemon alone).
         const ws = await chrome.windows.getAll({ populate: true });
         const empty = (u) => isPark(u) || u === "" || u === "about:blank" || /^(chrome|brave):\/\/newtab\/?$/.test(u);
         const launch = await launchWindows();
