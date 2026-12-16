@@ -384,7 +384,7 @@ Nötig:
 | 4 | Persona-Generator (F-P6), neutrale Beispiel-Personas, sensible Inhalte opt-in (**Entwurf zur Abstimmung: PERSONA-GENERATOR.md, 14.12.2026**) | 1 |
 | 5 | Verhaltensparameter je Installation ziehen (**erledigt 16.12.2026**, 1.2) | 1 |
 | 6 | Englische Schlüssel/Ausgaben mit deutschen Aliassen, Sprachdaten als Dateien (**Schlüssel, Befehle, Code erledigt 14.12.2026**; Ausgaben und Sprachdaten offen) | 4 |
-| 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI (**THREAT-MODEL.md, SECURITY.md, `.github/workflows/ci.yml` erledigt 16.12.2026**; offen: README für Fremde, Pflichtenheft teilen, CONTRIBUTING, Issue-Vorlagen, staticcheck-Befunde, privates Melden auf GitHub einschalten) | parallel |
+| 7 | Doku für Fremde, Bedrohungsmodell-Dokument, SECURITY.md, CI (**THREAT-MODEL.md, SECURITY.md, `.github/workflows/ci.yml` erledigt 16.12.2026**; CONTRIBUTING.md und Issue-Vorlagen ebenso; offen: README für Fremde, Pflichtenheft teilen, CODE_OF_CONDUCT, staticcheck-Befunde, privates Melden auf GitHub einschalten) | parallel |
 | 7a | Maschinenlesbare Ausgabe (`-json`) für alle Befehle, die eine Oberfläche braucht (Kapitel 4) (**status, enable, kill, pause, resume, mode, persona, personas, profiles, discovery, selftest, setup, config, sessions, pagetime, captchas, metrics, traces, plan, blocklists, service, basis, calibrate, profile create, move erledigt 14./15.12.2026**) | 1 |
 | 7b | Grafische Oberfläche für Laien über dem CLI (Sprache offen, z. B. Rust) | 2, 7a |
 | 8 | Historie prüfen bzw. frisches Repo, erster öffentlicher Release (nur Linux, i3/Sway, Brave) | 1–7 |
