@@ -105,8 +105,17 @@ Unix-Socket. Eine Heuristik auf diese Kombination ist schwerer als ein Namensver
 
 - sias liest deinen Verlauf nur, um Zeiten und Anteile je Themenbereich zu berechnen. Gespeichert werden
   Zahlen, keine Adressen und keine Seitentitel.
-- sias schneidet keinen Netzverkehr mit und sendet nichts an den Entwickler oder an Dritte außer den
-  Aufrufen der Personas selbst und dem Laden der Sperrlisten.
+- sias schneidet keinen Netzverkehr mit und sendet nichts an den Entwickler. Ins Netz gehen:
+  - die Aufrufe der Personas, immer über Brave (auch die Suchernte des Generators, dort über die
+    Test-Instanz und die HTML-Seite von DuckDuckGo);
+  - das Laden der Sperrlisten (hagezi über `raw.githubusercontent.com`, UT1 über
+    `dsi.ut-capitole.fr`). Das macht sias **selbst**, nicht über Brave, mit dem HTTP-Client von Go.
+    Für einen Netzbeobachter (G1) ist das eine eigene, erkennbare Verbindung – selten, aber
+    vorhanden;
+  - Pings an das eigene Gateway (Router) während einer Sitzung, um eine langsame Leitung zu
+    erkennen. Sie verlassen das lokale Netz nicht;
+  - nur im Entwicklerwerkzeug `sias probe` (nicht im Betrieb): ein Aufruf eines Fingerprint-Dienstes
+    (`tls.peet.ws`) aus einer eigenen Brave-Instanz.
 - Persona-Gedächtnis und gelernte Seiten liegen nur lokal und sind nur für dich lesbar.
 
 ## 8. Schwachstellen melden

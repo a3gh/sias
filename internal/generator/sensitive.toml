@@ -14,7 +14,7 @@ label = "Religion"
 words = [
   "religion*", "glaube*", "kirche*", "christen", "christentum", "christlich*", "katholi*", "evangeli*", "freikirche*", "bibel*",
   "islam*", "muslim*", "moschee*", "koran*", "ramadan", "jude", "juden*", "jüdisch*", "judentum",
-  "synagoge*", "tora", "hindu*", "buddhis*", "sikh*", "atheis*", "agnosti*", "sekte*", "zeugen jehovas",
+  "synagoge*", "tora", "hindu*", "buddhis*", "sikh*", "atheis*", "agnostiker*", "agnostizismus", "sekte", "sekten", "sektenausstieg*", "zeugen jehovas",
   "apostasie", "mormon*", "church", "faith", "bible", "mosque", "quran", "jewish",
   "judaism", "synagogue", "atheism", "atheist",
   "إسلام", "إسلامي*", "مسلم*", "مسجد", "مساجد", "قرآن", "مسيحي*", "كنيسة", "كنائس", "يهود*", "إلحاد",
@@ -27,7 +27,7 @@ words = [
   "politik*", "partei*", "wahl", "wahlen", "demonstration*", "protest*", "aktivis*",
   "opposition*", "regierungskriti*", "menschenrecht*", "pressefreiheit", "zensur*", "dissident*",
   "gewerkschaft*", "kommunis*", "sozialis*", "anarchis*", "nationalis*", "separatis*", "unabhängigkeit*",
-  "revolution*", "flucht", "asyl*", "geflüchtete*", "migration*", "vpn", "tor-browser",
+  "revolution*", "flucht", "asyl*", "geflüchtete*", "migrant*", "migrationspolitik", "einwanderung*", "abschiebung*", "vpn", "tor-browser",
   "politics", "political", "political party", "election*", "activis*", "human rights",
   "censorship", "dissident*", "trade union*", "labor union*", "refugee*", "asylum",
   "سياسة", "سياسي*", "حزب", "أحزاب", "انتخابات", "مظاهرة", "مظاهرات", "احتجاج*", "معارضة", "ثورة",
@@ -39,18 +39,19 @@ label = "Gesundheit (Diagnosen)"
 words = [
   "hiv", "aids", "krebs", "tumor*", "chemotherapie", "depression*", "angststörung*", "psychiatr*",
   "psychotherap*", "suizid*", "selbstmord*", "magersucht", "bulimie", "essstörung*", "schizophren*",
-  "bipolar*", "adhs", "autismus", "demenz", "alzheimer", "sucht", "süchtig*", "entzug", "abtreibung*",
+  "bipolar*", "adhs", "autismus", "demenz", "alzheimer", "süchtig*", "suchterkrankung*",
+  "suchtberatung*", "drogensucht", "spielsucht", "alkoholsucht", "entzug", "abtreibung*",
   "schwangerschaftsabbruch*", "schwanger*", "fruchtbarkeit*", "kinderwunsch", "verhütung*",
   "geschlechtskrankheit*", "cancer", "anxiety", "suicide", "eating disorder*", "addiction",
-  "abortion", "pregnan*", "fertility", "contracepti*", "std", "sti",
+  "abortion", "pregnan*", "fertility", "contracepti*", "sexually transmitted",
   "سرطان", "إيدز", "اكتئاب", "انتحار", "إدمان", "إجهاض", "مرض نفسي", "طب نفسي",
 ]
 
 [topics.sexualitaet]
 label = "Sexualität und Geschlecht"
 words = [
-  "lgbt*", "lgbtq*", "queer*", "schwul*", "lesbisch*", "lesbe*", "bisexu*", "homosexu*", "trans",
-  "transgender", "transsexu*", "nichtbinär*", "non-binary", "nonbinary", "coming out", "coming-out",
+  "lgbt*", "lgbtq*", "queer*", "schwul*", "lesbisch*", "lesbe*", "bisexu*", "homosexu*",
+  "transgender", "transident*", "transfrau*", "transmann*", "transsexu*", "nichtbinär*", "non-binary", "nonbinary", "coming out", "coming-out",
   "csd", "pride month", "pride parade", "gay", "lesbian", "dating", "partnersuche",
   "مثلي*", "مجتمع الميم", "متحول جنسيا", "عابر جنسيا",
 ]
@@ -58,9 +59,9 @@ words = [
 [topics.waffen]
 label = "Waffen"
 words = [
-  "waffe*", "schusswaffe*", "pistole*", "gewehr*", "munition", "schießen", "schießstand",
+  "waffe", "waffen", "waffenschein*", "waffenrecht*", "waffenhandel*", "schusswaffe*", "pistole*", "gewehr*", "munition", "schießen", "schießstand",
   "sportschütze*", "jagdwaffe*", "sprengstoff*", "guns", "handgun*", "firearm*", "rifle*",
-  "pistol*", "ammo", "ammunition", "shooting", "explosive*",
+  "pistol*", "ammo", "ammunition", "shooting range", "explosive*",
   "سلاح", "أسلحة", "مسدس", "بندقية", "ذخيرة", "متفجرات",
 ]
 
@@ -68,6 +69,6 @@ words = [
 label = "Drogen"
 words = [
   "drogen", "cannabis", "kiffen", "marihuana", "haschisch", "thc", "cbd", "kokain", "ecstasy", "mdma",
-  "lsd", "psychedeli*", "magic mushrooms", "zauberpilze", "drugs", "weed", "marijuana", "cocaine",
+  "lsd", "psychedeli*", "magic mushrooms", "zauberpilze", "drugs", "marijuana", "cocaine",
   "مخدرات", "حشيش", "كوكايين", "ماريجوانا", "قنب",
 ]

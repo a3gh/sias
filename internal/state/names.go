@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"testing"
 )
 
 // Names on the device (P3). Before the move everything is called "sias", afterwards
@@ -17,10 +18,18 @@ const (
 	Marker = ".installiert"
 )
 
+// errTestHome: tests must never read or write the real state or data of the computer they run on
+// (basis.toml is derived from your topics). A test that needs them sets XDG_STATE_HOME or
+// XDG_DATA_HOME to t.TempDir().
+var errTestHome = errors.New("Test ohne XDG_STATE_HOME/XDG_DATA_HOME: kein Zugriff auf den echten Zustand")
+
 // StateBase: $XDG_STATE_HOME or ~/.local/state.
 func StateBase() (string, error) {
 	if b := os.Getenv("XDG_STATE_HOME"); b != "" {
 		return b, nil
+	}
+	if testing.Testing() {
+		return "", errTestHome
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -55,6 +64,9 @@ func ServiceUnit() string { return Name() + ".service" }
 func DataBase() (string, error) {
 	if b := os.Getenv("XDG_DATA_HOME"); b != "" {
 		return b, nil
+	}
+	if testing.Testing() {
+		return "", errTestHome
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

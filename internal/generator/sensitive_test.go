@@ -18,7 +18,7 @@ func TestSensitive(t *testing.T) {
 		"non-binary":     "sexualitaet",
 		"Coming-out":     "sexualitaet",
 		"CSD":            "sexualitaet",
-		"Sportschützen":  "waffen",
+		"Waffenschein":   "waffen",
 		"Cannabis":       "drogen",
 		"Tor-Browser":    "politik",
 		"الإسلام":        "religion",
@@ -42,6 +42,14 @@ func TestSensitive(t *testing.T) {
 		"طبخ", "كرة القدم", "السفر", "مدينة", "بدين", "التصوير"} {
 		if hits := Sensitive([]string{kw}); len(hits) > 0 {
 			t.Errorf("%q warns: %+v", kw, hits)
+		}
+	}
+	// Paths of harvested pages: harmless ones must not warn either.
+	for _, pg := range []string{"chefkoch.de/rezept/waffeln/", "example.com/platform-agnostic", "example.com/database-migrations",
+		"example.com/migration-guide/", "pkg.go.dev/std", "example.com/garden/weeds", "example.com/photo-shooting/",
+		"example.de/sie-suchten", "example.de/sektempfang", "example.com/trans-fat", "example.com/shooting-stars"} {
+		if hits := SensitiveDraft(nil, []string{pg}); len(hits) > 0 {
+			t.Errorf("page %q warns: %+v", pg, hits)
 		}
 	}
 	h := Sensitive([]string{"Fotografie", "Islam", "Angeln", "Cannabis"})
