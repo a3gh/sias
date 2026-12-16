@@ -547,6 +547,9 @@ func Run(ctx context.Context, c Config) error {
 			Queries:   queries,
 		})
 		cancelWatch()
+		// The session is over, whatever follows (error pause, captcha pause): otherwise the phase
+		// stayed "Sitzung" through a 50-minute error pause and the samples counted it as a session.
+		writeStatus("wartet", time.Now())
 		if disc != nil {
 			if err := disc.Save(); err != nil {
 				logf("Entdeckung speichern: %v", err)

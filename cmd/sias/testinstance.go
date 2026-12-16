@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sias/extension"
+	"sias/internal/identity"
 	"strings"
 	"syscall"
 	"time"
@@ -58,6 +59,12 @@ func syncTestExtension(dd string) error {
 			}
 			files[e.Name()] = b
 			names = append(names, e.Name())
+		}
+		// The working tree carries the default identity; the test instance's host manifest is
+		// written for this installation's identity (16.12.2026: after reidentify the copy still
+		// had the old key and host name and never connected).
+		if err := extension.Apply(identity.Current(), files); err != nil {
+			return err
 		}
 	}
 	h := fnv.New32a()

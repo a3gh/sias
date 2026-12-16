@@ -26,12 +26,21 @@ func Files() (map[string][]byte, []string, error) { return Render(identity.Curre
 
 // Render returns the extension for identity id.
 func Render(id identity.Identity) (map[string][]byte, []string, error) {
-	if err := id.Check(); err != nil {
-		return nil, nil, err
-	}
 	out, names, err := Raw()
 	if err != nil {
 		return nil, nil, err
+	}
+	if err := Apply(id, out); err != nil {
+		return nil, nil, err
+	}
+	return out, names, nil
+}
+
+// Apply puts identity id into files that carry the default identity (the embedded ones or the
+// working tree's extension/, as the test instance loads them). Changes files in place.
+func Apply(id identity.Identity, files map[string][]byte) error {
+	if err := id.Check(); err != nil {
+		return err
 	}
 	d := identity.Default
 	for _, r := range []struct{ file, old, new string }{
@@ -42,13 +51,13 @@ func Render(id identity.Identity) (map[string][]byte, []string, error) {
 		{"background.js", `[chrome.runtime.id, ` + quote(d.Name) + `, "park.html"]`, `[chrome.runtime.id, ` + quote(id.Name) + `, "park.html"]`},
 		{"park.html", `<title>` + d.Name + `</title>`, `<title>` + id.Name + `</title>`},
 	} {
-		b := out[r.file]
+		b := files[r.file]
 		if n := bytes.Count(b, []byte(r.old)); n != 1 {
-			return nil, nil, fmt.Errorf("Erweiterung: %s enthält %q %d-mal statt einmal", r.file, r.old, n)
+			return fmt.Errorf("Erweiterung: %s enthält %q %d-mal statt einmal", r.file, r.old, n)
 		}
-		out[r.file] = bytes.Replace(b, []byte(r.old), []byte(r.new), 1)
+		files[r.file] = bytes.Replace(b, []byte(r.old), []byte(r.new), 1)
 	}
-	return out, names, nil
+	return nil
 }
 
 // quote: JSON/JS string literal without HTML escaping (Check keeps <, >, & and quotes out).
