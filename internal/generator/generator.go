@@ -355,7 +355,7 @@ var arNorm = strings.NewReplacer("أ", "ا", "إ", "ا", "آ", "ا", "ة", "ه",
 // "دين" (religion).
 var arPrefixes = []string{"وال", "بال", "فال", "كال", "لل", "ال"}
 
-// arabicForms normalises Arabic words and adds each one without its prefix (at least 3 letters
+// arabicForms normalises Arabic words and adds each one without its prefix (at least 2 letters
 // remain), so that "الإسلام" finds "إسلام". The added forms come after the words, so phrases
 // still match in the original order.
 func arabicForms(words []string) []string {
@@ -368,7 +368,7 @@ func arabicForms(words []string) []string {
 			continue
 		}
 		for _, p := range arPrefixes {
-			if r := strings.TrimPrefix(w, p); r != w && len([]rune(r)) >= 3 {
+			if r := strings.TrimPrefix(w, p); r != w && len([]rune(r)) >= 2 {
 				extra = append(extra, r)
 			}
 		}

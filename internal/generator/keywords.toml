@@ -6,75 +6,94 @@
 #
 # Lower case. "*" at the end = start of word ("grill*" also finds "Grillen", "Grillparty").
 # Words without "*" match whole words and simple plural endings (-s, -e, -n, -en, -er, -es).
+# Arabic words without the article: "طبخ" also finds "الطبخ"; hamza forms count as the same letter.
 
 [synonyms]
 nachrichten = [
   "zeitung*", "tagesgeschehen", "aktuelles", "presse", "journalismus", "weltgeschehen",
   "lokalnachrichten", "newspaper", "headlines", "current affairs", "journalism",
+  "أخبار", "خبر", "صحيفة", "صحف", "جريدة", "إعلام", "صحافة", "عاجل",
 ]
 softwareentwicklung = [
   "programmieren", "coding", "code", "entwickler*", "developer", "software*", "webentwicklung",
   "frontend", "backend", "devops", "datenbank*", "database", "golang", "php", "html", "css", "react",
   "algorithm*", "informatik",
+  "برمجة", "مبرمج*", "برمجيات", "تطوير البرمجيات", "تطوير الويب", "خوارزمي*", "قواعد البيانات",
 ]
 linux-opensource = [
   "open source", "opensource", "ubuntu", "debian", "fedora", "arch", "mint", "kernel", "terminal",
   "shell", "bash", "selfhosting", "self-hosting", "homelab", "raspberry*", "freie software",
+  "لينكس", "مفتوح المصدر", "مفتوحة المصدر", "أوبونتو", "ديبيان", "برمجيات حرة",
 ]
 technik-hardware = [
   "computer", "pc", "laptop*", "notebook*", "smartphone*", "handy*", "grafikkarte*", "gpu", "cpu",
   "prozessor*", "mainboard", "hardware", "gadget*", "elektronik", "basteln", "arduino", "3d-druck*",
   "3d printing", "tech", "technik",
+  "حاسوب", "حواسيب", "كمبيوتر", "لابتوب", "هاتف", "هواتف", "جوال", "موبايل", "تقنية", "تكنولوجيا",
+  "إلكترونيات", "معالج", "كرت شاشة",
 ]
 gaming = [
   "spiele", "spielen", "games", "videospiel*", "zocken", "konsole*", "playstation", "xbox",
   "nintendo", "switch", "steam", "esport*", "e-sport*", "minecraft", "rollenspiel*", "rpg", "brettspiel*",
   "board games",
+  "ألعاب", "لعبة", "ألعاب فيديو", "جيمر", "بلايستيشن", "إكس بوكس", "نينتندو", "ستيم", "رياضات إلكترونية",
+  "ماينكرافت",
 ]
 sport = [
   "fußball", "fussball", "bundesliga", "football", "soccer", "basketball", "handball", "tennis",
   "formel 1", "formel1", "f1", "motorsport", "radsport", "fahrrad*", "laufen", "joggen", "marathon",
   "fitness", "workout", "training", "schwimmen", "ski", "skifahren", "skiurlaub", "eishockey", "olympia*", "wandern",
+  "رياضة", "كرة القدم", "كرة السلة", "دوري", "مباراة", "مباريات", "لياقة", "جري", "سباحة", "دراجة هوائية",
+  "فورمولا",
 ]
 finanzen = [
   "geld", "sparen", "aktie*", "börse", "etf*", "investier*", "geldanlage", "krypto*", "bitcoin",
   "steuer*", "versicherung*", "rente", "altersvorsorge", "konto", "kredit*", "immobilie*", "finance",
   "stocks", "investing", "budget",
+  "استثمار", "بورصة", "أسهم", "سهم", "عملات رقمية", "بيتكوين", "ادخار", "بنك", "بنوك", "ميزانية", "تمويل",
 ]
 einkaufen = [
   "shopping", "einkauf*", "online-shopping", "angebote", "schnäppchen", "rabatt*", "gutschein*",
   "preisvergleich", "mode", "kleidung", "schuhe", "fashion", "deals", "möbel",
+  "تسوق", "شراء", "متجر", "متاجر", "عروض", "تخفيضات", "خصم", "أمازون",
 ]
 reisen = [
   "urlaub", "reise*", "ferien", "flug", "flüge", "hotel*", "camping", "wohnmobil*", "städtereise*",
   "strand", "backpacking", "travel", "vacation", "holiday*", "bahn", "zugreise*", "sehenswürdigkeit*",
+  "سفر", "سياحة", "رحلة", "رحلات", "فندق", "فنادق", "طيران", "عطلة", "إجازة",
 ]
 kochen = [
   "rezept*", "grill*", "bbq", "barbecue", "backen", "kuchen", "brot", "essen", "küche", "vegan*",
   "vegetarisch*", "fleisch", "pasta", "baking", "recipe*", "cooking", "smoker", "meal prep", "wein",
   "kaffee", "cocktail*",
+  "طبخ", "طبخات", "وصفة", "وصفات", "مطبخ", "أكلات", "حلويات", "مأكولات", "شواء",
 ]
 gesundheit = [
   "fitness", "ernährung", "diät*", "abnehmen", "schlaf", "medizin*", "arzt", "ärzte", "symptom*",
   "krankheit*", "yoga", "meditation", "wellness", "health", "nutrition", "sleep",
+  "صحة", "طب", "طبيب", "أطباء", "صيدلية", "تغذية", "رجيم", "حمية", "لياقة بدنية",
 ]
 wissenschaft = [
   "physik", "chemie", "biologie", "astronomie", "weltraum", "raumfahrt", "nasa", "esa", "quanten*",
   "mathematik", "mathe", "forschung", "klima*", "evolution", "geschichte", "archäologie",
   "philosophie", "science", "space", "astronomy", "history", "research", "dinosaur*",
+  "علوم", "فيزياء", "كيمياء", "أحياء", "فلك", "رياضيات", "بحث علمي", "فضاء",
 ]
 film-serien-musik = [
   "film*", "kino", "serie*", "streaming", "netflix", "musik", "band", "bands", "konzert*", "album", "alben",
   "playlist*", "hip-hop", "hiphop", "rap", "rock", "metal", "jazz", "klassik", "anime", "movies",
   "tv shows", "music", "podcast*", "bücher", "buch", "lesen", "roman*", "books",
+  "أفلام", "فيلم", "مسلسل", "مسلسلات", "موسيقى", "أغاني", "أغنية", "سينما", "نتفليكس",
 ]
 auto-mobilitaet = [
   "auto", "autos", "autofahren", "autokauf", "kfz", "pkw", "bmw", "audi", "vw", "volkswagen", "mercedes", "opel", "ford", "skoda",
   "tesla", "porsche", "e-auto*", "elektroauto*", "motorrad*", "oldtimer", "tuning", "werkstatt",
   "autoteile", "reifen", "ladesäule*", "car", "cars", "motorcycle*", "e46", "golf gti",
+  "سيارة", "سيارات", "سيارات كهربائية", "قطار", "مواصلات", "دراجة نارية",
 ]
 heim-garten = [
   "garten*", "pflanze*", "balkon*", "heimwerk*", "diy", "renovier*", "wohnung", "einrichtung",
   "deko*", "werkzeug*", "baumarkt", "smart home", "haushalt", "putzen", "gardening", "home improvement",
   "hühner", "rasen",
+  "حديقة", "حدائق", "زراعة", "نباتات", "منزل", "ديكور", "أثاث", "تصليح",
 ]

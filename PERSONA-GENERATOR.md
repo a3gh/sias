@@ -158,7 +158,7 @@ Offen in G1:
 - **Katalog breiter und mehrsprachig.** Heute 15 Kategorien, deutsch/englisch, ohne sensible Themen;
   Stichworte wie „Fotografie“, „Angeln“, „Hund“ oder „Kinder“ finden noch nichts. Neue Kategorien
   gehören in den Katalog und klassifizieren dann auch die Basis-Persona (F-P5) – das verschiebt dort
-  die Anteile und braucht Abstimmung. Arabische Wörter fehlen im Wörterbuch.
+  die Anteile und braucht Abstimmung. Arabische Wörter im Wörterbuch: seit 16.12.2026 (Abschnitt 12).
 - **Weitere Länder** in `regions.toml` (heute DE, AT, CH, GB, US) und Länderseiten für mehr
   Kategorien. Die Länderseiten sind gegen die Sperrlisten geprüft; aufgerufen werden sie
   mit `draft test` (G2) bei jedem Entwurf, der sie enthält.
@@ -228,7 +228,8 @@ Suchmaschinen der Persona fällt die Ernte auf Brave Search zurück.
 - Seit 16.12.2026 auch arabische Wörter. Der Abgleich nimmt den Artikel ab („الإسلام“ findet
   „إسلام“, auch „والسياسة“, „للإسلام“) und behandelt Hamza-Formen des Alif, Tā' marbūṭa und Alif
   maqṣūra als gleich. Einzelne Buchstaben als Vorsilbe werden nicht abgetrennt („بدين“, dick, wäre
-  sonst „دين“, Religion). Das gilt auch für das Wörterbuch, dort fehlen arabische Wörter aber noch.
+  sonst „دين“, Religion). Das gilt auch für das Wörterbuch: seit 16.12.2026 hat jede Kategorie
+  arabische Wörter („الطبخ“ → kochen, „كرة القدم“ → sport, „البرمجة“ → softwareentwicklung).
 
 Offen: Seiteninhalte werden nicht geprüft, nur Host und Pfad; die arabischen Listen sollte jemand mit
 Arabisch als Muttersprache durchsehen.

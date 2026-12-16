@@ -182,6 +182,11 @@ func TestSynonyms(t *testing.T) {
 		"Grillen": "kochen", "Rezepte": "kochen", "Serien": "film-serien-musik", "BMW E46": "auto-mobilitaet", "Formel 1": "sport", "Smart Home": "heim-garten",
 		"Brettspiele": "gaming", "Raspberry Pi": "linux-opensource", "VW": "auto-mobilitaet",
 		"Altersvorsorge": "finanzen", "Städtereisen": "reisen",
+		// Arabic, with and without article and hamza.
+		"الطبخ": "kochen", "وصفات": "kochen", "كرة القدم": "sport", "البرمجة": "softwareentwicklung",
+		"أخبار": "nachrichten", "اخبار": "nachrichten", "السفر": "reisen", "ألعاب الفيديو": "gaming",
+		"المسلسلات": "film-serien-musik", "لينكس": "linux-opensource", "السيارات": "auto-mobilitaet",
+		"الطب": "gesundheit", "البورصة": "finanzen", "الحديقة": "heim-garten", "الفيزياء": "wissenschaft",
 	} {
 		if !matches(names[want], kw) {
 			t.Errorf("%q findet %s nicht", kw, want)
@@ -190,6 +195,12 @@ func TestSynonyms(t *testing.T) {
 	// Short words do not match by accident.
 	if matches(names["auto-mobilitaet"], "Pi") || matches(names["sport"], "ab") || matches(names["film-serien-musik"], "Bandscheibe") || matches(names["auto-mobilitaet"], "Carbonara") {
 		t.Error("Zufallstreffer bei kurzen Wörtern")
+	}
+	// Arabic words that only look similar.
+	for kw, cat := range map[string]string{"طبيعة": "gesundheit", "مدينة": "kochen", "بدين": "heim-garten", "سهام": "finanzen"} {
+		if matches(names[cat], kw) {
+			t.Errorf("%q findet %s", kw, cat)
+		}
 	}
 }
 
