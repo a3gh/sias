@@ -304,6 +304,31 @@ func wsEmpty(name string) bool {
 	return found && empty
 }
 
+// hasWindows reports whether workspace name holds at least one window (not found: false).
+func hasWindows(name string) bool {
+	t, err := mgr.Tree()
+	return err == nil && treeHasWindows(t, name)
+}
+
+func treeHasWindows(t node, name string) bool {
+	var walk func(n node, in bool) bool
+	walk = func(n node, in bool) bool {
+		if n.Type == "workspace" {
+			in = n.Name == name
+		}
+		if in && n.Window != nil {
+			return true
+		}
+		for _, c := range append(append([]node{}, n.Nodes...), n.FloatingNodes...) {
+			if walk(c, in) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(t, false)
+}
+
 // freeNumber: the smallest workspace number that does not exist yet (as i3 itself would assign it).
 func freeNumber(ws []workspace) string {
 	used := map[string]bool{}
@@ -355,36 +380,49 @@ func SetupVirt() (bool, error) {
 		}
 	}
 	for i := 0; i < 30 && !VirtReady(); i++ {
-		var onVirt string
-		exists := false
-		for _, w := range workspaces() {
-			if w.Output == VirtOutput() && w.Visible {
-				onVirt = w.Name
-			}
-			exists = exists || w.Name == VirtWorkspace()
-		}
-		switch {
-		case onVirt == "" || onVirt == VirtWorkspace():
-			// i3 has not taken over the output yet or is about to finish
-		case exists && strayVisible(VirtWorkspace()):
-			// "rh" is empty and visible on a real monitor (after a teardown, 11.12.2026): there it never
-			// disappears by itself. It gets a free number like any new workspace; afterwards the one on
-			// the virtual monitor can be called "rh".
-			_ = mgr.Command("rename workspace " + strconv.Quote(VirtWorkspace()) + " to " + strconv.Quote(freeNumber(workspaces())))
-		case exists:
-			// The workspace already exists (e.g. with leftover windows), but not visible on the virtual
-			// monitor: move the windows to the workspace visible there; the empty old one disappears,
-			// then rename.
-			_ = mgr.Command(`[workspace="^`+VirtWorkspace()+`$"]`, "move container to workspace "+strconv.Quote(onVirt))
-		default:
-			_ = mgr.Command("rename workspace " + strconv.Quote(onVirt) + " to " + VirtWorkspace())
-		}
+		evictForeign()
+		claimVirt()
 		time.Sleep(100 * time.Millisecond)
 	}
 	if !VirtReady() {
 		return true, fmt.Errorf("Workspace %q liegt nach dem Anlegen nicht auf %q", VirtWorkspace(), VirtOutput())
 	}
 	return true, nil
+}
+
+// claimVirt takes one step towards VirtWorkspace() lying visible on VirtOutput(). It only ever
+// renames a workspace without windows: one with windows is yours (17.12.2026: workspaces 3 and 6
+// with your programs ended up on the virtual monitor) and is moved off by evictForeign instead.
+func claimVirt() {
+	var onVirt string
+	exists := false
+	for _, w := range workspaces() {
+		if w.Output == VirtOutput() && w.Visible {
+			onVirt = w.Name
+		}
+		exists = exists || w.Name == VirtWorkspace()
+	}
+	switch {
+	case onVirt == "" || onVirt == VirtWorkspace():
+		// i3 has not taken over the output yet or is about to finish
+	case hasWindows(onVirt):
+		// not ours to rename; evictForeign moves it to a real monitor
+	case exists && strayVisible(VirtWorkspace()):
+		// "rh" is empty and visible on a real monitor (after a teardown, 11.12.2026): there it never
+		// disappears by itself. It gets a free number like any new workspace; afterwards the one on
+		// the virtual monitor can be called "rh".
+		_ = mgr.Command("rename workspace " + strconv.Quote(VirtWorkspace()) + " to " + strconv.Quote(freeNumber(workspaces())))
+	case exists:
+		// The workspace already exists with leftover windows, but not visible on the virtual
+		// monitor: move the windows to the empty workspace visible there and rename it right away,
+		// so that no numbered workspace with windows is left on the virtual monitor (evictForeign
+		// would move it onto your screen). The rename fails while the old one still exists; the
+		// next step tries again.
+		_ = mgr.Command(`[workspace="^`+VirtWorkspace()+`$"]`, "move container to workspace "+strconv.Quote(onVirt))
+		_ = mgr.Command("rename workspace " + strconv.Quote(onVirt) + " to " + strconv.Quote(VirtWorkspace()))
+	default:
+		_ = mgr.Command("rename workspace " + strconv.Quote(onVirt) + " to " + strconv.Quote(VirtWorkspace()))
+	}
 }
 
 // TeardownVirt removes the virtual monitor and restores the screen area of the real monitors.

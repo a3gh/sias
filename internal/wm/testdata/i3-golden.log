@@ -23,7 +23,10 @@ xrandr --fb 3286x1080
 xrandr --setmonitor rh-virt 1366/1x768/1+1920+0 none
 i3-msg -t get_workspaces
 i3-msg -t get_workspaces
-i3-msg rename workspace "3" to rh
+i3-msg -t get_tree
+i3-msg -t get_workspaces
+i3-msg -t get_tree
+i3-msg rename workspace "3" to "rh"
 i3-msg -t get_workspaces
 i3-msg -t get_workspaces
 = SetupVirt true <nil>

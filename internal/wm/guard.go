@@ -9,7 +9,8 @@ package wm
 //   - Barrier: an XFixes pointer barrier at the right edge of the real monitors lets the pointer
 //     move left but not right. It lives as long as the X connection of the process holding it.
 //   - WatchVirt: a safety net that moves windows of other programs from "rh" back onto your
-//     visible workspace. It never moves the pointer (no input on your behalf, same line as the
+//     visible workspace, and whole workspaces of yours that took the place of "rh" (17.12.2026)
+//     onto a real monitor. It never moves the pointer (no input on your behalf, same line as the
 //     ban on XTEST); if the pointer is in the area anyway it only notes that in the journal.
 //     WatchVirt also follows monitor changes: a new real monitor to the right must not end up
 //     behind the barrier.
@@ -262,6 +263,15 @@ func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf fun
 				logf("%s", what)
 			}
 		}
+		// Foreign workspaces first and regardless of VirtReady: when one of yours takes the place of
+		// VirtWorkspace, the virtual monitor is no longer "ready", and the guard must not look away
+		// then (17.12.2026).
+		if moved := evictForeign(); len(moved) > 0 {
+			logf("Workspace(s) %v vom unsichtbaren Monitor auf deinen Bildschirm zurückgeholt", moved)
+		}
+		if !VirtReady() && virtPresent() {
+			claimVirt()
+		}
 		if !VirtReady() {
 			continue
 		}
@@ -280,6 +290,84 @@ func WatchVirt(ctx context.Context, b *Barrier, interval time.Duration, logf fun
 			logf("%d fremde(s) Fenster vom unsichtbaren Monitor zurückgeholt (%v)", len(moved), moved)
 		}
 	}
+}
+
+// foreign: workspaces with windows on the virtual monitor other than VirtWorkspace. Numbered
+// ones are reachable with $mod+N, so everything you open there disappears from view (17.12.2026:
+// workspaces 3 and 6). Empty ones are i3's placeholders and become VirtWorkspace (claimVirt).
+func foreign(ws []workspace, full func(string) bool) []string {
+	var out []string
+	for _, w := range ws {
+		if w.Output == VirtOutput() && w.Name != VirtWorkspace() && full(w.Name) {
+			out = append(out, w.Name)
+		}
+	}
+	return out
+}
+
+// realOutput: the output you are working on (that of the focused workspace, if it is real),
+// otherwise any real output with a visible workspace.
+func realOutput(ws []workspace) string {
+	out := ""
+	for _, w := range ws {
+		if w.Output == VirtOutput() || !w.Visible {
+			continue
+		}
+		if w.Focused {
+			return w.Output
+		}
+		if out == "" {
+			out = w.Output
+		}
+	}
+	return out
+}
+
+// evictForeign moves foreign workspaces (with all windows on them) from the virtual monitor to a
+// real one. If one of them had the focus it stays shown, otherwise your view is restored.
+// Returns the names moved.
+func evictForeign() []string {
+	ws := workspaces()
+	names := foreign(ws, hasWindows)
+	if len(names) == 0 {
+		return nil
+	}
+	out := realOutput(ws)
+	if out == "" {
+		return nil
+	}
+	focus := ""
+	for _, w := range ws {
+		if w.Focused {
+			focus = w.Name
+		}
+	}
+	var moved []string
+	keep := false
+	for _, n := range names {
+		if mgr.Command("workspace "+strconv.Quote(n)+"; move workspace to output "+strconv.Quote(out)) == nil {
+			moved = append(moved, n)
+			keep = keep || n == focus
+		}
+	}
+	if len(moved) > 0 && !keep && focus != "" {
+		_ = mgr.Command("workspace " + strconv.Quote(focus))
+	}
+	return moved
+}
+
+// virtPresent reports whether the virtual monitor exists.
+func virtPresent() bool {
+	ms, err := monitors()
+	if err != nil {
+		return false
+	}
+	for _, m := range ms {
+		if m.name == VirtOutput() {
+			return true
+		}
+	}
+	return false
 }
 
 // virtRepair: what has to happen so that the virtual monitor lies on the screen again, to the right
